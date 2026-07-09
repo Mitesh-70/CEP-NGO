@@ -55,22 +55,14 @@ export default function Header() {
         })}
       </nav>
 
-      {/* Search + Auth */}
+      {/* Auth */}
       <div className="flex items-center gap-4">
-        <div className="relative hidden lg:block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search NGOs, Colleges, Projects..."
-            className="w-72 rounded-full border border-gray-200 bg-gray-50 py-2 pl-9 pr-4 text-sm text-gray-700 placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600"
-          />
-        </div>
-        <button className="rounded-full border border-green-700 px-5 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-50">
+        <Link href="/login" className="rounded-full border border-green-700 px-5 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-50">
           Login
-        </button>
-        <button className="rounded-full bg-green-700 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-green-800">
+        </Link>
+        <Link href="/register" className="rounded-full bg-green-700 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-green-800">
           Register
-        </button>
+        </Link>
       </div>
     </header>
   );

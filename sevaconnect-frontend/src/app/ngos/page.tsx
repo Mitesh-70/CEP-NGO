@@ -1,0 +1,123 @@
+// src/app/ngos/page.tsx
+"use client";
+
+import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Search } from "lucide-react";
+import Header from "@/components/Header";
+import NGOCard from "@/components/Cards/NGOCard";
+import NGOFilter from "@/components/Sidebar/NGOFilter";
+import { ngos } from "@/data/ngos";
+
+export default function NGOsPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([
+    "All Categories",
+  ]);
+
+  const handleCategoryChange = (category: string) => {
+    if (category === "All Categories") {
+      setSelectedCategories(["All Categories"]);
+      return;
+    }
+
+    setSelectedCategories((prev) => {
+      const withoutAll = prev.filter((c) => c !== "All Categories");
+      if (withoutAll.includes(category)) {
+        const updated = withoutAll.filter((c) => c !== category);
+        return updated.length === 0 ? ["All Categories"] : updated;
+      }
+      return [...withoutAll, category];
+    });
+  };
+
+  const handleClearAll = () => {
+    setSelectedCategories(["All Categories"]);
+    setSearchQuery("");
+  };
+
+  const filteredNGOs = useMemo(() => {
+    return ngos.filter((ngo) => {
+      const matchesSearch =
+        ngo.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ngo.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ngo.category.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchesCategory =
+        selectedCategories.includes("All Categories") ||
+        selectedCategories.includes(ngo.category);
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [searchQuery, selectedCategories]);
+
+  return (
+    <div className="min-h-screen bg-white">
+      <Header />
+
+      <section className="border-b border-gray-100 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+            >
+              <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">NGOs</h1>
+              <p className="mt-2 max-w-2xl text-base text-gray-500">
+                Discover and connect with verified NGOs working towards a better tomorrow.
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.1 }}
+              className="relative w-full lg:w-[340px] lg:flex-shrink-0"
+            >
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search NGOs by name, keywords..."
+                className="w-full rounded-full border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-sm text-gray-700 shadow-sm outline-none transition focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20"
+              />
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-8 lg:flex-row">
+          <motion.aside
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4 }}
+            className="w-full lg:w-[280px] lg:flex-shrink-0"
+          >
+            <NGOFilter
+              selectedCategories={selectedCategories}
+              onCategoryChange={handleCategoryChange}
+              onClearAll={handleClearAll}
+            />
+          </motion.aside>
+
+          <div className="flex-1">
+            {filteredNGOs.length === 0 ? (
+              <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-200 text-gray-400">
+                No NGOs found matching your filters.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredNGOs.map((ngo, index) => (
+                  <NGOCard key={ngo.id} ngo={ngo} index={index} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
