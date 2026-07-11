@@ -130,22 +130,17 @@ const colleges = [
 
 export default function CollegesPage() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [appliedCategories, setAppliedCategories] = useState<string[]>([]);
   const [locationOpen, setLocationOpen] = useState(true);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
-  const [appliedLocations, setAppliedLocations] = useState<string[]>([]);
 
   const [affiliationOpen, setAffiliationOpen] = useState(true);
   const [selectedAffiliations, setSelectedAffiliations] = useState<string[]>([]);
-  const [appliedAffiliations, setAppliedAffiliations] = useState<string[]>([]);
 
   const [accreditationOpen, setAccreditationOpen] = useState(true);
   const [selectedAccreditations, setSelectedAccreditations] = useState<string[]>([]);
-  const [appliedAccreditations, setAppliedAccreditations] = useState<string[]>([]);
 
   const [studentStrengthOpen, setStudentStrengthOpen] = useState(true);
   const [selectedStudentStrengths, setSelectedStudentStrengths] = useState<string[]>([]);
-  const [appliedStudentStrengths, setAppliedStudentStrengths] = useState<string[]>([]);
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -158,43 +153,30 @@ export default function CollegesPage() {
     );
   };
 
-  const handleApplyFilters = () => {
-    setAppliedCategories(selectedCategories);
-    setAppliedLocations(selectedLocations);
-    setAppliedAffiliations(selectedAffiliations);
-    setAppliedAccreditations(selectedAccreditations);
-    setAppliedStudentStrengths(selectedStudentStrengths);
-  };
-
   const handleClearAll = () => {
     setSelectedCategories([]);
-    setAppliedCategories([]);
     setSelectedLocations([]);
-    setAppliedLocations([]);
     setSelectedAffiliations([]);
-    setAppliedAffiliations([]);
     setSelectedAccreditations([]);
-    setAppliedAccreditations([]);
     setSelectedStudentStrengths([]);
-    setAppliedStudentStrengths([]);
     setSearchQuery("");
   };
 
   const filteredColleges = colleges.filter((college) => {
     const matchesCategory =
-      appliedCategories.length === 0 || appliedCategories.includes(college.category);
+      selectedCategories.length === 0 || selectedCategories.includes(college.category);
     
     const matchesLocation =
-      appliedLocations.length === 0 || appliedLocations.includes(college.location);
+      selectedLocations.length === 0 || selectedLocations.includes(college.location);
 
     const matchesAffiliation =
-      appliedAffiliations.length === 0 || appliedAffiliations.includes(college.affiliationType);
+      selectedAffiliations.length === 0 || selectedAffiliations.includes(college.affiliationType);
 
     const matchesAccreditation =
-      appliedAccreditations.length === 0 || appliedAccreditations.includes(college.accreditation);
+      selectedAccreditations.length === 0 || selectedAccreditations.includes(college.accreditation);
 
     const matchesStudentStrength =
-      appliedStudentStrengths.length === 0 || appliedStudentStrengths.includes(college.studentStrength);
+      selectedStudentStrengths.length === 0 || selectedStudentStrengths.includes(college.studentStrength);
 
     const matchesSearch =
       searchQuery.trim() === "" ||
@@ -268,7 +250,7 @@ export default function CollegesPage() {
                   <input
                     type="checkbox"
                     checked={selectedCategories.includes(cat)}
-                    onChange={() => toggleCategory(cat)}
+                    onChange={() => toggleItem(cat, setSelectedCategories)}
                     className="h-5 w-5 rounded border-gray-300 accent-green-700 cursor-pointer"
                   />
                   {cat}
@@ -400,13 +382,6 @@ export default function CollegesPage() {
               </div>
             )}
           </div>
-
-          <button
-            onClick={handleApplyFilters}
-            className="mt-6 w-full rounded-lg bg-green-700 py-2.5 text-sm font-medium text-white hover:bg-green-800 transition-colors"
-          >
-            Apply Filters
-          </button>
         </aside>
 
         {/* College list */}

@@ -12,6 +12,34 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=80",
     verified: true,
+    established: "2010",
+    registrationNo: "MAH/2010/45678",
+    address: "12, Green Street, Kothrud, Pune, Maharashtra – 411038",
+    email: "info@greenfuture.org",
+    phone: "+91 98765 43210",
+    website: "https://greenfuture.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Green Earth Foundation is a non-profit organization working towards environmental sustainability, focusing on water conservation, waste management, tree plantation and community awareness programs. Founded in 2010 by a group of passionate environmentalists, we have grown into one of Pune's most active environmental NGOs, partnering with colleges, government bodies, and corporate houses to drive meaningful ecological change across Maharashtra.",
+    vision: "A sustainable and greener tomorrow for every community.",
+    mission:
+      "To empower communities through environmental education, sustainable practices and collaborative initiatives.",
+    focusAreas: ["Water Conservation", "Waste Management", "Sustainability", "Community Awareness"],
+    totalProjects: 12,
+    openProjects: 5,
+    completedProjects: 7,
+    impactStats: [
+      { label: "People Reached", value: "25,000+" },
+      { label: "Trees Planted", value: "1,200+" },
+      { label: "Water Bodies Restored", value: "300+" },
+      { label: "Communities Served", value: "50+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Trust Deed" },
+    ],
   },
   {
     id: "2",
@@ -23,6 +51,34 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=800&q=80",
     verified: true,
+    established: "2013",
+    registrationNo: "MAH/2013/23401",
+    address: "45, Vidya Nagar, Hadapsar, Pune, Maharashtra – 411028",
+    email: "contact@edurise.org",
+    phone: "+91 91234 56789",
+    website: "https://edurise.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "EduRise NGO was founded with the mission of bridging the education gap in underserved communities. We run after-school programs, digital literacy workshops, and scholarship drives across 30+ government schools in Pune. Our dedicated team of educators and student volunteers work tirelessly to ensure every child, regardless of background, has access to quality learning.",
+    vision: "A world where every child can access quality education.",
+    mission:
+      "To provide underprivileged children with the tools, skills, and confidence to build a better future.",
+    focusAreas: ["Digital Literacy", "After-School Programs", "Scholarships", "Teacher Training"],
+    totalProjects: 18,
+    openProjects: 6,
+    completedProjects: 12,
+    impactStats: [
+      { label: "Students Supported", value: "8,000+" },
+      { label: "Schools Partnered", value: "30+" },
+      { label: "Scholarships Awarded", value: "500+" },
+      { label: "Volunteers Engaged", value: "200+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Annual Report 2024" },
+    ],
   },
   {
     id: "3",
@@ -34,6 +90,34 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=800&q=80",
     verified: true,
+    established: "2008",
+    registrationNo: "MAH/2008/11295",
+    address: "7, Medical Colony, Khadki, Pune, Maharashtra – 411003",
+    email: "hello@healthforall.in",
+    phone: "+91 97654 32109",
+    website: "https://healthforall.in",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Health For All is one of Pune's oldest health-focused NGOs, running free health camps, maternal wellness programs, and nutrition drives in rural and urban slum communities. We partner with district hospitals and medical colleges to mobilize healthcare professionals and bring quality medical services to the doorstep of those who cannot afford it.",
+    vision: "Accessible and affordable healthcare for every Indian.",
+    mission:
+      "To eliminate preventable disease and malnutrition by delivering grassroots healthcare and health education.",
+    focusAreas: ["Free Health Camps", "Maternal Health", "Nutrition Programs", "Disease Prevention"],
+    totalProjects: 22,
+    openProjects: 4,
+    completedProjects: 18,
+    impactStats: [
+      { label: "Patients Treated", value: "40,000+" },
+      { label: "Health Camps Held", value: "150+" },
+      { label: "Villages Covered", value: "80+" },
+      { label: "Doctors Mobilized", value: "300+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Trust Deed" },
+    ],
   },
   {
     id: "4",
@@ -45,6 +129,34 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?w=800&q=80",
     verified: true,
+    established: "2015",
+    registrationNo: "MAH/2015/67234",
+    address: "22, Eco Park Road, Baner, Pune, Maharashtra – 411045",
+    email: "info@cleanplanet.org",
+    phone: "+91 88765 43210",
+    website: "https://cleanplanet.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Clean Planet Initiative drives city-wide and village-level campaigns on solid waste management, plastic reduction, and composting. We work with housing societies, market associations, and schools to promote source segregation and build community composting units. Our data-driven approach tracks and publishes monthly waste diversion metrics to encourage accountability.",
+    vision: "A zero-waste Maharashtra by 2035.",
+    mission:
+      "To create self-sustaining waste management ecosystems through community education and behavioral change.",
+    focusAreas: ["Waste Segregation", "Composting", "Plastic-Free Drives", "School Programs"],
+    totalProjects: 9,
+    openProjects: 3,
+    completedProjects: 6,
+    impactStats: [
+      { label: "Tonnes Waste Diverted", value: "500+" },
+      { label: "Societies Covered", value: "120+" },
+      { label: "Schools Engaged", value: "45+" },
+      { label: "Volunteers", value: "1,000+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Project Report 2024" },
+    ],
   },
   {
     id: "5",
@@ -55,6 +167,34 @@ export const ngos: NGO[] = [
       "Empowering women through skill development, education and livelihood opportunities.",
     coverImage: "/women_rise_foundation.jpg",
     verified: true,
+    established: "2011",
+    registrationNo: "MAH/2011/33456",
+    address: "3, Shakti Bhavan, Kothrud, Pune, Maharashtra – 411029",
+    email: "connect@womenrise.org",
+    phone: "+91 99887 65432",
+    website: "https://womenrise.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Women Rise Foundation has been at the forefront of women's empowerment in rural and peri-urban Maharashtra for over a decade. Through our self-help group (SHG) network, vocational training centers, and legal literacy programs, we have helped thousands of women gain financial independence and leadership skills. We also run a domestic violence support cell in partnership with district authorities.",
+    vision: "A society where every woman is empowered, independent, and valued.",
+    mission:
+      "To build women's economic, social, and personal agency through education, skills, and community networks.",
+    focusAreas: ["SHG Formation", "Vocational Training", "Legal Literacy", "Entrepreneurship"],
+    totalProjects: 14,
+    openProjects: 5,
+    completedProjects: 9,
+    impactStats: [
+      { label: "Women Trained", value: "10,000+" },
+      { label: "SHGs Formed", value: "250+" },
+      { label: "Businesses Launched", value: "400+" },
+      { label: "Villages Covered", value: "60+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Audit Report 2024" },
+    ],
   },
   {
     id: "6",
@@ -66,6 +206,34 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1509099836639-18ba1795216d?w=800&q=80",
     verified: true,
+    established: "2007",
+    registrationNo: "MAH/2007/09876",
+    address: "15, Divyang Nagar, Hadapsar, Pune, Maharashtra – 411013",
+    email: "support@hopeabilities.org",
+    phone: "+91 93456 78901",
+    website: "https://hopeabilities.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Hope Abilities Trust has been building an inclusive society in Pune for over 17 years. We operate rehabilitation centers, assistive technology labs, and inclusive sports programs for people with physical and intellectual disabilities. Our community outreach team works to sensitize schools, employers, and neighborhoods to create truly barrier-free environments.",
+    vision: "An inclusive world where disabilities do not define potential.",
+    mission:
+      "To empower differently-abled individuals through rehabilitation, advocacy, and community integration.",
+    focusAreas: ["Rehabilitation", "Assistive Technology", "Inclusive Education", "Sports Programs"],
+    totalProjects: 16,
+    openProjects: 3,
+    completedProjects: 13,
+    impactStats: [
+      { label: "Lives Impacted", value: "15,000+" },
+      { label: "Assistive Devices Provided", value: "2,000+" },
+      { label: "Schools Made Inclusive", value: "25+" },
+      { label: "Sports Events Held", value: "40+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Trust Deed" },
+    ],
   },
   {
     id: "7",
@@ -77,6 +245,34 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&q=80",
     verified: true,
+    established: "2005",
+    registrationNo: "MAH/2005/44321",
+    address: "Village Paud, Mulshi Taluka, Pune, Maharashtra – 412108",
+    email: "rural@uplift.org",
+    phone: "+91 94321 09876",
+    website: "https://ruraluplift.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Rural Uplift Society has been a catalyst for change in the remote villages of Mulshi and Velhe Talukas for nearly two decades. Our integrated rural development model covers livelihood enhancement, agricultural modernization, village infrastructure improvement, and girl-child education. We work closely with gram panchayats and the state government's rural schemes to maximize impact.",
+    vision: "Thriving, self-reliant rural communities across Maharashtra.",
+    mission:
+      "To build sustainable livelihoods and infrastructure in underserved villages through participatory development.",
+    focusAreas: ["Livelihood Development", "Agriculture", "Girl Education", "Infrastructure"],
+    totalProjects: 25,
+    openProjects: 7,
+    completedProjects: 18,
+    impactStats: [
+      { label: "Villages Transformed", value: "100+" },
+      { label: "Farmer Families Supported", value: "5,000+" },
+      { label: "Girls in School", value: "3,000+" },
+      { label: "Water Projects", value: "80+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Trust Deed" },
+    ],
   },
   {
     id: "8",
@@ -88,5 +284,33 @@ export const ngos: NGO[] = [
     coverImage:
       "https://images.unsplash.com/photo-1547683905-f686c993aae5?w=800&q=80",
     verified: true,
+    established: "2014",
+    registrationNo: "MAH/2014/55678",
+    address: "8, Relief Road, Shivajinagar, Pune, Maharashtra – 411005",
+    email: "response@sahyogrelief.org",
+    phone: "+91 80000 11223",
+    website: "https://sahyogrelief.org",
+    socialLinks: { facebook: "#", twitter: "#", linkedin: "#", instagram: "#" },
+    longDescription:
+      "Sahyog Disaster Relief is a rapid-response NGO dedicated to providing immediate humanitarian assistance during floods, droughts, earthquakes, and other natural disasters. Our trained volunteer corps of 500+ responders can be mobilized within hours. Beyond emergency relief, we run community preparedness workshops to build local resilience before disasters strike.",
+    vision: "Zero preventable deaths from natural disasters in Maharashtra.",
+    mission:
+      "To deliver rapid, coordinated relief and build community resilience through preparedness and training.",
+    focusAreas: ["Emergency Response", "Flood Relief", "Community Preparedness", "Rehabilitation"],
+    totalProjects: 20,
+    openProjects: 2,
+    completedProjects: 18,
+    impactStats: [
+      { label: "Disaster Responses", value: "35+" },
+      { label: "People Rescued", value: "12,000+" },
+      { label: "Relief Kits Distributed", value: "8,000+" },
+      { label: "Trained Volunteers", value: "500+" },
+    ],
+    documents: [
+      { name: "Registration Certificate" },
+      { name: "80G Certificate" },
+      { name: "12A Certificate" },
+      { name: "Trust Deed" },
+    ],
   },
-];
+];

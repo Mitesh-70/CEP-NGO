@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  NGO_REP
+  COLLEGE_REP
+}
+
+enum VerificationStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProblemStatementStatus {
+  OPEN
+  UNDER_REVIEW
+  ASSIGNED
+  COMPLETED
+}
+
+enum ApplicationStatus {
+  REQUESTED
+  RESERVED
+  ASSIGNED
+  WITHDRAWN
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role
+  status       VerificationStatus @default(PENDING_VERIFICATION)
+  ngo          Ngo?
+  college      College?
+  createdAt    DateTime @default(now())
+}
+
+model Ngo {
+  id                 String   @id @default(cuid())
+  repUserId          String   @unique
+  rep                User     @relation(fields: [repUserId], references: [id])
+  name               String
+  registrationNumber String
+  domainCategory     String
+  verificationStatus VerificationStatus @default(PENDING_VERIFICATION)
+  extraFields        Json?
+  problemStatements  ProblemStatement[]
+  createdAt          DateTime @default(now())
+}
+
+model College {
+  id                  String   @id @default(cuid())
+  repUserId           String   @unique
+  rep                 User     @relation(fields: [repUserId], references: [id])
+  name                String
+  affiliatedUniversity String
+  verificationStatus  VerificationStatus @default(PENDING_VERIFICATION)
+  departments         Department[]
+  applications        Application[]
+  createdAt           DateTime @default(now())
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  collegeId String
+  college   College  @relation(fields: [collegeId], references: [id])
+  name      String
+}
+
+model ProblemStatement {
+  id               String   @id @default(cuid())
+  ngoId            String
+  ngo              Ngo      @relation(fields: [ngoId], references: [id])
+  title            String
+  category         String
+  description      String
+  duration         String
+  studentsRequired String
+  facultyRequired  String
+  location         String
+  maxTeamsAllowed  Int      @default(1)
+  status           ProblemStatementStatus @default(OPEN)
+  extraFields      Json?
+  applications     Application[]
+  createdAt        DateTime @default(now())
+}
+
+model Application {
+  id                 String   @id @default(cuid())
+  problemStatementId String
+  problemStatement   ProblemStatement @relation(fields: [problemStatementId], references: [id])
+  collegeId          String
+  college            College  @relation(fields: [collegeId], references: [id])
+  status             ApplicationStatus @default(REQUESTED)
+  createdAt          DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+}

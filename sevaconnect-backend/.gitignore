@@ -1,0 +1,43 @@
+# ---- Dependencies ----
+node_modules/
+.pnpm-store/
+
+# ---- Build output ----
+dist/
+build/
+
+# ---- Environment variables (never commit real secrets) ----
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ---- Prisma ----
+# Generated client output (if you ever set a custom "output" path in schema.prisma)
+generated/
+
+# ---- Logs ----
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# ---- Testing ----
+coverage/
+.nyc_output/
+
+# ---- Editor / OS ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- Docker ----
+# Named volumes are managed by Docker itself, not the filesystem — nothing to ignore here,
+# but keep local override files out of version control if you ever add one:
+docker-compose.override.yml
+
+# ---- Misc ----
+*.tsbuildinfo
+.turbo/

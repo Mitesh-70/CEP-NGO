@@ -1,0 +1,23 @@
+name: sevaconnect
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sevaconnect
+      POSTGRES_PASSWORD: sevaconnect_dev
+      POSTGRES_DB: sevaconnect
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6381:6379"
+
+volumes:
+  postgres_data:

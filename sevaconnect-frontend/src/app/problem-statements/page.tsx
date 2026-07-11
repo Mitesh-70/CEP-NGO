@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Bookmark,
   CheckCircle2,
@@ -17,6 +17,8 @@ import {
   Stethoscope,
 } from "lucide-react";
 import Header from "@/components/Header";
+import { problemStatements, ProblemStatement } from "@/data/problemStatements";
+import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
 function CardImage({
   src,
@@ -55,7 +57,7 @@ const categories = [
 ];
 
 const locations = ["Pune Rural", "Pune City"];
-const durations = ["2 Months", "3 Months", "4 Months", "5 Months", "6 Months", "Ongoing"];
+const durations = ["2 Months", "3 Months", "4 Months", "5 Months", "6 Months"];
 const studentRanges = [
   { label: "1-5 students", min: 1, max: 5 },
   { label: "6-10 students", min: 6, max: 10 },
@@ -69,130 +71,73 @@ const categoryStyles: Record<string, string> = {
   "Women Empowerment": "bg-purple-50 text-purple-600",
 };
 
-const problemStatements = [
-  {
-    title: "Water Conservation Awareness Campaign",
-    category: "Environment",
-    ngo: "Green Earth Foundation",
-    location: "Pune Rural",
-    duration: "Ongoing",
-    icon: Droplet,
-    iconBg: "from-sky-400 to-blue-600",
-    image: "/water_conservation_1783531951482.jpg",
-    studentsRequired: 15,
-    status: "Open",
-    statusColor: "bg-green-50 text-green-700",
-  },
-  {
-    title: "Digital Literacy Program for Rural Students",
-    category: "Education",
-    ngo: "EduRise NGO",
-    location: "Pune Rural",
-    duration: "6 Months",
-    icon: Laptop,
-    iconBg: "from-orange-300 to-amber-500",
-    image: "/digital_literacy_1783531967735.jpg",
-    studentsRequired: 8,
-    status: "Under Review",
-    statusColor: "bg-blue-50 text-blue-700",
-  },
-  {
-    title: "Waste Management Awareness Drive",
-    category: "Environment",
-    ngo: "Clean Planet Initiative",
-    location: "Pune City",
-    duration: "Ongoing",
-    icon: Recycle,
-    iconBg: "from-emerald-400 to-green-600",
-    image: "/waste_management_1783531982655.jpg",
-    studentsRequired: 12,
-    status: "Assigned",
-    statusColor: "bg-purple-50 text-purple-700",
-  },
-  {
-    title: "Nutrition Awareness Program in Communities",
-    category: "Health",
-    ngo: "Health For All",
-    location: "Pune Rural",
-    duration: "3 Months",
-    icon: UtensilsCrossed,
-    iconBg: "from-rose-400 to-red-500",
-    image: "/nutrition_awareness_1783531996666.jpg",
-    studentsRequired: 4,
-    status: "Open",
-    statusColor: "bg-green-50 text-green-700",
-  },
-  {
-    title: "After School Learning Support Program",
-    category: "Education",
-    ngo: "Bright Future Foundation",
-    location: "Pune City",
-    duration: "4 Months",
-    icon: BookOpen,
-    iconBg: "from-amber-300 to-orange-500",
-    image: "/after_school_learning_1783532012134.jpg",
-    studentsRequired: 10,
-    status: "Open",
-    statusColor: "bg-green-50 text-green-700",
-  },
-  {
-    title: "Skill Development for Women in Rural Areas",
-    category: "Women Empowerment",
-    ngo: "Women Rise Foundation",
-    location: "Pune Rural",
-    duration: "5 Months",
-    icon: Users,
-    iconBg: "from-fuchsia-400 to-purple-600",
-    image: "/skill_development_1783532027722.jpg",
-    studentsRequired: 6,
-    status: "Open",
-    statusColor: "bg-green-50 text-green-700",
-  },
-  {
-    title: "Tree Plantation and Greenery Drive",
-    category: "Environment",
-    ngo: "Prakriti NGO",
-    location: "Pune City",
-    duration: "2 Months",
-    icon: Sprout,
-    iconBg: "from-lime-400 to-green-600",
-    image: "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=600&q=80",
-    studentsRequired: 25,
-    status: "Open",
-    statusColor: "bg-green-50 text-green-700",
-  },
-  {
-    title: "Health Check-up Camp in Rural Areas",
-    category: "Health",
-    ngo: "Swasthya Seva Trust",
-    location: "Pune Rural",
-    duration: "2 Months",
-    icon: Stethoscope,
-    iconBg: "from-red-400 to-rose-600",
-    image: "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=600&q=80",
-    studentsRequired: 5,
-    status: "Open",
-    statusColor: "bg-green-50 text-green-700",
-  },
-];
+const categoryIcons: Record<string, any> = {
+  Environment: Droplet,
+  Education: Laptop,
+  Health: UtensilsCrossed,
+  "Women Empowerment": Users,
+  "Rural Development": Sprout,
+  Water: Droplet,
+  Others: BookOpen,
+};
+
+const categoryBgs: Record<string, string> = {
+  Environment: "from-sky-400 to-blue-600",
+  Education: "from-orange-300 to-amber-500",
+  Health: "from-rose-400 to-red-500",
+  "Women Empowerment": "from-fuchsia-400 to-purple-600",
+  "Rural Development": "from-lime-400 to-green-600",
+  Water: "from-sky-400 to-blue-600",
+  Others: "from-amber-300 to-orange-500",
+};
 
 export default function ProblemStatementsPage() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [appliedCategories, setAppliedCategories] = useState<string[]>([]);
-
   const [locationOpen, setLocationOpen] = useState(true);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
-  const [appliedLocations, setAppliedLocations] = useState<string[]>([]);
-
   const [durationOpen, setDurationOpen] = useState(true);
   const [selectedDurations, setSelectedDurations] = useState<string[]>([]);
-  const [appliedDurations, setAppliedDurations] = useState<string[]>([]);
-
   const [studentOpen, setStudentOpen] = useState(true);
   const [selectedStudentRanges, setSelectedStudentRanges] = useState<string[]>([]);
-  const [appliedStudentRanges, setAppliedStudentRanges] = useState<string[]>([]);
 
   const [sortBy, setSortBy] = useState("Newest First");
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<ProblemStatement | null>(null);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const val = localStorage.getItem("isLoggedIn");
+      setIsLoggedIn(val === "true");
+
+      const stored = localStorage.getItem("bookmarkedStatements");
+      if (stored) {
+        try {
+          setBookmarks(JSON.parse(stored));
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+  }, []);
+
+  const toggleBookmark = (id: string) => {
+    setBookmarks((prev) => {
+      const updated = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      localStorage.setItem("bookmarkedStatements", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleSelectProject = (ps: ProblemStatement) => {
+    setSelectedProject(ps);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleBack = () => {
+    setSelectedProject(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const toggleCategory = (cat: string) => {
     setSelectedCategories((prev) =>
@@ -209,37 +154,26 @@ export default function ProblemStatementsPage() {
     );
   };
 
-  const handleApplyFilters = () => {
-    setAppliedCategories(selectedCategories);
-    setAppliedLocations(selectedLocations);
-    setAppliedDurations(selectedDurations);
-    setAppliedStudentRanges(selectedStudentRanges);
-  };
-
   const handleClearAll = () => {
     setSelectedCategories([]);
-    setAppliedCategories([]);
     setSelectedLocations([]);
-    setAppliedLocations([]);
     setSelectedDurations([]);
-    setAppliedDurations([]);
     setSelectedStudentRanges([]);
-    setAppliedStudentRanges([]);
   };
 
   const filteredProblemStatements = problemStatements
     .filter((ps) => {
       const matchesCategory =
-        appliedCategories.length === 0 || appliedCategories.includes(ps.category);
+        selectedCategories.length === 0 || selectedCategories.includes(ps.category);
       const matchesLocation =
-        appliedLocations.length === 0 || appliedLocations.includes(ps.location);
+        selectedLocations.length === 0 || selectedLocations.includes(ps.location);
       const matchesDuration =
-        appliedDurations.length === 0 || appliedDurations.includes(ps.duration);
+        selectedDurations.length === 0 || selectedDurations.includes(ps.duration);
       const matchesStudents =
-        appliedStudentRanges.length === 0 ||
+        selectedStudentRanges.length === 0 ||
         studentRanges
-          .filter((r) => appliedStudentRanges.includes(r.label))
-          .some((r) => ps.studentsRequired >= r.min && ps.studentsRequired <= r.max);
+          .filter((r) => selectedStudentRanges.includes(r.label))
+          .some((r) => ps.studentsRequiredCount >= r.min && ps.studentsRequiredCount <= r.max);
       return matchesCategory && matchesLocation && matchesDuration && matchesStudents;
     })
     .sort((a, b) => {
@@ -254,6 +188,15 @@ export default function ProblemStatementsPage() {
     <div className="min-h-screen bg-white">
       <Header />
 
+      {/* Inline detail view replaces the listing when a project is selected */}
+      {selectedProject ? (
+        <ProblemStatementDetailView
+          project={selectedProject}
+          onBack={handleBack}
+          isLoggedIn={isLoggedIn}
+        />
+      ) : (
+        <>
       {/* Hero */}
       <section className="bg-white border-b border-gray-100">
         <div className="mx-auto flex h-[260px] max-w-7xl items-center justify-between px-8">
@@ -263,22 +206,22 @@ export default function ProblemStatementsPage() {
               Problem Statements
             </h1>
 
-      <p className="mt-3 text-lg leading-8 text-gray-500">
-        Explore real-world challenges posted by NGOs and find opportunities
-        to create meaningful impact.
-      </p>
-    </div>
+            <p className="mt-3 text-lg leading-8 text-gray-500">
+              Explore real-world challenges posted by NGOs and find opportunities
+              to create meaningful impact.
+            </p>
+          </div>
 
-    <div className="hidden lg:block relative flex-1 h-[260px]">
-      <img
-        src="/images-website/problem-statements.png"
-        className="absolute right-0 top-[55%] -translate-y-1/2 w-[500px] h-auto object-contain"
-        alt=""
-      />
-    </div>
+          <div className="hidden lg:block relative flex-1 h-[260px]">
+            <img
+              src="/images-website/problem-statements.png"
+              className="absolute right-0 top-[55%] -translate-y-1/2 w-[500px] h-auto object-contain"
+              alt=""
+            />
+          </div>
 
-  </div>
-</section>
+        </div>
+      </section>
 
       <div className="mx-auto flex max-w-7xl gap-8 px-8 py-5">        
         {/* Sidebar filters */}
@@ -287,7 +230,7 @@ export default function ProblemStatementsPage() {
             <h3 className="text-xl font-bold text-gray-900">Filters</h3>
             <button
               onClick={handleClearAll}
-              className="text-base text-green-700 hover:underline font-medium"
+              className="text-base text-green-700 hover:underline font-medium cursor-pointer"
             >
               Clear All
             </button>
@@ -329,7 +272,7 @@ export default function ProblemStatementsPage() {
           <div className="mt-8 border-t border-gray-100 pt-6">
             <button
               onClick={() => setLocationOpen((o) => !o)}
-              className="flex w-full items-center justify-between"
+              className="flex w-full items-center justify-between cursor-pointer"
             >
               <p className="text-lg font-medium text-gray-800">Location</p>
               <ChevronDown
@@ -360,7 +303,7 @@ export default function ProblemStatementsPage() {
           <div className="mt-8 border-t border-gray-100 pt-6">
             <button
               onClick={() => setDurationOpen((o) => !o)}
-              className="flex w-full items-center justify-between"
+              className="flex w-full items-center justify-between cursor-pointer"
             >
               <p className="text-lg font-medium text-gray-800">Duration</p>
               <ChevronDown
@@ -391,7 +334,7 @@ export default function ProblemStatementsPage() {
           <div className="mt-8 border-t border-gray-100 pt-6">
             <button
               onClick={() => setStudentOpen((o) => !o)}
-              className="flex w-full items-center justify-between"
+              className="flex w-full items-center justify-between cursor-pointer"
             >
               <p className="text-lg font-medium text-gray-800">Students Needed</p>
               <ChevronDown
@@ -417,13 +360,6 @@ export default function ProblemStatementsPage() {
               </div>
             )}
           </div>
-
-          <button
-            onClick={handleApplyFilters}
-            className="mt-6 w-full rounded-lg bg-green-700 py-2.5 text-sm font-medium text-white hover:bg-green-800 transition-colors"
-          >
-            Apply Filters
-          </button>
         </aside>
 
         {/* Cards */}
@@ -443,56 +379,75 @@ export default function ProblemStatementsPage() {
           </div>
 
           {filteredProblemStatements.length > 0 ? (
-            <div className="grid grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
               {filteredProblemStatements.map((ps) => {
                 return (
                   <div
-                    key={ps.title}
-                    className="overflow-hidden rounded-xl border border-gray-100 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 duration-200"
+                    key={ps.id}
+                    onClick={() => handleSelectProject(ps)}
+                    className="overflow-hidden rounded-xl border border-gray-100 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 duration-200 cursor-pointer flex flex-col justify-between"
                   >
-                    <div className="relative h-32 w-full overflow-hidden bg-gray-50">
-                      <CardImage
-                        src={ps.image}
-                        alt={ps.title}
-                        icon={ps.icon}
-                        fallbackBg={ps.iconBg}
-                      />
-                      <button className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors">
-                        <Bookmark className="h-4 w-4 text-gray-600" />
-                      </button>
-                    </div>
-                    <div className="p-4">
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${
-                            categoryStyles[ps.category] ??
-                            "bg-gray-50 text-gray-600"
-                          }`}
+                    <div>
+                      <div className="relative h-32 w-full overflow-hidden bg-gray-50">
+                        <CardImage
+                          src={ps.image}
+                          alt={ps.title}
+                          icon={categoryIcons[ps.category] || BookOpen}
+                          fallbackBg={categoryBgs[ps.category] || "from-green-400 to-green-600"}
+                        />
+                         <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleBookmark(ps.id);
+                          }}
+                          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer"
                         >
-                          {ps.category}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${ps.statusColor}`}>
-                          {ps.status}
-                        </span>
+                          <Bookmark className={`h-4 w-4 ${bookmarks.includes(ps.id) ? "fill-[#15803D] text-[#15803D]" : "text-gray-600"}`} />
+                        </button>
                       </div>
-                      <h3 className="mt-2 text-[15px] font-semibold leading-snug text-gray-900 min-h-[44px]">
-                        {ps.title}
-                      </h3>
-                      <div className="mt-2 flex items-center gap-1 text-sm text-gray-500">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
-                        <span className="truncate">{ps.ngo}</span>
+                      <div className="p-4">
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                              categoryStyles[ps.category] ??
+                              "bg-gray-50 text-gray-600"
+                            }`}
+                          >
+                            {ps.category}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${ps.statusColor}`}>
+                            {ps.status}
+                          </span>
+                        </div>
+                        <h3 className="mt-2 text-[14px] font-bold leading-snug text-gray-900 min-h-[40px] line-clamp-2">
+                          {ps.title}
+                        </h3>
+                        <div className="mt-2 flex items-center gap-1 text-sm text-gray-500">
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 shrink-0">
+                            <CheckCircle2 className="h-3 w-3 text-green-700" />
+                          </div>
+                          {isLoggedIn ? (
+                            <span className="text-xs font-semibold text-gray-700 truncate">{ps.ngo}</span>
+                          ) : (
+                            <span className="text-xs font-semibold text-gray-700 truncate blur-[4px] select-none pointer-events-none" title="Login to view NGO">
+                              {ps.ngo}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-3 flex items-center justify-between text-[11px] font-semibold text-gray-400">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                            {ps.location}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 shrink-0" />
+                            {ps.duration}
+                          </span>
+                        </div>
                       </div>
-                      <div className="mt-3 flex items-center justify-between text-xs text-gray-400">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" />
-                          {ps.location}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5 shrink-0" />
-                          {ps.duration}
-                        </span>
-                      </div>
-                      <div className="mt-4 pt-4 border-t border-gray-100">
+                    </div>
+                    <div className="p-4 pt-0">
+                      <div className="pt-3 border-t border-gray-100">
                         <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
                           <Users className="h-4 w-4 text-gray-400" />
                           {ps.studentsRequired} Students Required
@@ -510,6 +465,8 @@ export default function ProblemStatementsPage() {
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }
