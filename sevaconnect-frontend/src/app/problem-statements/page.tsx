@@ -55,7 +55,7 @@ const categories = [
 ];
 
 const locations = ["Pune Rural", "Pune City"];
-const durations = ["2 Months", "3 Months", "4 Months", "5 Months", "6 Months"];
+const durations = ["2 Months", "3 Months", "4 Months", "5 Months", "6 Months", "Ongoing"];
 const studentRanges = [
   { label: "1-5 students", min: 1, max: 5 },
   { label: "6-10 students", min: 6, max: 10 },
@@ -75,7 +75,7 @@ const problemStatements = [
     category: "Environment",
     ngo: "Green Earth Foundation",
     location: "Pune Rural",
-    duration: "3 Months",
+    duration: "Ongoing",
     icon: Droplet,
     iconBg: "from-sky-400 to-blue-600",
     image: "/water_conservation_1783531951482.jpg",
@@ -101,7 +101,7 @@ const problemStatements = [
     category: "Environment",
     ngo: "Clean Planet Initiative",
     location: "Pune City",
-    duration: "2 Months",
+    duration: "Ongoing",
     icon: Recycle,
     iconBg: "from-emerald-400 to-green-600",
     image: "/waste_management_1783531982655.jpg",
