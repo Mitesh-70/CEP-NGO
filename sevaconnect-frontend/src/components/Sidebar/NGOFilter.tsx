@@ -121,13 +121,6 @@ export default function NGOFilter({
         </label>
       </AccordionSection>
 
-      <motion.button
-        whileTap={{ scale: 0.96 }}
-        whileHover={{ scale: 1.02 }}
-        className="mt-8 w-full rounded-lg bg-green-700 py-3 text-[15px] font-semibold text-white shadow-sm transition-colors duration-300 hover:bg-green-800"
-      >
-        Apply Filters
-      </motion.button>
     </motion.div>
   );
 }

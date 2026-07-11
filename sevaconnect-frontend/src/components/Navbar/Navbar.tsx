@@ -25,7 +25,7 @@ export default function Navbar() {
           </span>
           <span className="flex flex-col leading-tight">
             <span className="text-lg font-bold text-gray-900">
-              Seva<span className="text-[#15803D]">Connect</span>
+              Seva<span className="text-[#15803D]">Saarthi</span>
             </span>
             <span className="text-[11px] text-gray-400">
               Collaborate. Contribute. Create Impact.
