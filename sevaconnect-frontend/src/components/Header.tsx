@@ -13,35 +13,64 @@ const navLinks = [
   { label: "About Us", href: "/about" },
 ];
 
+const getCookie = (name: string) => {
+  const nameEQ = name + "=";
+  const ca = document.cookie.split(";");
+  for (let i = 0; i < ca.length; i++) {
+    let c = ca[i];
+    while (c.charAt(0) === " ") c = c.substring(1, c.length);
+    if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+  }
+  return null;
+};
+
+const eraseCookie = (name: string) => {
+  document.cookie = `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Strict`;
+};
+
 export default function Header() {
   const pathname = usePathname();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const val = localStorage.getItem("isLoggedIn");
-      setIsLoggedIn(val === "true");
+      let loggedIn = localStorage.getItem("isLoggedIn") === "true";
+      let role = localStorage.getItem("userRole");
+
+      // Check cookies if localStorage is empty
+      if (!loggedIn) {
+        const cookieLoggedIn = getCookie("isLoggedIn") === "true";
+        if (cookieLoggedIn) {
+          loggedIn = true;
+          role = getCookie("userRole");
+          localStorage.setItem("isLoggedIn", "true");
+          if (role) localStorage.setItem("userRole", role);
+        }
+      }
+
+      setIsLoggedIn(loggedIn);
+      setUserRole(role);
     }
   }, []);
 
-  const handleLogin = () => {
-    localStorage.setItem("isLoggedIn", "true");
-    setIsLoggedIn(true);
-    window.location.reload();
-  };
-
   const handleLogout = () => {
-    localStorage.setItem("isLoggedIn", "false");
+    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("userRole");
+    eraseCookie("isLoggedIn");
+    eraseCookie("userRole");
+    eraseCookie("rememberMe");
     setIsLoggedIn(false);
-    window.location.reload();
+    setUserRole(null);
+    window.location.href = "/";
   };
 
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between border-b border-gray-100 bg-white px-8 py-4">
       {/* Logo */}
-      <Link href="/" className="flex items-center gap-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-700">
-          <Leaf className="h-5 w-5 text-white" />
+      <Link href="/" className="flex items-center gap-2.5">
+        <div className="flex h-10 w-10 items-center justify-center overflow-hidden shrink-0 select-none">
+          <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
         </div>
         <div className="leading-tight">
           <p className="text-lg font-bold text-gray-900">
@@ -93,12 +122,17 @@ export default function Header() {
 
         {isLoggedIn ? (
           <>
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-50 border border-green-200">
+            <Link
+              href={userRole === "NGO" ? "/ngo-portal" : userRole === "COLLEGE" ? "/college-portal" : "/"}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-50 border border-green-200 hover:bg-green-100 transition-colors"
+            >
               <div className="h-6 w-6 rounded-full bg-green-700 flex items-center justify-center text-white text-[11px] font-bold">
-                ST
+                {userRole === "NGO" ? "NG" : userRole === "COLLEGE" ? "CO" : "ST"}
               </div>
-              <span className="text-xs font-semibold text-green-800">Student Portal</span>
-            </div>
+              <span className="text-xs font-semibold text-green-800">
+                {userRole === "NGO" ? "NGO Portal" : userRole === "COLLEGE" ? "College Portal" : "Student Portal"}
+              </span>
+            </Link>
             <button
               onClick={handleLogout}
               className="rounded-full border border-red-600 px-5 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 cursor-pointer"
@@ -108,12 +142,12 @@ export default function Header() {
           </>
         ) : (
           <>
-            <button
-              onClick={handleLogin}
-              className="rounded-full border border-green-700 px-5 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-50 cursor-pointer"
+            <Link
+              href="/login"
+              className="rounded-full border border-green-700 px-5 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-50 cursor-pointer flex items-center justify-center"
             >
               Login
-            </button>
+            </Link>
             <Link href="/register" className="rounded-full bg-green-700 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-green-800">
               Register
             </Link>

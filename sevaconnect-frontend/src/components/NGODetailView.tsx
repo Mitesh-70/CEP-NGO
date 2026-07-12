@@ -21,6 +21,7 @@ import {
   MoreHorizontal,
   Target,
   Lightbulb,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import type { NGO } from "@/types/ngo";
@@ -63,6 +64,7 @@ function CoverImage({ src, alt }: { src: string; alt: string }) {
 export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
   const style = CATEGORY_STYLES[ngo.category] ?? CATEGORY_STYLES.Others;
   const Icon = style.icon;
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -270,9 +272,76 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
                 </div>
               </div>
             )}
+
+            {/* NGO Gallery & Updates Section */}
+            {ngo.name === "Green Earth Foundation" && (
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5 space-y-6">
+                <h3 className="text-base font-extrabold text-gray-900 mb-2">Gallery & Updates</h3>
+                <div className="space-y-6">
+                  {/* Post 1 */}
+                  <div className="border border-slate-100 rounded-2xl p-5 shadow-xs bg-slate-50/20">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-[#15803D] font-extrabold text-xs">
+                        GE
+                      </div>
+                      <div>
+                        <span className="font-bold text-gray-900 text-sm">Green Earth Foundation</span>
+                        <p className="text-xs text-gray-400 font-semibold mt-0.5">@greenearthfoundation • May 20, 2025</p>
+                      </div>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-3 leading-relaxed font-medium">
+                      Another successful tree plantation drive completed in collaboration with local volunteers and schools. Together, we planted 500+ saplings! 🌱
+                    </p>
+                    <div className="mt-4 grid grid-cols-3 gap-2 h-[120px]">
+                      <img src="/water_conservation_1783531951482.jpg" onClick={() => setZoomedImage("/water_conservation_1783531951482.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
+                      <img src="/waste_management_1783531982655.jpg" onClick={() => setZoomedImage("/waste_management_1783531982655.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
+                      <img src="/after_school_learning_1783532012134.jpg" onClick={() => setZoomedImage("/after_school_learning_1783532012134.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
+                    </div>
+                  </div>
+                  {/* Post 2 */}
+                  <div className="border border-slate-100 rounded-2xl p-5 shadow-xs bg-slate-50/20">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-[#15803D] font-extrabold text-xs">
+                        GE
+                      </div>
+                      <div>
+                        <span className="font-bold text-gray-900 text-sm">Green Earth Foundation</span>
+                        <p className="text-xs text-gray-400 font-semibold mt-0.5">@greenearthfoundation • May 15, 2025</p>
+                      </div>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-3 leading-relaxed font-medium">
+                      Awareness session on Waste Management conducted at Bright Future School. Empowering young minds for a cleaner tomorrow! ♻️
+                    </p>
+                    <div className="mt-4 h-[180px]">
+                      <img src="/digital_literacy_1783531967735.jpg" onClick={() => setZoomedImage("/digital_literacy_1783531967735.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
       </div>
+
+      {/* Image Zoom Lightbox Modal */}
+      {zoomedImage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs animate-in fade-in duration-200" onClick={() => setZoomedImage(null)}>
+          <div className="relative max-w-5xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+            <button
+              onClick={() => setZoomedImage(null)}
+              className="absolute top-4 right-4 h-9 w-9 text-white bg-black/40 hover:bg-black/60 flex items-center justify-center rounded-full transition cursor-pointer z-50 shadow-md"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={zoomedImage}
+              alt="Zoomed gallery asset"
+              className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl border border-white/10"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

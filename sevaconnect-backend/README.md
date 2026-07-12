@@ -41,7 +41,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
 ```bash
-# 3. Start local Postgres + Redis
+# 3. Start local Postgres + Redis 
 docker compose up -d
 docker compose ps   # confirm sevaconnect-postgres and sevaconnect-redis are both "running"
 

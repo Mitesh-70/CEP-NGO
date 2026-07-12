@@ -1,7 +1,7 @@
 // src/app/ngos/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Search } from "lucide-react";
 import Header from "@/components/Header";
@@ -15,6 +15,19 @@ export default function NGOsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>(["All Categories"]);
   const [selectedNGO, setSelectedNGO] = useState<NGO | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const selectId = urlParams.get("select");
+      if (selectId) {
+        const found = ngos.find(n => n.id === selectId);
+        if (found) {
+          setSelectedNGO(found);
+        }
+      }
+    }
+  }, []);
 
   const handleCategoryChange = (category: string) => {
     if (category === "All Categories") {
