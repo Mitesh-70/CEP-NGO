@@ -9,7 +9,6 @@ import { ProblemStatementModule } from './problem-statement/problem-statement.mo
 import { ApplicationModule } from './application/application.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat.module';
-import { ChatGateway } from './chat/chat.gateway';
 import { NotificationModule } from './notification/notification.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
 import { PublicModule } from './public/public.module';
@@ -31,6 +30,6 @@ import { PublicModule } from './public/public.module';
     PublicModule,
   ],
   controllers: [AppController],
-  providers: [AppService, ChatGateway],
+  providers: [AppService],
 })
 export class AppModule {}

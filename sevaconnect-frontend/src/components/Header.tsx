@@ -55,14 +55,15 @@ export default function Header() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("isLoggedIn");
-    localStorage.removeItem("userRole");
-    eraseCookie("isLoggedIn");
-    eraseCookie("userRole");
-    eraseCookie("rememberMe");
-    setIsLoggedIn(false);
-    setUserRole(null);
-    window.location.href = "/";
+    import("@/lib/api").then(({ auth }) => {
+      auth.logout().finally(() => {
+        localStorage.removeItem("isLoggedIn");
+        localStorage.removeItem("userRole");
+        setIsLoggedIn(false);
+        setUserRole(null);
+        window.location.href = "/";
+      });
+    });
   };
 
   return (

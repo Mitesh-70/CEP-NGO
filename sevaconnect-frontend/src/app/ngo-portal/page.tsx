@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { getSocket, disconnectSocket } from "@/lib/socket";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -29,6 +30,8 @@ import {
   Pencil,
   Search,
   Paperclip,
+  ExternalLink,
+  ChevronLeft,
   CheckCheck,
   Droplet,
   GraduationCap,
@@ -45,6 +48,26 @@ import {
   Mail,
   Globe
 } from "lucide-react";
+
+function formatRelativeTime(dateString: string): string {
+  try {
+    const now = new Date();
+    const date = new Date(dateString);
+    const diffMs = now.getTime() - date.getTime();
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHr = Math.floor(diffMin / 60);
+    const diffDays = Math.floor(diffHr / 24);
+
+    if (diffSec < 60) return "Just now";
+    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffHr < 24) return `${diffHr}h ago`;
+    if (diffDays === 1) return "Yesterday";
+    return `${diffDays} days ago`;
+  } catch (e) {
+    return "Just now";
+  }
+}
 
 // Cookie helper
 const getCookie = (name: string) => {
@@ -74,6 +97,16 @@ interface ProblemStatement {
   description: string;
   datePosted: string;
   applicationsCount: number;
+  facultyRequired?: string;
+  extraFields?: {
+    objective?: string;
+    skillsRequired?: string;
+    mode?: string;
+    applicationDeadline?: string;
+    expectedStartDate?: string;
+    budget?: string;
+    projectReach?: string;
+  };
 }
 
 interface GalleryPost {
@@ -104,10 +137,10 @@ interface Conversation {
   time: string;
   lastInteractionTimestamp: number;
   unreadCount: number;
-  online: boolean;
-  about: string;
-  email: string;
-  phone: string;
+  online?: boolean;
+  about?: string;
+  email?: string;
+  phone?: string;
 }
 
 interface ChatMessage {
@@ -136,6 +169,11 @@ export default function NgoPortalPage() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(true);
   const [notificationsDropdownOpen, setNotificationsDropdownOpen] = useState(false);
+  
+  // Dashboard API States
+  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   // Modal States
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -145,70 +183,41 @@ export default function NgoPortalPage() {
   const [newDuration, setNewDuration] = useState("3 Months");
   const [newStudents, setNewStudents] = useState("10 - 15");
   const [newDesc, setNewDesc] = useState("");
+  const [newFaculty, setNewFaculty] = useState("1");
+  const [newSkills, setNewSkills] = useState("");
+  const [newObjective, setNewObjective] = useState("");
+  const [newMode, setNewMode] = useState("Offline");
+  const [newDeadline, setNewDeadline] = useState("");
+  const [newStartDate, setNewStartDate] = useState("");
+  const [newBudget, setNewBudget] = useState("");
+  const [newReach, setNewReach] = useState("");
+
+  // Detail Modal States
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [selectedProblem, setSelectedProblem] = useState<ProblemStatement | null>(null);
+
+  // Edit Modal States
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editId, setEditId] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editCategory, setEditCategory] = useState("Environment");
+  const [editLocation, setEditLocation] = useState("Pune City");
+  const [editDuration, setEditDuration] = useState("3 Months");
+  const [editStudents, setEditStudents] = useState("10 - 15");
+  const [editDesc, setEditDesc] = useState("");
+  const [editFaculty, setEditFaculty] = useState("1");
+  const [editSkills, setEditSkills] = useState("");
+  const [editObjective, setEditObjective] = useState("");
+  const [editMode, setEditMode] = useState("Offline");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editStartDate, setEditStartDate] = useState("");
+  const [editBudget, setEditBudget] = useState("");
+  const [editReach, setEditReach] = useState("");
+  const [editStatus, setEditStatus] = useState<ProblemStatement["status"]>("OPEN");
 
   // Portal lists state
-  const [problems, setProblems] = useState<ProblemStatement[]>([
-    {
-      id: "ps-1",
-      title: "Waste Management Awareness in Rural Areas",
-      category: "Environment",
-      location: "Pune Rural",
-      status: "OPEN",
-      description: "We need innovative ideas and support to conduct awareness campaigns and implement effective waste segregation and management in rural communities.",
-      datePosted: "May 20, 2025",
-      applicationsCount: 5
-    },
-    {
-      id: "ps-2",
-      title: "Clean Water Initiative in Urban Slums",
-      category: "Clean Water",
-      location: "Pune City",
-      status: "UNDER_REVIEW",
-      description: "Seeking solutions for improving access to clean drinking water and promoting hygiene practices in underserved urban slum areas.",
-      datePosted: "May 18, 2025",
-      applicationsCount: 3
-    },
-    {
-      id: "ps-3",
-      title: "Digital Literacy for Underprivileged Youth",
-      category: "Education",
-      location: "Pune City",
-      status: "ASSIGNED",
-      description: "We are looking for academic partners to help deliver digital literacy programs and computer training to underprivileged youth.",
-      datePosted: "May 15, 2025",
-      applicationsCount: 4
-    },
-    {
-      id: "ps-4",
-      title: "Tree Plantation and Green Cover Expansion",
-      category: "Forestry",
-      location: "Pune Outskirts",
-      status: "OPEN",
-      description: "Collaborate with us to increase green cover by planting native trees in deforested and urban areas.",
-      datePosted: "May 12, 2025",
-      applicationsCount: 7
-    },
-    {
-      id: "ps-5",
-      title: "Mental Health Support for Adolescents",
-      category: "Health",
-      location: "Pune City",
-      status: "UNDER_REVIEW",
-      description: "We aim to create awareness and provide mental health support for adolescents in schools and communities.",
-      datePosted: "May 10, 2025",
-      applicationsCount: 2
-    },
-    {
-      id: "ps-6",
-      title: "Community Library Development",
-      category: "Community",
-      location: "Pune Village",
-      status: "ASSIGNED",
-      description: "Help us build community libraries in remote villages to promote reading and lifelong learning.",
-      datePosted: "May 8, 2025",
-      applicationsCount: 6
-    }
-  ]);
+  const [problems, setProblems] = useState<ProblemStatement[]>([]);
+  const [psLoading, setPsLoading] = useState(false);
 
   const [activities, setActivities] = useState<Activity[]>([
     {
@@ -296,108 +305,12 @@ export default function NgoPortalPage() {
   ]);
 
   // Chat message state
-  const [conversations, setConversations] = useState<Conversation[]>([
-    {
-      id: "c-1",
-      name: "Bright Future Institute",
-      avatar: "logo",
-      avatarBg: "bg-green-50 text-green-700",
-      lastMessage: "Thank you! 🙌",
-      time: "2:30 PM",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 5, // 5 mins ago
-      unreadCount: 3,
-      online: true,
-      about: "Educational Institute. Empowering students for a sustainable future.",
-      email: "info@brightfuture.edu.in",
-      phone: "+91 98765 43210"
-    },
-    {
-      id: "c-2",
-      name: "Green Valley College",
-      avatar: "G",
-      avatarBg: "bg-emerald-50 text-emerald-700",
-      lastMessage: "Please find the document.",
-      time: "1:15 PM",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 30, // 30 mins ago
-      unreadCount: 1,
-      online: false,
-      about: "A leading engineering and arts college in Pune focusing on ecological research.",
-      email: "contact@gvc.edu",
-      phone: "+91 99887 76655"
-    },
-    {
-      id: "c-3",
-      name: "ABC University",
-      avatar: "A",
-      avatarBg: "bg-purple-50 text-purple-700",
-      lastMessage: "We'd love to collaborate.",
-      time: "Yesterday",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 24, // 1 day ago
-      unreadCount: 0,
-      online: false,
-      about: "Global academic research university with focus on community outreach.",
-      email: "outreach@abc.edu",
-      phone: "+91 98901 23456"
-    },
-    {
-      id: "c-4",
-      name: "Youth Education NGO",
-      avatar: "Y",
-      avatarBg: "bg-green-50 text-green-700",
-      lastMessage: "Shared a gallery image",
-      time: "Yesterday",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 25, // 25 hours ago
-      unreadCount: 0,
-      online: true,
-      about: "Youth leadership and developmental education council.",
-      email: "youth@edu.org",
-      phone: "+91 98675 30999"
-    },
-    {
-      id: "c-5",
-      name: "IIT Delhi",
-      avatar: "ID",
-      avatarBg: "bg-amber-50 text-amber-700",
-      lastMessage: "Let's connect next week.",
-      time: "2 days ago",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 48, // 2 days ago
-      unreadCount: 0,
-      online: false,
-      about: "Premier technology research and education institute.",
-      email: "cep@iitd.ac.in",
-      phone: "+91 11265 91731"
-    },
-    {
-      id: "c-6",
-      name: "Rural Development Org",
-      avatar: "R",
-      avatarBg: "bg-fuchsia-50 text-fuchsia-700",
-      lastMessage: "Thank you for reaching out!",
-      time: "3 days ago",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 72, // 3 days ago
-      unreadCount: 0,
-      online: false,
-      about: "Working on sanitation, drinking water, and infrastructure in villages.",
-      email: "info@ruraldev.org",
-      phone: "+91 94220 12345"
-    },
-    {
-      id: "c-7",
-      name: "Tree Plantation Drive",
-      avatar: "T",
-      avatarBg: "bg-teal-50 text-teal-700",
-      lastMessage: "Photo",
-      time: "3 days ago",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 73, // ~3 days ago
-      unreadCount: 0,
-      online: false,
-      about: "An active collective driving plantation of native trees across Pune.",
-      email: "trees@pune.org",
-      phone: "+91 98811 22334"
-    }
-  ]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
+  const [myUserId, setMyUserId] = useState<string>("");
+  const [chatPartners, setChatPartners] = useState<any[]>([]);
 
-  const [activeChatId, setActiveChatId] = useState("c-1");
+  const [activeChatId, setActiveChatId] = useState("");
   const [chatSearchQuery, setChatSearchQuery] = useState("");
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [newChatSearchQuery, setNewChatSearchQuery] = useState("");
@@ -429,76 +342,7 @@ export default function NgoPortalPage() {
   const [profileFocusAreas, setProfileFocusAreas] = useState(["Environment", "Education", "Community Development"]);
   const [profileBeneficiaries, setProfileBeneficiaries] = useState("Children, Youth, Women, Rural Communities, Environment");
 
-  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({
-    "c-1": [
-      {
-        id: "m-1",
-        sender: "COLLEGE",
-        text: "Hello Team Green Earth Foundation! 🌱\nWe are interested in collaborating with you on the waste management awareness program.",
-        time: "10:15 AM",
-        type: "text"
-      },
-      {
-        id: "m-2",
-        sender: "NGO",
-        text: "Hello! That's wonderful to hear. 😊\nWe'd love to work together on this initiative.\nCan we schedule a meeting this week?",
-        time: "10:17 AM",
-        type: "text"
-      },
-      {
-        id: "m-3",
-        sender: "COLLEGE",
-        text: "Yes, that works for us. How about Thursday at 11 AM?",
-        time: "10:18 AM",
-        type: "text"
-      },
-      {
-        id: "m-4",
-        sender: "NGO",
-        text: "Perfect! Let me share the meeting details.",
-        time: "10:20 AM",
-        type: "text"
-      },
-      {
-        id: "m-5",
-        sender: "NGO",
-        time: "10:20 AM",
-        type: "pdf",
-        fileName: "Meeting_Details.pdf",
-        fileSize: "1.2 MB"
-      },
-      {
-        id: "m-6",
-        sender: "COLLEGE",
-        text: "Thank you! 🙌",
-        time: "10:21 AM",
-        type: "text"
-      },
-      {
-        id: "m-7",
-        sender: "COLLEGE",
-        time: "10:22 AM",
-        type: "image",
-        fileUrl: "/waste_management_1783531982655.jpg"
-      }
-    ],
-    "c-2": [
-      {
-        id: "m-1",
-        sender: "COLLEGE",
-        text: "Hi, please review our project proposal for waste management.",
-        time: "1:10 PM",
-        type: "text"
-      },
-      {
-        id: "m-2",
-        sender: "COLLEGE",
-        text: "Please find the document.",
-        time: "1:15 PM",
-        type: "text"
-      }
-    ]
-  });
+
   const [typedMessage, setTypedMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -515,124 +359,522 @@ export default function NgoPortalPage() {
     }
   }, [chatMessages, activeTab]);
 
-  // Session guard check
+  // ── Socket: real-time incoming messages ───────────────────────────────
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const loggedIn = localStorage.getItem("isLoggedIn") === "true";
-      const role = localStorage.getItem("userRole");
+    if (!authorized || !myUserId) return;
 
-      if (!loggedIn || role !== "NGO") {
-        router.push("/login");
-      } else {
-        setAuthorized(true);
-      }
+    const socket = getSocket();
+
+    const handleNewMessage = async (msg: {
+      id: string;
+      senderId: string;
+      recipientId: string;
+      content: string;
+      createdAt: string;
+    }) => {
+      // Only process messages where I am the recipient (sender echoes are handled by optimistic UI)
+      if (msg.senderId === myUserId) return;
+
+      const { decryptText } = await import("@/lib/crypto");
+      const key = getRoomKey(myUserId, msg.senderId);
+      const decrypted = await decryptText(msg.content, key);
+
+      const newMsg = {
+        id: msg.id,
+        sender: "COLLEGE" as const,
+        text: decrypted,
+        time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        type: "text" as const,
+      };
+
+      setChatMessages(prev => ({
+        ...prev,
+        [msg.senderId]: [...(prev[msg.senderId] ?? []), newMsg],
+      }));
+
+      // Bump unread count in sidebar if this conversation isn't currently open
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === msg.senderId && activeChatId !== msg.senderId
+            ? { ...c, unreadCount: (c.unreadCount ?? 0) + 1, lastMessage: decrypted }
+            : c
+        )
+      );
+
+      // Refresh dashboard notification badge
+      loadDashboard();
+    };
+
+    socket.on("newMessage", handleNewMessage);
+
+    return () => {
+      socket.off("newMessage", handleNewMessage);
+    };
+  }, [authorized, myUserId, activeChatId]);
+
+  // ── Existing tab-switch effect ─────────────────────────────────────────
+  useEffect(() => {
+    if (activeTab === "Message / Chat" && activeChatId && myUserId) {
+      loadMessages(activeChatId);
     }
-  }, [router]);
+  }, [activeChatId, activeTab, myUserId]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("isLoggedIn");
-    localStorage.removeItem("userRole");
-    eraseCookie("isLoggedIn");
-    eraseCookie("userRole");
-    eraseCookie("rememberMe");
-    window.location.href = "/";
+  useEffect(() => {
+    if (activeTab === "Message / Chat") {
+      loadChatData();
+    }
+  }, [activeTab]);
+
+  // Load problem statements from backend when the tab is visited
+  const loadProblems = async () => {
+    setPsLoading(true);
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      const data = await psApi.getMyOwn();
+      setProblems(
+        data.map((ps) => ({
+          id: ps.id,
+          title: ps.title,
+          category: ps.category,
+          location: ps.location,
+          duration: ps.duration,
+          studentsRequired: ps.studentsRequired,
+          facultyRequired: ps.facultyRequired,
+          status: ps.status as ProblemStatement["status"],
+          description: ps.description,
+          datePosted: new Date(ps.datePosted).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }),
+          applicationsCount: ps.applicationsCount,
+          extraFields: ps.extraFields || {},
+        }))
+      );
+    } catch (err) {
+      console.error("Failed to load problem statements", err);
+    } finally {
+      setPsLoading(false);
+    }
   };
 
-  const handleCreatePS = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (activeTab === "Problem Statement") {
+      loadProblems();
+    }
+  }, [activeTab]);
+
+  const loadDashboard = () => {
+    import("@/lib/api").then(({ ngo }) => {
+      ngo.getDashboard()
+        .then((res) => {
+          setDashboardData(res.data);
+          setDashboardLoading(false);
+          setDashboardError(null);
+        })
+        .catch((err) => {
+          setDashboardLoading(false);
+          if (
+            err.message?.includes("401") ||
+            err.message?.includes("Unauthorized") ||
+            err.message?.includes("expired")
+          ) {
+            localStorage.removeItem("isLoggedIn");
+            localStorage.removeItem("userRole");
+            router.push("/login");
+          } else if (
+            err.message?.includes("403") ||
+            err.message?.includes("Forbidden")
+          ) {
+            setDashboardError("Access Denied");
+          } else {
+            setDashboardError(err.message || "Unable to load dashboard.");
+          }
+        });
+    });
+  };
+
+  const loadProfile = () => {
+    import("@/lib/api").then(({ ngo }) => {
+      ngo.getProfile()
+        .then((res) => {
+          const ngoData = res.data;
+          setProfileName(ngoData.name || "");
+          setProfileRegNo(ngoData.registrationNumber || "");
+          
+          const extra = ngoData.extraFields || {};
+          setProfileDesc(extra.description || "");
+          setProfileLocation(extra.location || "");
+          setProfileEst(extra.estYear || "");
+          setProfileType(extra.ngoType || "");
+          setProfileAbout1(extra.about1 || "");
+          setProfileAbout2(extra.about2 || "");
+          setProfilePhone(extra.phone || "");
+          setProfileEmail(extra.email || "");
+          setProfileWebsite(extra.website || "");
+          setProfileAddress(extra.address || "");
+          setProfilePan(extra.pan || "");
+          setProfile12A(extra.reg12A || "");
+          setProfile80G(extra.reg80G || "");
+          setProfileFcra(extra.fcra || "");
+          setProfileFocusAreas(extra.focusAreas || []);
+          setProfileBeneficiaries(extra.beneficiaries || "");
+        })
+        .catch(() => {
+          // fallback or silient handle
+        });
+    });
+  };
+
+  const handleSaveProfile = () => {
+    setIsEditingProfile(false);
+    import("@/lib/api").then(({ ngo }) => {
+      ngo.updateProfile({
+        name: profileName,
+        registrationNumber: profileRegNo,
+        domainCategory: profileFocusAreas[0] || "Environment",
+        description: profileDesc,
+        location: profileLocation,
+        estYear: profileEst,
+        ngoType: profileType,
+        about1: profileAbout1,
+        about2: profileAbout2,
+        phone: profilePhone,
+        email: profileEmail,
+        website: profileWebsite,
+        address: profileAddress,
+        pan: profilePan,
+        reg12A: profile12A,
+        reg80G: profile80G,
+        fcra: profileFcra,
+        focusAreas: profileFocusAreas,
+        beneficiaries: profileBeneficiaries,
+      })
+      .then(() => {
+        loadDashboard();
+        loadProfile();
+      })
+      .catch((err) => {
+        alert(err.message || "Failed to save profile changes.");
+      });
+    });
+  };
+
+  // Session guard — verify JWT cookie with backend
+  useEffect(() => {
+    import("@/lib/api").then(({ auth }) => {
+      auth.me()
+        .then((me) => {
+          if (me.role !== "NGO_REP") {
+            router.push("/login");
+          } else {
+            // Keep localStorage in sync for header rendering
+            // Always overwrite localStorage so stale IDs from a previous session never bleed through
+            localStorage.setItem("isLoggedIn", "true");
+            localStorage.setItem("userRole", "NGO");
+            localStorage.setItem("myUserId", me.userId);
+            setAuthorized(true);
+            setMyUserId(me.userId);
+            loadDashboard();
+            loadProfile();
+            loadChatData(me.userId);
+          }
+        })
+        .catch(() => {
+          localStorage.removeItem("isLoggedIn");
+          localStorage.removeItem("userRole");
+          router.push("/login");
+        });
+    });
+  }, [router]);
+
+  // Periodic polling to update statistics automatically every 10 seconds
+  useEffect(() => {
+    if (!authorized) return;
+    const interval = setInterval(() => {
+      loadDashboard();
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [authorized]);
+
+  const handleLogout = () => {
+    if (window.confirm("Are you sure you want to logout?")) {
+      disconnectSocket();
+      import("@/lib/api").then(({ auth }) => {
+        auth.logout().finally(() => {
+          localStorage.removeItem("isLoggedIn");
+          localStorage.removeItem("userRole");
+          window.location.href = "/login";
+        });
+      });
+    }
+  };
+
+  const handleCreatePS = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle || !newDesc) return;
 
-    const newStatement: ProblemStatement = {
-      id: `ps-${Date.now()}`,
-      title: newTitle,
-      category: newCategory,
-      location: newLocation,
-      duration: newDuration,
-      studentsRequired: newStudents,
-      status: "OPEN",
-      description: newDesc,
-      datePosted: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-      applicationsCount: 0
-    };
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      await psApi.create({
+        title: newTitle,
+        category: newCategory,
+        location: newLocation,
+        duration: newDuration,
+        studentsRequired: newStudents,
+        facultyRequired: newFaculty,
+        description: newDesc,
+        extraFields: {
+          objective: newObjective,
+          skillsRequired: newSkills,
+          mode: newMode,
+          applicationDeadline: newDeadline,
+          expectedStartDate: newStartDate,
+          budget: newBudget,
+          projectReach: newReach,
+        },
+      });
 
-    setProblems([newStatement, ...problems]);
-
-    // Add activity
-    const newAct: Activity = {
-      id: `act-${Date.now()}`,
-      text: "You added a new problem statement",
-      target: `"${newTitle}"`,
-      time: "Just now",
-      type: "problem"
-    };
-    setActivities([newAct, ...activities]);
-
-    // Reset Form
-    setNewTitle("");
-    setNewCategory("Environment");
-    setNewLocation("Pune City");
-    setNewDuration("3 Months");
-    setNewStudents("10 - 15");
-    setNewDesc("");
-    setShowCreateModal(false);
+      // Reset form and reload from backend
+      setNewTitle("");
+      setNewCategory("Environment");
+      setNewLocation("Pune City");
+      setNewDuration("3 Months");
+      setNewStudents("10 - 15");
+      setNewDesc("");
+      setNewFaculty("1");
+      setNewSkills("");
+      setNewObjective("");
+      setNewMode("Offline");
+      setNewDeadline("");
+      setNewStartDate("");
+      setNewBudget("");
+      setNewReach("");
+      setShowCreateModal(false);
+      await loadProblems();
+      loadDashboard();
+    } catch (err) {
+      alert("Failed to create problem statement. Please try again.");
+    }
   };
 
-  const handleSendChatMessage = (e: React.FormEvent) => {
+  const handleUpdatePS = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!typedMessage.trim()) return;
+    if (!editId || !editTitle || !editDesc) return;
 
-    const newMsg: ChatMessage = {
-      id: `m-${Date.now()}`,
-      sender: "NGO",
-      text: typedMessage,
-      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-      type: "text"
-    };
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      const updated = await psApi.update(editId, {
+        title: editTitle,
+        category: editCategory,
+        location: editLocation,
+        duration: editDuration,
+        studentsRequired: editStudents,
+        facultyRequired: editFaculty,
+        description: editDesc,
+        status: editStatus,
+        extraFields: {
+          objective: editObjective,
+          skillsRequired: editSkills,
+          mode: editMode,
+          applicationDeadline: editDeadline,
+          expectedStartDate: editStartDate,
+          budget: editBudget,
+          projectReach: editReach,
+        },
+      });
 
-    setChatMessages({
-      ...chatMessages,
-      [activeChatId]: [...(chatMessages[activeChatId] || []), newMsg]
-    });
-
-    // Update last message in conversation list
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === activeChatId
-          ? {
-              ...c,
-              lastMessage: typedMessage,
-              time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-              lastInteractionTimestamp: Date.now()
-            }
-          : c
-      )
-    );
-
-    setTypedMessage("");
+      setProblems(prev =>
+        prev.map(p =>
+          p.id === editId ? {
+            ...p,
+            title: updated.title,
+            category: updated.category,
+            location: updated.location,
+            duration: updated.duration,
+            studentsRequired: updated.studentsRequired,
+            facultyRequired: updated.facultyRequired,
+            description: updated.description,
+            status: updated.status as ProblemStatement["status"],
+            extraFields: updated.extraFields || {},
+          } : p
+        )
+      );
+      setShowEditModal(false);
+      if (selectedProblem?.id === editId) {
+        setSelectedProblem({
+          id: editId,
+          title: updated.title,
+          category: updated.category,
+          location: updated.location,
+          duration: updated.duration,
+          studentsRequired: updated.studentsRequired,
+          facultyRequired: updated.facultyRequired,
+          description: updated.description,
+          status: updated.status as ProblemStatement["status"],
+          datePosted: selectedProblem.datePosted,
+          applicationsCount: selectedProblem.applicationsCount,
+          extraFields: updated.extraFields || {},
+        });
+      }
+      loadDashboard();
+    } catch (err) {
+      alert("Failed to update problem statement. Please try again.");
+    }
   };
 
-  const handleStartNewChat = (partner: typeof AVAILABLE_COLLEGES[0]) => {
-    const newId = `c-${Date.now()}`;
-    const newConv: Conversation = {
-      id: newId,
-      name: partner.name,
-      avatar: partner.avatar,
-      avatarBg: partner.avatarBg,
-      lastMessage: "No messages yet",
-      time: "Just now",
-      lastInteractionTimestamp: Date.now(),
-      unreadCount: 0,
-      online: Math.random() > 0.3,
-      about: partner.about,
-      email: partner.email,
-      phone: partner.phone
-    };
-    setConversations([newConv, ...conversations]);
-    setChatMessages({
-      ...chatMessages,
-      [newId]: []
-    });
-    setActiveChatId(newId);
+  const openEditModal = (ps: ProblemStatement) => {
+    setEditId(ps.id);
+    setEditTitle(ps.title);
+    setEditCategory(ps.category);
+    setEditLocation(ps.location);
+    setEditDuration(ps.duration || "3 Months");
+    setEditStudents(ps.studentsRequired || "10 - 15");
+    setEditDesc(ps.description);
+    setEditFaculty(ps.facultyRequired || "1");
+    setEditSkills(ps.extraFields?.skillsRequired || "");
+    setEditObjective(ps.extraFields?.objective || "");
+    setEditMode(ps.extraFields?.mode || "Offline");
+    setEditDeadline(ps.extraFields?.applicationDeadline || "");
+    setEditStartDate(ps.extraFields?.expectedStartDate || "");
+    setEditBudget(ps.extraFields?.budget || "");
+    setEditReach(ps.extraFields?.projectReach || "");
+    setEditStatus(ps.status);
+    setShowEditModal(true);
+  };
+
+  const getRoomKey = (myId: string, partnerId: string): string => {
+    const sorted = [myId, partnerId].sort();
+    return `${sorted[0]}_${sorted[1]}`;
+  };
+
+  // Accept an optional resolvedId so callers that already have the user ID
+  // can pass it directly — avoiding a stale-closure read of the myUserId state.
+  const loadChatData = async (resolvedId?: string) => {
+    try {
+      const { chat } = await import("@/lib/api");
+      const { decryptText } = await import("@/lib/crypto");
+      
+      const conversationsData = await chat.getConversations();
+      const partnersData = await chat.getPartners();
+      
+      // Priority: explicit argument > state > localStorage (last resort)
+      const myId = resolvedId || myUserId || (typeof window !== "undefined" ? localStorage.getItem("myUserId") || "" : "");
+      
+      const decryptedConversations = await Promise.all(
+        conversationsData.map(async (c: any) => {
+          const key = getRoomKey(myId, c.id);
+          const decryptedLastMsg = await decryptText(c.lastMessage, key);
+          return {
+            ...c,
+            lastMessage: decryptedLastMsg,
+            lastInteractionTimestamp: c.time ? new Date(c.time).getTime() : Date.now(),
+            avatar: c.name.charAt(0),
+            avatarBg: c.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
+          };
+        })
+      );
+      
+      setConversations(decryptedConversations);
+      setChatPartners(partnersData);
+    } catch (e) {
+      console.error("Failed to load chat data", e);
+    }
+  };
+
+  const loadMessages = async (partnerId: string) => {
+    if (!partnerId || !myUserId) return;
+    try {
+      const { chat } = await import("@/lib/api");
+      const { decryptText } = await import("@/lib/crypto");
+      
+      const messagesData = await chat.getMessages(partnerId);
+      const key = getRoomKey(myUserId, partnerId);
+      
+      const decryptedMsgs = await Promise.all(
+        messagesData.map(async (msg: any) => {
+          const decryptedText = await decryptText(msg.content, key);
+          const isMe = msg.senderId === myUserId;
+          return {
+            id: msg.id,
+            sender: (isMe ? "NGO" : "COLLEGE") as "NGO" | "COLLEGE",
+            text: decryptedText,
+            time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+            type: "text" as "text" | "image" | "pdf"
+          };
+        })
+      );
+      
+      setChatMessages(prev => ({
+        ...prev,
+        [partnerId]: decryptedMsgs
+      }));
+      
+      setConversations(prev =>
+        prev.map(c => (c.id === partnerId ? { ...c, unreadCount: 0 } : c))
+      );
+      
+      loadDashboard();
+    } catch (e) {
+      console.error("Failed to load messages", e);
+    }
+  };
+
+  const handleSendChatMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!typedMessage.trim() || !activeChatId || !myUserId) return;
+
+    const messageText = typedMessage;
+    setTypedMessage("");
+
+    try {
+      const { chat } = await import("@/lib/api");
+      const { encryptText } = await import("@/lib/crypto");
+
+      const key = getRoomKey(myUserId, activeChatId);
+      const encryptedText = await encryptText(messageText, key);
+
+      const response = await chat.sendMessage(activeChatId, encryptedText);
+
+      const newMsg = {
+        id: response.id,
+        sender: "NGO" as const,
+        text: messageText,
+        time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        type: "text" as const
+      };
+
+      setChatMessages(prev => ({
+        ...prev,
+        [activeChatId]: [...(prev[activeChatId] || []), newMsg]
+      }));
+
+      loadChatData();
+      loadDashboard();
+    } catch (err) {
+      alert("Failed to send message.");
+    }
+  };
+
+  const handleStartNewChat = (partner: any) => {
+    const exists = conversations.some(c => c.id === partner.id);
+    if (!exists) {
+      const placeholderConv: Conversation = {
+        id: partner.id,
+        name: partner.name,
+        avatar: partner.name.charAt(0),
+        avatarBg: partner.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
+        lastMessage: "No messages yet",
+        time: "Just now",
+        lastInteractionTimestamp: Date.now(),
+        unreadCount: 0,
+        about: partner.about,
+        email: partner.email,
+        phone: partner.phone,
+      };
+      setConversations(prev => [placeholderConv, ...prev]);
+    }
+    setActiveChatId(partner.id);
     setShowNewChatModal(false);
   };
 
@@ -697,6 +939,7 @@ export default function NgoPortalPage() {
         status: "Pending Verification"
       };
       setDocuments(prev => [...prev, newDoc]);
+      loadDashboard();
     }
   };
 
@@ -739,11 +982,13 @@ export default function NgoPortalPage() {
     }
     setNewGalleryTitle("");
     setSelectedImages([]);
+    loadDashboard();
   };
 
   const handleDeletePost = (id: string) => {
     setGalleryPosts(prev => prev.filter(p => p.id !== id));
     setActivePostMenuId(null);
+    loadDashboard();
   };
 
   const handleEditPost = (post: GalleryPost) => {
@@ -753,16 +998,34 @@ export default function NgoPortalPage() {
     setActivePostMenuId(null);
   };
 
-  const handleDeleteProblem = (id: string) => {
-    setProblems(prev => prev.filter(p => p.id !== id));
+  const handleDeleteProblem = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this problem statement?")) return;
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      await psApi.delete(id);
+      setProblems(prev => prev.filter(p => p.id !== id));
+      loadDashboard();
+    } catch (err) {
+      alert("Failed to delete problem statement.");
+    }
   };
 
-  const handleReopenProblem = (id: string) => {
-    setProblems(prev =>
-      prev.map(p =>
-        p.id === id ? { ...p, status: "OPEN" } : p
-      )
-    );
+  const handleReopenProblem = async (id: string) => {
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      const updated = await psApi.reopen(id);
+      setProblems(prev =>
+        prev.map(p =>
+          p.id === id ? {
+            ...p,
+            status: updated.status as ProblemStatement["status"]
+          } : p
+        )
+      );
+      loadDashboard();
+    } catch (err) {
+      alert("Failed to reopen problem statement.");
+    }
   };
 
   if (!authorized) {
@@ -878,10 +1141,12 @@ export default function NgoPortalPage() {
       </aside>
 
       {/* 2. Main Content Panel */}
-      <div className="flex-grow flex flex-col min-h-screen overflow-y-auto bg-[#f9fafb] relative">
+      <div className={`flex-grow flex flex-col bg-[#f9fafb] relative ${
+        activeTab === "Message / Chat" ? "h-screen overflow-hidden" : "min-h-screen overflow-y-auto"
+      }`}>
         
         {/* Top Header Navigation */}
-        <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 sticky top-0 z-30 shadow-xs">
+        <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 sticky top-0 z-30 shadow-xs shrink-0">
           <button className="text-gray-500 hover:text-gray-800 p-2 hover:bg-slate-50 rounded-lg cursor-pointer">
             <Menu className="h-6 w-6" />
           </button>
@@ -889,7 +1154,7 @@ export default function NgoPortalPage() {
           <div className="flex items-center gap-5">
             {/* Notifications */}
             {(() => {
-              const totalUnreadCount = conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+              const totalUnreadCount = dashboardData?.stats?.unreadMessages ?? 0;
               return (
                 <div className="relative">
                   <button
@@ -920,37 +1185,30 @@ export default function NgoPortalPage() {
                             No new message notifications.
                           </div>
                         ) : (
-                          conversations
-                            .filter(c => c.unreadCount > 0)
-                            .map(c => (
-                              <div
-                                key={c.id}
-                                onClick={() => {
-                                  setActiveTab("Message / Chat");
-                                  setActiveChatId(c.id);
-                                  // Clear unread count on view
-                                  setConversations(prev =>
-                                    prev.map(conv => (conv.id === c.id ? { ...conv, unreadCount: 0 } : conv))
-                                  );
-                                  setNotificationsDropdownOpen(false);
-                                }}
-                                className="p-3.5 hover:bg-slate-50 cursor-pointer flex gap-3 transition text-left"
-                              >
-                                <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 select-none ${c.avatar === "logo" ? "bg-green-50 text-green-700 border border-green-200" : c.avatarBg}`}>
-                                  {c.avatar === "logo" ? <Leaf className="h-5 w-5" /> : c.avatar}
-                                </div>
-                                <div className="leading-tight min-w-0 flex-grow">
-                                  <div className="flex justify-between items-baseline mb-0.5">
-                                    <span className="block font-extrabold text-gray-950 text-sm truncate max-w-[140px]">{c.name}</span>
-                                    <span className="text-[11px] text-gray-400 font-bold">{c.time}</span>
-                                  </div>
-                                  <p className="text-xs text-slate-500 font-semibold truncate mt-0.5">
-                                    {c.lastMessage}
-                                  </p>
-                                </div>
-                                <span className="h-2 w-2 rounded-full bg-red-600 shrink-0 self-center"></span>
+                          (dashboardData?.pendingMessages || []).map((msg: any) => (
+                            <div
+                              key={msg.id}
+                              onClick={() => {
+                                setActiveTab("Message / Chat");
+                                setNotificationsDropdownOpen(false);
+                              }}
+                              className="p-3.5 hover:bg-slate-50 cursor-pointer flex gap-3 transition text-left"
+                            >
+                              <div className="h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm bg-green-50 text-green-700 border border-green-200 shrink-0 select-none">
+                                {msg.senderName.charAt(0)}
                               </div>
-                            ))
+                              <div className="leading-tight min-w-0 flex-grow">
+                                <div className="flex justify-between items-baseline mb-0.5">
+                                  <span className="block font-extrabold text-gray-950 text-sm truncate max-w-[140px]">{msg.senderName}</span>
+                                  <span className="text-[11px] text-gray-400 font-bold">{formatRelativeTime(msg.createdAt)}</span>
+                                </div>
+                                <p className="text-xs text-slate-500 font-semibold truncate mt-0.5">
+                                  {msg.content}
+                                </p>
+                              </div>
+                              <span className="h-2 w-2 rounded-full bg-red-600 shrink-0 self-center"></span>
+                            </div>
+                          ))
                         )}
                       </div>
                       {totalUnreadCount > 0 && (
@@ -999,142 +1257,232 @@ export default function NgoPortalPage() {
         </header>
 
         {/* Tab Render Switch */}
-        <div className={`flex-grow flex flex-col ${activeTab === "Message / Chat" ? "p-0" : "p-6 md:p-8 justify-between"}`}>
+        <div className={`flex-grow flex flex-col ${
+          activeTab === "Message / Chat" ? "p-0 h-[calc(100vh-64px)] min-h-0 overflow-hidden" : "p-6 md:p-8 justify-between"
+        }`}>
           
           {/* TAB 1: DASHBOARD */}
           {activeTab === "Dashboard" && (
-            <div className="space-y-8 animate-in fade-in duration-200 flex-grow flex flex-col justify-between">
-              
-              {/* Welcome banner & Stats grid wrapper */}
-              <div className="space-y-8">
-                {/* Welcome Card */}
-                <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-                  <div>
-                    <h2 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-                      Welcome back, <span className="text-green-700">Green Earth Foundation</span>! 👋
-                    </h2>
-                    <p className="text-base text-gray-500 mt-1.5 font-semibold">
-                      Here&apos;s what&apos;s happening with your organization today.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab("Profile")}
-                    className="flex items-center justify-between gap-5 border border-slate-100 hover:border-slate-200 hover:bg-slate-50 rounded-xl p-3.5 bg-[#fcfdfc] transition cursor-pointer shrink-0 w-full sm:w-auto"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 bg-green-50 rounded-lg flex items-center justify-center text-green-700">
-                        <User className="h-6 w-6" />
-                      </div>
-                      <div className="text-left">
-                        <h4 className="text-sm font-bold text-gray-800 leading-tight">Update Profile</h4>
-                        <p className="text-xs text-gray-400 font-semibold mt-0.5">Keep your organization information up to date</p>
-                      </div>
+            dashboardLoading ? (
+              <div className="space-y-8 animate-pulse flex-grow flex flex-col justify-between">
+                <div className="space-y-8">
+                  {/* Welcome Card Skeleton */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+                    <div className="space-y-3 w-full sm:w-2/3">
+                      <div className="h-8 bg-slate-200 rounded-lg w-1/2"></div>
+                      <div className="h-4 bg-slate-100 rounded-lg w-3/4"></div>
                     </div>
-                    <ChevronRight className="h-4.5 w-4.5 text-gray-400" />
-                  </button>
-                </div>
-
-                {/* Stats row (4 cards matching NGO Portal) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {/* Stats 1 */}
-                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-                    <div className="w-14 h-14 bg-green-50 rounded-xl flex items-center justify-center text-green-700 shrink-0">
-                      <Users className="h-7 w-7" />
-                    </div>
-                    <div>
-                      <h3 className="text-4xl font-extrabold text-gray-900">{problems.length}</h3>
-                      <p className="text-sm font-bold text-gray-500 mt-0.5">Problem Statements</p>
-                      <span className="text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-md mt-2 inline-block">Active</span>
-                    </div>
-                  </div>
-                  {/* Stats 2 */}
-                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-                    <div className="w-14 h-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0">
-                      <ImageIcon className="h-7 w-7" />
-                    </div>
-                    <div>
-                      <h3 className="text-4xl font-extrabold text-gray-900">{galleryPosts.length + 26}</h3>
-                      <p className="text-sm font-bold text-gray-500 mt-0.5">Gallery Posts</p>
-                      <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-2 inline-block">Published</span>
-                    </div>
-                  </div>
-                  {/* Stats 3 */}
-                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-                    <div className="w-14 h-14 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0">
-                      <Folder className="h-7 w-7" />
-                    </div>
-                    <div>
-                      <h3 className="text-4xl font-extrabold text-gray-900">{documents.length}</h3>
-                      <p className="text-sm font-bold text-gray-500 mt-0.5">Documents</p>
-                      <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md mt-2 inline-block">Uploaded</span>
-                    </div>
-                  </div>
-                  {/* Stats 4 */}
-                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-                    <div className="w-14 h-14 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 shrink-0">
-                      <MessageSquare className="h-7 w-7" />
-                    </div>
-                    <div>
-                      <h3 className="text-4xl font-extrabold text-gray-900">7</h3>
-                      <p className="text-sm font-bold text-gray-500 mt-0.5">Messages</p>
-                      <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md mt-2 inline-block">Unread</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Recent Activity Timeline Panel */}
-                <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs">
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-5.5 w-5.5 text-gray-500" />
-                      <h3 className="text-lg font-bold text-gray-900">Recent Activity</h3>
-                    </div>
-                    <button className="text-sm font-bold text-[#15803D] hover:underline bg-[#fcfdfc] border border-slate-100 rounded-lg px-4 py-2 cursor-pointer">
-                      View All
-                    </button>
+                    <div className="h-14 bg-slate-100 rounded-xl w-44 shrink-0"></div>
                   </div>
 
-                  {/* Timeline */}
-                  <div className="relative pl-8 border-l-2 border-slate-100 space-y-6">
-                    {activities.map((act) => (
-                      <div key={act.id} className="relative group">
-                        {/* Circle Bullet Icon */}
-                        <span className={`absolute -left-[45px] top-0.5 h-7 w-7 rounded-full border-2 border-white flex items-center justify-center shadow-xs shrink-0 ${
-                          act.type === "problem"
-                            ? "bg-green-50 text-green-700"
-                            : act.type === "gallery"
-                            ? "bg-blue-50 text-blue-600"
-                            : act.type === "document"
-                            ? "bg-amber-50 text-amber-600"
-                            : "bg-purple-50 text-purple-600"
-                        }`}>
-                          {act.type === "problem" ? <FileText className="h-4 w-4" /> :
-                           act.type === "gallery" ? <ImageIcon className="h-4 w-4" /> :
-                           act.type === "document" ? <Folder className="h-4 w-4" /> :
-                           <MessageSquare className="h-4 w-4" />}
-                        </span>
-                        
-                        <div className="flex justify-between items-start gap-4">
-                          <div>
-                            <span className="text-[15px] font-bold text-gray-800 leading-snug">{act.text}</span>
-                            <p className={`text-sm mt-0.5 leading-snug font-semibold ${
-                              act.type === "problem" ? "text-green-700" :
-                              act.type === "gallery" ? "text-blue-600" :
-                              act.type === "document" ? "text-amber-600" :
-                              "text-purple-600"
-                            }`}>
-                              {act.target}
-                            </p>
-                          </div>
-                          <span className="text-xs font-bold text-slate-400 tracking-wide uppercase shrink-0">
-                            {act.time}
-                          </span>
+                  {/* Stats Grid Skeletons */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="bg-white border border-slate-100 rounded-2xl p-6 flex items-center gap-5">
+                        <div className="w-14 h-14 bg-slate-100 rounded-xl shrink-0"></div>
+                        <div className="space-y-2 w-full">
+                          <div className="h-7 bg-slate-200 rounded-lg w-1/3"></div>
+                          <div className="h-4 bg-slate-100 rounded-lg w-1/2"></div>
                         </div>
                       </div>
                     ))}
                   </div>
+
+                  {/* Activity Timeline Skeleton */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-6 space-y-6">
+                    <div className="flex justify-between items-center">
+                      <div className="h-6 bg-slate-200 rounded-lg w-1/4"></div>
+                      <div className="h-8 bg-slate-100 rounded-lg w-20"></div>
+                    </div>
+                    <div className="space-y-6 pl-8 border-l-2 border-slate-100">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="relative space-y-2">
+                          <div className="absolute -left-[45px] top-0.5 h-7 w-7 rounded-full bg-slate-200 border-2 border-white"></div>
+                          <div className="h-5 bg-slate-200 rounded-lg w-2/3"></div>
+                          <div className="h-4 bg-slate-100 rounded-lg w-1/2"></div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
+            ) : dashboardError ? (
+              <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center space-y-4 max-w-md mx-auto my-12 shadow-xs">
+                <div className="text-red-500 font-bold text-lg">
+                  {dashboardError === "Access Denied" ? "Access Denied" : "Unable to load dashboard"}
+                </div>
+                <p className="text-sm text-gray-500 font-semibold leading-relaxed">
+                  {dashboardError === "Access Denied"
+                    ? "You do not have permission to view this dashboard."
+                    : "Please check your network connection and try again."}
+                </p>
+                {dashboardError !== "Access Denied" && (
+                  <button
+                    onClick={loadDashboard}
+                    className="px-5 py-2.5 bg-green-700 hover:bg-green-800 text-white text-sm font-bold rounded-xl transition cursor-pointer"
+                  >
+                    Retry Connection
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-8 animate-in fade-in duration-200 flex-grow flex flex-col justify-between">
+                
+                {/* Welcome banner & Stats grid wrapper */}
+                <div className="space-y-8">
+                  {/* Welcome Card */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+                    <div>
+                      <h2 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
+                        Welcome back, <span className="text-green-700">{dashboardData?.ngo?.name || "NGO Partner"}</span>! 👋
+                      </h2>
+                      <p className="text-base text-gray-500 mt-1.5 font-semibold">
+                        Here&apos;s what&apos;s happening with your organization today.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab("Profile")}
+                      className="flex items-center justify-between gap-5 border border-slate-100 hover:border-slate-200 hover:bg-slate-50 rounded-xl p-3.5 bg-[#fcfdfc] transition cursor-pointer shrink-0 w-full sm:w-auto"
+                    >
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-11 h-11 bg-green-50 rounded-lg flex items-center justify-center text-green-700">
+                          <User className="h-6 w-6" />
+                        </div>
+                        <div className="text-left">
+                          <h4 className="text-sm font-bold text-gray-800 leading-tight">
+                            {dashboardData?.ngo?.profileCompletion === 100 ? "Profile Complete" : `${dashboardData?.ngo?.profileCompletion ?? 0}% Complete`}
+                          </h4>
+                          <p className="text-xs text-gray-400 font-semibold mt-0.5">
+                            {dashboardData?.ngo?.profileCompletion === 100 ? "Your profile is up to date" : "Keep your organization information up to date"}
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4.5 w-4.5 text-gray-400" />
+                    </button>
+                  </div>
+
+                  {/* Stats row (4 cards matching NGO Portal) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {/* Stats 1 */}
+                    <div
+                      onClick={() => setActiveTab("Problem Statement")}
+                      className="bg-white border border-slate-100 hover:border-green-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer"
+                    >
+                      <div className="w-14 h-14 bg-green-50 rounded-xl flex items-center justify-center text-green-700 shrink-0">
+                        <Users className="h-7 w-7" />
+                      </div>
+                      <div>
+                        <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.problemStatements ?? 0}</h3>
+                        <p className="text-sm font-bold text-gray-500 mt-0.5">Problem Statements</p>
+                        <span className="text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-md mt-2 inline-block">Active</span>
+                      </div>
+                    </div>
+                    {/* Stats 2 */}
+                    <div
+                      onClick={() => setActiveTab("Gallery")}
+                      className="bg-white border border-slate-100 hover:border-blue-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer"
+                    >
+                      <div className="w-14 h-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0">
+                        <ImageIcon className="h-7 w-7" />
+                      </div>
+                      <div>
+                        <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.galleryPosts ?? 0}</h3>
+                        <p className="text-sm font-bold text-gray-500 mt-0.5">Gallery Posts</p>
+                        <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-2 inline-block">Published</span>
+                      </div>
+                    </div>
+                    {/* Stats 3 */}
+                    <div
+                      onClick={() => setActiveTab("Documents")}
+                      className="bg-white border border-slate-100 hover:border-amber-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer"
+                    >
+                      <div className="w-14 h-14 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0">
+                        <Folder className="h-7 w-7" />
+                      </div>
+                      <div>
+                        <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.documents ?? 0}</h3>
+                        <p className="text-sm font-bold text-gray-500 mt-0.5">Documents</p>
+                        <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md mt-2 inline-block">Uploaded</span>
+                      </div>
+                    </div>
+                    {/* Stats 4 */}
+                    <div
+                      onClick={() => setActiveTab("Message / Chat")}
+                      className="bg-white border border-slate-100 hover:border-purple-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer"
+                    >
+                      <div className="w-14 h-14 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 shrink-0">
+                        <MessageSquare className="h-7 w-7" />
+                      </div>
+                      <div>
+                        <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.unreadMessages ?? 0}</h3>
+                        <p className="text-sm font-bold text-gray-500 mt-0.5">Messages</p>
+                        <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md mt-2 inline-block">Unread</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Recent Activity Timeline Panel */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs">
+                    <div className="flex items-center justify-between mb-6">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-5.5 w-5.5 text-gray-500" />
+                        <h3 className="text-lg font-bold text-gray-900">Recent Activity</h3>
+                      </div>
+                      <button
+                        onClick={() => setActiveTab("Dashboard")} // Or route to activity history if applicable
+                        className="text-sm font-bold text-[#15803D] hover:underline bg-[#fcfdfc] border border-slate-100 rounded-lg px-4 py-2 cursor-pointer"
+                      >
+                        View All
+                      </button>
+                    </div>
+
+                    {/* Timeline */}
+                    {(dashboardData?.recentActivity || []).length === 0 ? (
+                      <div className="py-8 text-center text-gray-400 font-bold text-sm border border-dashed border-slate-100 rounded-xl select-none">
+                        No recent activity yet.
+                      </div>
+                    ) : (
+                      <div className="relative pl-8 border-l-2 border-slate-100 space-y-6">
+                        {dashboardData.recentActivity.map((act: any) => (
+                          <div key={act.id} className="relative group">
+                            {/* Circle Bullet Icon */}
+                            <span className={`absolute -left-[45px] top-0.5 h-7 w-7 rounded-full border-2 border-white flex items-center justify-center shadow-xs shrink-0 ${
+                              act.type === "problem"
+                                ? "bg-green-50 text-green-700"
+                                : act.type === "gallery"
+                                ? "bg-blue-50 text-blue-600"
+                                : act.type === "document"
+                                ? "bg-amber-50 text-amber-600"
+                                : "bg-purple-50 text-purple-600"
+                            }`}>
+                              {act.type === "problem" ? <FileText className="h-4 w-4" /> :
+                               act.type === "gallery" ? <ImageIcon className="h-4 w-4" /> :
+                               act.type === "document" ? <Folder className="h-4 w-4" /> :
+                               <MessageSquare className="h-4 w-4" />}
+                            </span>
+                            
+                            <div className="flex justify-between items-start gap-4">
+                              <div>
+                                <span className="text-[15px] font-bold text-gray-800 leading-snug">{act.title}</span>
+                                <p className={`text-sm mt-0.5 leading-snug font-semibold ${
+                                  act.type === "problem" ? "text-green-700" :
+                                  act.type === "gallery" ? "text-blue-600" :
+                                  act.type === "document" ? "text-amber-600" :
+                                  "text-purple-600"
+                                }`}>
+                                  {act.description}
+                                </p>
+                              </div>
+                              <span className="text-xs font-bold text-slate-400 tracking-wide uppercase shrink-0">
+                                {formatRelativeTime(act.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
               {/* Bottom Banner with inline vector SVG decoration matching puzzle design */}
               <div className="bg-[#f0f9f0] border border-green-100/50 rounded-2xl p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden mt-8 shrink-0">
@@ -1171,7 +1519,7 @@ export default function NgoPortalPage() {
               </div>
 
             </div>
-          )}
+          ))}
 
           {/* TAB 2: PROFILE */}
           {activeTab === "Profile" && (
@@ -1227,13 +1575,31 @@ export default function NgoPortalPage() {
                       </p>
                     </div>
 
-                    <button
-                      onClick={() => setIsEditingProfile(!isEditingProfile)}
-                      className="flex items-center gap-2 px-5 py-2.5 bg-[#042d18] hover:bg-[#074724] text-white text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer self-center"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      {isEditingProfile ? "View Profile" : "Edit Profile"}
-                    </button>
+                    {isEditingProfile ? (
+                      <div className="flex gap-2 self-center">
+                        <button
+                          onClick={handleSaveProfile}
+                          className="flex items-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-800 text-white text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          Save Changes
+                        </button>
+                        <button
+                          onClick={() => setIsEditingProfile(false)}
+                          className="flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setIsEditingProfile(true)}
+                        className="flex items-center gap-2 px-5 py-2.5 bg-[#042d18] hover:bg-[#074724] text-white text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer self-center"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Profile
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1448,7 +1814,7 @@ export default function NgoPortalPage() {
                     {/* Save Actions */}
                     <div className="flex gap-3.5 pt-4">
                       <button
-                        onClick={() => setIsEditingProfile(false)}
+                        onClick={handleSaveProfile}
                         className="px-6 py-2.5 bg-green-700 hover:bg-green-800 text-white text-sm font-bold rounded-xl shadow-xs transition select-none cursor-pointer"
                       >
                         Save Changes
@@ -2039,6 +2405,14 @@ export default function NgoPortalPage() {
               </div>
 
               {/* Grid Layout of Problems */}
+              {psLoading ? (
+                <div className="flex items-center justify-center py-20 text-slate-400 font-semibold">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="h-8 w-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-sm">Loading problem statements...</span>
+                  </div>
+                </div>
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {(() => {
                   let filtered = problems.filter(p => {
@@ -2049,10 +2423,9 @@ export default function NgoPortalPage() {
                   });
 
                   if (psSort === "LATEST") {
-                    // Sorting logic: ps-6 to ps-1, or standard descending
-                    filtered = [...filtered].sort((a, b) => b.id.localeCompare(a.id));
+                    filtered = [...filtered].sort((a, b) => new Date(b.datePosted).getTime() - new Date(a.datePosted).getTime());
                   } else {
-                    filtered = [...filtered].sort((a, b) => a.id.localeCompare(b.id));
+                    filtered = [...filtered].sort((a, b) => new Date(a.datePosted).getTime() - new Date(b.datePosted).getTime());
                   }
 
                   if (filtered.length === 0) {
@@ -2089,7 +2462,8 @@ export default function NgoPortalPage() {
                     return (
                       <div 
                         key={ps.id} 
-                        className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col justify-between hover:shadow-sm hover:border-slate-150 transition-all duration-300"
+                        onClick={() => { setSelectedProblem(ps); setShowDetailModal(true); }}
+                        className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-slate-150 hover:scale-[1.01] transition-all duration-300 cursor-pointer"
                       >
                         <div>
                           {/* Header section with category icon, status and date */}
@@ -2125,7 +2499,7 @@ export default function NgoPortalPage() {
                         </div>
 
                         {/* Bottom metrics panel */}
-                        <div className="flex items-center justify-between pt-3.5 border-t border-slate-50 text-sm text-gray-400 font-bold mt-auto select-none">
+                        <div className="flex items-center justify-between pt-3.5 border-t border-slate-50 text-sm text-gray-400 font-bold mt-auto select-none" onClick={(e) => e.stopPropagation()}>
                           <span className="flex items-center gap-1.5 text-slate-700 font-bold">
                             <Users className="h-4.5 w-4.5 text-gray-400" />
                             Applications: <span className="text-green-700 font-extrabold text-[15px]">{ps.applicationsCount}</span>
@@ -2133,7 +2507,7 @@ export default function NgoPortalPage() {
                           <div className="flex items-center gap-2">
                             {ps.status === "ASSIGNED" && (
                               <button
-                                onClick={() => handleReopenProblem(ps.id)}
+                                onClick={(e) => { e.stopPropagation(); handleReopenProblem(ps.id); }}
                                 className="text-xs font-extrabold text-white bg-green-700 hover:bg-green-800 px-3 py-1.5 rounded-xl transition shadow-3xs cursor-pointer select-none"
                                 title="Reopen Problem Statement"
                               >
@@ -2141,7 +2515,7 @@ export default function NgoPortalPage() {
                               </button>
                             )}
                             <button 
-                              onClick={() => handleDeleteProblem(ps.id)} 
+                              onClick={(e) => { e.stopPropagation(); handleDeleteProblem(ps.id); }} 
                               className="text-slate-400 hover:text-red-500 p-1.5 rounded transition cursor-pointer"
                               title="Delete Statement"
                             >
@@ -2154,6 +2528,7 @@ export default function NgoPortalPage() {
                   });
                 })()}
               </div>
+              )}
 
               {/* Centered Pagination controls */}
               <div className="flex items-center justify-center gap-1.5 pt-4 select-none">
@@ -2254,304 +2629,315 @@ export default function NgoPortalPage() {
           )}
 
           {/* TAB 6: CHAT */}
-          {activeTab === "Message / Chat" && (
-            <div className="bg-white flex-grow h-[calc(100vh-73px)] w-full flex overflow-hidden animate-in fade-in duration-150">
-              
-              {/* Column 1: Conversations List */}
-              <div className="w-[340px] shrink-0 border-r border-slate-100 flex flex-col bg-white">
-                {/* Header */}
-                <div className="p-4.5 border-b border-slate-100 space-y-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-gray-900 text-lg">Messages</span>
-                    <span className="bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                      {conversations.length}
-                    </span>
+          {activeTab === "Message / Chat" && (() => {
+            const activeConv = conversations.find(c => c.id === activeChatId);
+            return (
+              <div className="bg-white flex-grow h-[calc(100vh-64px)] w-full flex overflow-hidden animate-in fade-in duration-150">
+                
+                {/* Column 1: Conversations List */}
+                <div className="w-[340px] shrink-0 border-r border-slate-100 flex flex-col bg-white">
+                  {/* Header */}
+                  <div className="p-4.5 border-b border-slate-100 space-y-3.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-gray-900 text-lg">Messages</span>
+                      <span className="bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                        {conversations.length}
+                      </span>
+                    </div>
+                    {/* Search box */}
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={chatSearchQuery}
+                        onChange={e => setChatSearchQuery(e.target.value)}
+                        placeholder="Search conversations..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-4 text-sm text-gray-700 outline-none transition focus:border-[#15803D] focus:bg-white"
+                      />
+                    </div>
+                    {/* New Chat Button */}
+                    <button
+                      onClick={() => setShowNewChatModal(true)}
+                      className="w-full bg-[#15803D] hover:bg-[#116932] text-white py-2.5 rounded-xl font-semibold text-sm cursor-pointer transition flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <Plus className="h-4.5 w-4.5" /> New Chat
+                    </button>
                   </div>
-                  {/* Search box */}
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      value={chatSearchQuery}
-                      onChange={e => setChatSearchQuery(e.target.value)}
-                      placeholder="Search conversations..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-4 text-sm text-gray-700 outline-none transition focus:border-[#15803D] focus:bg-white"
-                    />
-                  </div>
-                  {/* New Chat Button */}
-                  <button
-                    onClick={() => setShowNewChatModal(true)}
-                    className="w-full bg-[#15803D] hover:bg-[#116932] text-white py-2.5 rounded-xl font-semibold text-sm cursor-pointer transition flex items-center justify-center gap-1.5 shadow-sm"
-                  >
-                    <Plus className="h-4.5 w-4.5" /> New Chat
-                  </button>
-                </div>
 
-                {/* List body */}
-                <div className="flex-grow overflow-y-auto divide-y divide-slate-50">
-                  {conversations
-                    .filter(c =>
-                      c.name.toLowerCase().includes(chatSearchQuery.toLowerCase()) ||
-                      c.lastMessage.toLowerCase().includes(chatSearchQuery.toLowerCase())
-                    )
-                    .sort((a, b) => b.lastInteractionTimestamp - a.lastInteractionTimestamp)
-                    .map(conv => {
-                      const isActive = activeChatId === conv.id;
-                      return (
-                        <button
-                          key={conv.id}
-                          onClick={() => {
-                            setActiveChatId(conv.id);
-                            // Clear unread count on selection
-                            setConversations(prev =>
-                              prev.map(c => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
-                            );
-                          }}
-                          className={`w-full text-left p-4.5 hover:bg-slate-50/50 transition cursor-pointer flex gap-3.5 relative border-l-[3px] ${
-                            isActive
-                              ? "bg-green-50/30 border-[#15803D] text-gray-900"
-                              : "border-transparent text-gray-700"
-                          }`}
-                        >
-                          {/* Avatar & Online Dot */}
-                          <div className="relative shrink-0 select-none">
-                            {conv.avatar === "logo" ? (
-                              <div className="h-11 w-11 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
-                                <Leaf className="h-5.5 w-5.5" />
-                              </div>
-                            ) : (
-                              <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm ${conv.avatarBg}`}>
-                                {conv.avatar}
-                              </div>
-                            )}
-                            {conv.online && (
-                              <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-white"></span>
-                            )}
-                          </div>
-
-                          {/* Details snippet */}
-                          <div className="flex-grow min-w-0">
-                            <div className="flex justify-between items-baseline mb-1">
-                              <h4 className="font-bold text-gray-950 text-[15px] truncate pr-2">{conv.name}</h4>
-                              <span className="text-xs text-gray-400 font-semibold shrink-0">{conv.time}</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                              <p className="text-xs text-slate-400 font-semibold truncate flex-grow">
-                                {conv.lastMessage}
-                              </p>
-                              {conv.unreadCount > 0 && (
-                                <span className="bg-green-700 text-white text-[10px] font-extrabold h-4.5 min-w-4.5 px-1.5 rounded-full flex items-center justify-center shrink-0 ml-1.5">
-                                  {conv.unreadCount}
-                                </span>
+                  {/* List body */}
+                  <div className="flex-grow overflow-y-auto divide-y divide-slate-50">
+                    {conversations
+                      .filter(c =>
+                        c.name.toLowerCase().includes(chatSearchQuery.toLowerCase()) ||
+                        c.lastMessage.toLowerCase().includes(chatSearchQuery.toLowerCase())
+                      )
+                      .sort((a, b) => b.lastInteractionTimestamp - a.lastInteractionTimestamp)
+                      .map(conv => {
+                        const isActive = activeChatId === conv.id;
+                        return (
+                          <button
+                            key={conv.id}
+                            onClick={() => {
+                              setActiveChatId(conv.id);
+                              // Clear unread count on selection
+                              setConversations(prev =>
+                                prev.map(c => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
+                              );
+                            }}
+                            className={`w-full text-left p-4.5 hover:bg-slate-50/50 transition cursor-pointer flex gap-3.5 relative border-l-[3px] ${
+                              isActive
+                                ? "bg-green-50/30 border-[#15803D] text-gray-900"
+                                : "border-transparent text-gray-700"
+                            }`}
+                          >
+                            {/* Avatar & Online Dot */}
+                            <div className="relative shrink-0 select-none">
+                              {conv.avatar === "logo" ? (
+                                <div className="h-11 w-11 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
+                                  <Leaf className="h-5.5 w-5.5" />
+                                </div>
+                              ) : (
+                                <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm ${conv.avatarBg}`}>
+                                  {conv.avatar}
+                                </div>
+                              )}
+                              {conv.online && (
+                                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-white"></span>
                               )}
                             </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
 
-              {/* Column 2: Chat View Window */}
-              {(() => {
-                const activeConv = conversations.find(c => c.id === activeChatId) || conversations[0];
-                const activeMsgs = chatMessages[activeChatId] || [];
-                return (
-                  <div className="flex-grow flex flex-col justify-between bg-[#fafbfc] relative">
-                    
-                    {/* Header */}
-                    <div className="p-4.5 bg-white border-b border-slate-100 flex items-center gap-3.5 shadow-2xs z-10 shrink-0">
-                      <div className="relative select-none">
+                            {/* Details snippet */}
+                            <div className="flex-grow min-w-0">
+                              <div className="flex justify-between items-baseline mb-1">
+                                <h4 className="font-bold text-gray-950 text-[15px] truncate pr-2">{conv.name}</h4>
+                                <span className="text-xs text-gray-400 font-semibold shrink-0">{conv.time}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <p className="text-xs text-slate-400 font-semibold truncate flex-grow">
+                                  {conv.lastMessage}
+                                </p>
+                                {conv.unreadCount > 0 && (
+                                  <span className="bg-green-700 text-white text-[10px] font-extrabold h-4.5 min-w-4.5 px-1.5 rounded-full flex items-center justify-center shrink-0 ml-1.5">
+                                    {conv.unreadCount}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {activeConv ? (
+                  <>
+                    {/* Column 2: Chat View Window */}
+                    {(() => {
+                      const activeMsgs = chatMessages[activeChatId] || [];
+                      return (
+                        <div className="flex-grow flex flex-col justify-between bg-[#fafbfc] relative min-w-0">
+                          
+                          {/* Header */}
+                          <div className="p-4.5 bg-white border-b border-slate-100 flex items-center gap-3.5 shadow-2xs z-10 shrink-0">
+                            <div className="relative select-none">
+                              {activeConv.avatar === "logo" ? (
+                                <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
+                                  <Leaf className="h-5.5 w-5.5" />
+                                </div>
+                              ) : (
+                                <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm ${activeConv.avatarBg}`}>
+                                  {activeConv.avatar}
+                                </div>
+                              )}
+                              {activeConv.online && (
+                                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white"></span>
+                              )}
+                            </div>
+                            <div>
+                              <h4 className="font-bold text-gray-900 text-base">{activeConv.name}</h4>
+                              <p className="text-xs text-gray-400 font-semibold mt-0.5 flex items-center gap-1">
+                                <span className={`h-1.5 w-1.5 rounded-full ${activeConv.online ? "bg-green-500" : "bg-gray-300"}`}></span>
+                                {activeConv.online ? "Online" : "Offline"}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Messages Viewport */}
+                          <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/20">
+                            {/* Date divider */}
+                            <div className="flex justify-center my-4">
+                              <span className="text-[10px] font-bold text-gray-400 bg-white border border-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider shadow-2xs">
+                                Today
+                              </span>
+                            </div>
+
+                            {activeMsgs.length === 0 ? (
+                              <div className="flex h-48 items-center justify-center text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white p-6">
+                                No messages yet. Send a greeting to start collaborating!
+                              </div>
+                            ) : (
+                              activeMsgs.map((msg) => {
+                                const isSent = msg.sender === "NGO";
+                                return (
+                                  <div key={msg.id} className={`flex ${isSent ? "justify-end" : "justify-start"}`}>
+                                    
+                                    {/* Sent Text message */}
+                                    {msg.type === "text" && (
+                                      <div className={`max-w-[70%] rounded-2xl p-4.5 text-[15px] font-medium leading-relaxed shadow-3xs ${
+                                        isSent
+                                          ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
+                                          : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
+                                      }`}>
+                                        <p className="whitespace-pre-line">{msg.text}</p>
+                                        <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
+                                          <span>{msg.time}</span>
+                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Sent PDF file message */}
+                                    {msg.type === "pdf" && (
+                                      <div className={`max-w-[70%] rounded-2xl p-4.5 shadow-3xs flex items-center gap-3.5 ${
+                                        isSent
+                                          ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
+                                          : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
+                                      }`}>
+                                        <div className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center font-bold text-xs select-none">
+                                          PDF
+                                        </div>
+                                        <div className="leading-snug">
+                                          <span className="block font-bold text-gray-900 text-sm hover:underline cursor-pointer">{msg.fileName}</span>
+                                          <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} • PDF</span>
+                                        </div>
+                                        <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 mt-auto ml-4 select-none">
+                                          <span>{msg.time}</span>
+                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Sent Image message */}
+                                    {msg.type === "image" && (
+                                      <div className={`max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-3xs bg-white border border-slate-150`}>
+                                        <div className="h-44 w-72 relative bg-slate-50">
+                                          <img
+                                            src={msg.fileUrl}
+                                            alt="Chat Attachment"
+                                            onClick={() => setZoomedImage(msg.fileUrl || null)}
+                                            className="w-full h-full object-cover rounded-xl cursor-zoom-in hover:opacity-95 transition"
+                                          />
+                                          <div className="absolute bottom-2 right-2 bg-black/40 text-white text-[9px] font-bold px-2 py-0.5 rounded-md select-none">
+                                            {msg.time}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                  </div>
+                                );
+                              })
+                            )}
+                            <div ref={messagesEndRef} />
+                          </div>
+
+                          {/* Hidden inputs & Send Form */}
+                          <input
+                            type="file"
+                            id="chat-attachment-input"
+                            onChange={handleChatAttachment}
+                            className="hidden"
+                          />
+
+                          <form onSubmit={handleSendChatMessage} className="p-4 bg-white border-t border-slate-100 flex gap-3 items-center shrink-0">
+                            <div className="relative flex-grow flex items-center">
+                              <input
+                                type="text"
+                                required
+                                value={typedMessage}
+                                onChange={e => setTypedMessage(e.target.value)}
+                                placeholder="Type your message..."
+                                className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-[#15803D] bg-slate-50/10 placeholder-slate-400 text-slate-800"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => document.getElementById("chat-attachment-input")?.click()}
+                                className="absolute right-3 text-slate-400 hover:text-green-700 p-1.5 rounded-lg transition cursor-pointer"
+                                title="Attach files"
+                              >
+                                <Paperclip className="h-5 w-5" />
+                              </button>
+                            </div>
+                            <button
+                              type="submit"
+                              className="bg-[#15803D] hover:bg-[#116932] text-white p-3.5 rounded-xl cursor-pointer shadow-xs transition shrink-0"
+                            >
+                              <Send className="h-5 w-5" />
+                            </button>
+                          </form>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Column 3: Chat Info Sidebar */}
+                    <div className="hidden lg:flex w-[260px] shrink-0 bg-white flex-col p-6 items-center border-l border-slate-100 overflow-y-auto text-center">
+                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-6 self-start">
+                        Chat Info
+                      </span>
+
+                      {/* Avatar circle */}
+                      <div className="relative select-none mb-4">
                         {activeConv.avatar === "logo" ? (
-                          <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
-                            <Leaf className="h-5.5 w-5.5" />
+                          <div className="h-20 w-20 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-3xl">
+                            <Leaf className="h-10 w-10" />
                           </div>
                         ) : (
-                          <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm ${activeConv.avatarBg}`}>
+                          <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl ${activeConv.avatarBg}`}>
                             {activeConv.avatar}
                           </div>
                         )}
                         {activeConv.online && (
-                          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white"></span>
+                          <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-green-500 border-2 border-white"></span>
                         )}
                       </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 text-base">{activeConv.name}</h4>
-                        <p className="text-xs text-gray-400 font-semibold mt-0.5 flex items-center gap-1">
-                          <span className={`h-1.5 w-1.5 rounded-full ${activeConv.online ? "bg-green-500" : "bg-gray-300"}`}></span>
-                          {activeConv.online ? "Online" : "Offline"}
-                        </p>
-                      </div>
-                    </div>
 
-                    {/* Messages Viewport */}
-                    <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/20">
-                      {/* Date divider */}
-                      <div className="flex justify-center my-4">
-                        <span className="text-[10px] font-bold text-gray-400 bg-white border border-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider shadow-2xs">
-                          Today
-                        </span>
-                      </div>
+                      <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
+                      <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-md mt-2 flex items-center gap-1 justify-center">
+                        <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span> Online
+                      </span>
 
-                      {activeMsgs.length === 0 ? (
-                        <div className="flex h-48 items-center justify-center text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white p-6">
-                          No messages yet. Send a greeting to start collaborating!
+                      {/* Fields list */}
+                      <div className="w-full text-left space-y-5 border-t border-slate-100 pt-6 mt-6">
+                        <div>
+                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
+                          <p className="text-sm text-slate-600 leading-relaxed font-semibold">{activeConv.about}</p>
                         </div>
-                      ) : (
-                        activeMsgs.map((msg) => {
-                          const isSent = msg.sender === "NGO";
-                          return (
-                            <div key={msg.id} className={`flex ${isSent ? "justify-end" : "justify-start"}`}>
-                              
-                              {/* Sent Text message */}
-                              {msg.type === "text" && (
-                                <div className={`max-w-[70%] rounded-2xl p-4.5 text-[15px] font-medium leading-relaxed shadow-3xs ${
-                                  isSent
-                                    ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
-                                    : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
-                                }`}>
-                                  <p className="whitespace-pre-line">{msg.text}</p>
-                                  <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
-                                    <span>{msg.time}</span>
-                                    {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Sent PDF file message */}
-                              {msg.type === "pdf" && (
-                                <div className={`max-w-[70%] rounded-2xl p-4.5 shadow-3xs flex items-center gap-3.5 ${
-                                  isSent
-                                    ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
-                                    : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
-                                }`}>
-                                  <div className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center font-bold text-xs select-none">
-                                    PDF
-                                  </div>
-                                  <div className="leading-snug">
-                                    <span className="block font-bold text-gray-900 text-sm hover:underline cursor-pointer">{msg.fileName}</span>
-                                    <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} • PDF</span>
-                                  </div>
-                                  <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 mt-auto ml-4 select-none">
-                                    <span>{msg.time}</span>
-                                    {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Sent Image message */}
-                              {msg.type === "image" && (
-                                <div className={`max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-3xs bg-white border border-slate-150`}>
-                                  <div className="h-44 w-72 relative bg-slate-50">
-                                    <img
-                                      src={msg.fileUrl}
-                                      alt="Chat Attachment"
-                                      onClick={() => setZoomedImage(msg.fileUrl || null)}
-                                      className="w-full h-full object-cover rounded-xl cursor-zoom-in hover:opacity-95 transition"
-                                    />
-                                    <div className="absolute bottom-2 right-2 bg-black/40 text-white text-[9px] font-bold px-2 py-0.5 rounded-md select-none">
-                                      {msg.time}
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-
-                            </div>
-                          );
-                        })
-                      )}
-                      <div ref={messagesEndRef} />
-                    </div>
-
-                    {/* Hidden inputs & Send Form */}
-                    <input
-                      type="file"
-                      id="chat-attachment-input"
-                      onChange={handleChatAttachment}
-                      className="hidden"
-                    />
-
-                    <form onSubmit={handleSendChatMessage} className="p-4 bg-white border-t border-slate-100 flex gap-3 items-center shrink-0">
-                      <div className="relative flex-grow flex items-center">
-                        <input
-                          type="text"
-                          required
-                          value={typedMessage}
-                          onChange={e => setTypedMessage(e.target.value)}
-                          placeholder="Type your message..."
-                          className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-[#15803D] bg-slate-50/10 placeholder-slate-400 text-slate-800"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => document.getElementById("chat-attachment-input")?.click()}
-                          className="absolute right-3 text-slate-400 hover:text-green-700 p-1.5 rounded-lg transition cursor-pointer"
-                          title="Attach files"
-                        >
-                          <Paperclip className="h-5 w-5" />
-                        </button>
+                        <div>
+                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Email</span>
+                          <a href={`mailto:${activeConv.email}`} className="text-sm text-[#15803D] hover:underline font-bold">{activeConv.email}</a>
+                        </div>
+                        <div>
+                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</span>
+                          <p className="text-sm text-slate-800 font-bold">{activeConv.phone}</p>
+                        </div>
                       </div>
-                      <button
-                        type="submit"
-                        className="bg-[#15803D] hover:bg-[#116932] text-white p-3.5 rounded-xl cursor-pointer shadow-xs transition shrink-0"
-                      >
-                        <Send className="h-5 w-5" />
-                      </button>
-                    </form>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-grow flex flex-col items-center justify-center bg-[#fafbfc] text-slate-400 p-8 text-center select-none">
+                    <div className="h-16 w-16 rounded-full bg-slate-100/80 flex items-center justify-center text-slate-400 mb-4 border border-slate-200/50">
+                      <MessageSquare className="h-8 w-8 text-slate-400" />
+                    </div>
+                    <h3 className="text-slate-800 font-extrabold text-lg">No Active Conversation</h3>
+                    <p className="text-slate-450 text-sm mt-1.5 max-w-sm leading-relaxed font-semibold">
+                      Please select a contact from the messages sidebar to start a secure chat, or click "New Chat" to search.
+                    </p>
                   </div>
-                );
-              })()}
+                )}
 
-              {/* Column 3: Chat Info Sidebar */}
-              {(() => {
-                const activeConv = conversations.find(c => c.id === activeChatId) || conversations[0];
-                return (
-                  <div className="w-[260px] shrink-0 bg-white flex flex-col p-6 items-center border-l border-slate-100 overflow-y-auto text-center">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-6 self-start">
-                      Chat Info
-                    </span>
-
-                    {/* Avatar circle */}
-                    <div className="relative select-none mb-4">
-                      {activeConv.avatar === "logo" ? (
-                        <div className="h-20 w-20 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-3xl">
-                          <Leaf className="h-10 w-10" />
-                        </div>
-                      ) : (
-                        <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl ${activeConv.avatarBg}`}>
-                          {activeConv.avatar}
-                        </div>
-                      )}
-                      {activeConv.online && (
-                        <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-green-500 border-2 border-white"></span>
-                      )}
-                    </div>
-
-                    <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
-                    <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-md mt-2 flex items-center gap-1 justify-center">
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span> Online
-                    </span>
-
-                    {/* Fields list */}
-                    <div className="w-full text-left space-y-5 border-t border-slate-100 pt-6 mt-6">
-                      <div>
-                        <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
-                        <p className="text-sm text-slate-600 leading-relaxed font-semibold">{activeConv.about}</p>
-                      </div>
-                      <div>
-                        <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Email</span>
-                        <a href={`mailto:${activeConv.email}`} className="text-sm text-[#15803D] hover:underline font-bold">{activeConv.email}</a>
-                      </div>
-                      <div>
-                        <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</span>
-                        <p className="text-sm text-slate-800 font-bold">{activeConv.phone}</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
         </div>
       </div>
@@ -2560,10 +2946,10 @@ export default function NgoPortalPage() {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setShowCreateModal(false)}></div>
-          <div className="relative w-full max-w-[600px] bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 md:p-8 z-10 max-h-[90vh] overflow-y-auto">
+          <div className="relative w-full max-w-[700px] bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 md:p-8 z-10 max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setShowCreateModal(false)}
-              className="absolute top-6 right-6 h-8 w-8 text-gray-400 hover:text-gray-600 flex items-center justify-center rounded-lg border border-slate-100 hover:bg-slate-50 transition cursor-pointer"
+              className="absolute top-6 right-6 h-8 w-8 text-gray-400 hover:text-gray-600 flex items-center justify-center rounded-lg border border-slate-100 hover:bg-slate-50 transition cursor-pointer animate-fade-in"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2574,25 +2960,24 @@ export default function NgoPortalPage() {
             </h3>
 
             <form onSubmit={handleCreatePS} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Project Title</label>
-                <input
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Clean Energy Audits for Local Schools"
-                  className="w-full text-sm py-3.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                />
-              </div>
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Category</label>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Project Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="e.g. Clean Energy Audits"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Category (Type)</label>
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full text-sm py-3.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
                   >
                     <option>Environment</option>
                     <option>Education</option>
@@ -2603,6 +2988,9 @@ export default function NgoPortalPage() {
                     <option>Others</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Location</label>
                   <input
@@ -2611,12 +2999,24 @@ export default function NgoPortalPage() {
                     value={newLocation}
                     onChange={(e) => setNewLocation(e.target.value)}
                     placeholder="e.g. Pune Rural"
-                    className="w-full text-sm py-3.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Mode</label>
+                  <select
+                    value={newMode}
+                    onChange={(e) => setNewMode(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  >
+                    <option>Offline</option>
+                    <option>Online</option>
+                    <option>Hybrid</option>
+                  </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Duration</label>
                   <input
@@ -2625,20 +3025,99 @@ export default function NgoPortalPage() {
                     value={newDuration}
                     onChange={(e) => setNewDuration(e.target.value)}
                     placeholder="e.g. 3 Months"
-                    className="w-full text-sm py-3.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Students Required</label>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Students Req.</label>
                   <input
                     type="text"
                     required
                     value={newStudents}
                     onChange={(e) => setNewStudents(e.target.value)}
                     placeholder="e.g. 10 - 15"
-                    className="w-full text-sm py-3.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Faculty Req.</label>
+                  <input
+                    type="text"
+                    required
+                    value={newFaculty}
+                    onChange={(e) => setNewFaculty(e.target.value)}
+                    placeholder="e.g. 1 - 2"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Expected Start Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={newStartDate}
+                    onChange={(e) => setNewStartDate(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Application Deadline</label>
+                  <input
+                    type="date"
+                    required
+                    value={newDeadline}
+                    onChange={(e) => setNewDeadline(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Skills Required</label>
+                  <input
+                    type="text"
+                    value={newSkills}
+                    onChange={(e) => setNewSkills(e.target.value)}
+                    placeholder="e.g. Python, SQL"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Budget</label>
+                  <input
+                    type="text"
+                    value={newBudget}
+                    onChange={(e) => setNewBudget(e.target.value)}
+                    placeholder="e.g. ₹50,000"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Project Reach</label>
+                  <input
+                    type="text"
+                    value={newReach}
+                    onChange={(e) => setNewReach(e.target.value)}
+                    placeholder="e.g. 5 Villages"
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Objective</label>
+                <input
+                  type="text"
+                  required
+                  value={newObjective}
+                  onChange={(e) => setNewObjective(e.target.value)}
+                  placeholder="e.g. Build community libraries to promote reading..."
+                  className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white placeholder-slate-400"
+                />
               </div>
 
               <div>
@@ -2648,8 +3127,8 @@ export default function NgoPortalPage() {
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="Explain the project objective, key deliverables, and context..."
-                  rows={4}
-                  className="w-full text-sm py-3.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] resize-none text-slate-800 bg-white placeholder-slate-400"
+                  rows={3}
+                  className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] resize-none text-slate-800 bg-white placeholder-slate-400"
                 />
               </div>
 
@@ -2666,6 +3145,338 @@ export default function NgoPortalPage() {
                   className="px-5 py-2.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl text-sm cursor-pointer flex items-center gap-1.5"
                 >
                   <Send className="h-4.5 w-4.5" /> Publish Statement
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal for Viewing Problem Statement Details */}
+      {showDetailModal && selectedProblem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setShowDetailModal(false)}></div>
+          <div className="relative w-full max-w-[650px] bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 md:p-8 z-10 max-h-[90vh] overflow-y-auto text-left">
+            <button
+              onClick={() => setShowDetailModal(false)}
+              className="absolute top-6 right-6 h-8 w-8 text-gray-400 hover:text-gray-600 flex items-center justify-center rounded-lg border border-slate-100 hover:bg-slate-50 transition cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mb-6">
+              <span className={`px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wide inline-block mb-3 ${
+                selectedProblem.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-100" :
+                selectedProblem.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-100" :
+                selectedProblem.status === "ASSIGNED" ? "bg-purple-50 text-purple-700 border border-purple-100" :
+                "bg-slate-50 text-slate-700"
+              }`}>
+                {selectedProblem.status === "UNDER_REVIEW" ? "Under Review" : selectedProblem.status.toLowerCase()}
+              </span>
+              <h3 className="text-2xl font-bold text-gray-900 leading-snug">{selectedProblem.title}</h3>
+              <p className="text-xs text-gray-400 font-bold mt-1">Posted on {selectedProblem.datePosted}</p>
+            </div>
+
+            <div className="border-t border-slate-100 pt-5 space-y-6">
+              {/* Objective */}
+              <div>
+                <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Project Objective</span>
+                <p className="text-sm text-slate-800 font-semibold leading-relaxed">{selectedProblem.extraFields?.objective || "N/A"}</p>
+              </div>
+
+              {/* Description */}
+              <div>
+                <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Description</span>
+                <p className="text-sm text-slate-600 font-semibold leading-relaxed">{selectedProblem.description}</p>
+              </div>
+
+              {/* Attributes Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-5 gap-x-4 border-t border-slate-100 pt-5 text-sm">
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Category</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.category}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Location</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.location}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Mode</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.extraFields?.mode || "Offline"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Duration</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.duration || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Students Needed</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.studentsRequired || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Faculty Needed</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.facultyRequired || "1"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Expected Start</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedProblem.extraFields?.expectedStartDate 
+                      ? new Date(selectedProblem.extraFields.expectedStartDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                      : "N/A"}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">App. Deadline</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedProblem.extraFields?.applicationDeadline 
+                      ? new Date(selectedProblem.extraFields.applicationDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                      : "N/A"}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Reach</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.extraFields?.projectReach || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Budget</span>
+                  <span className="font-semibold text-slate-800">{selectedProblem.extraFields?.budget || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Skills Required</span>
+                  <span className="font-semibold text-slate-800 truncate max-w-[160px] block" title={selectedProblem.extraFields?.skillsRequired}>{selectedProblem.extraFields?.skillsRequired || "N/A"}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Live Applications</span>
+                  <span className="font-semibold text-green-700">{selectedProblem.applicationsCount}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-8 pt-5 border-t border-slate-100 justify-end">
+              <button
+                type="button"
+                onClick={() => { setShowDetailModal(false); openEditModal(selectedProblem); }}
+                className="px-5 py-2.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl text-sm cursor-pointer flex items-center gap-1.5"
+              >
+                <Pencil className="h-4 w-4" /> Edit Statement
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDetailModal(false)}
+                className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal for Editing Problem Statement */}
+      {showEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setShowEditModal(false)}></div>
+          <div className="relative w-full max-w-[700px] bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 md:p-8 z-10 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setShowEditModal(false)}
+              className="absolute top-6 right-6 h-8 w-8 text-gray-400 hover:text-gray-600 flex items-center justify-center rounded-lg border border-slate-100 hover:bg-slate-50 transition cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+              <Pencil className="h-5.5 w-5.5 text-green-700" />
+              Edit Problem Statement Details
+            </h3>
+
+            <form onSubmit={handleUpdatePS} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Project Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Category</label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  >
+                    <option>Environment</option>
+                    <option>Education</option>
+                    <option>Health</option>
+                    <option>Women Empowerment</option>
+                    <option>Rural Development</option>
+                    <option>Water</option>
+                    <option>Others</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Location</label>
+                  <input
+                    type="text"
+                    required
+                    value={editLocation}
+                    onChange={(e) => setEditLocation(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Mode</label>
+                  <select
+                    value={editMode}
+                    onChange={(e) => setEditMode(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  >
+                    <option>Offline</option>
+                    <option>Online</option>
+                    <option>Hybrid</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Availability Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as ProblemStatement["status"])}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  >
+                    <option value="OPEN">Open</option>
+                    <option value="UNDER_REVIEW">Under Review</option>
+                    <option value="ASSIGNED">Assigned</option>
+                    <option value="COMPLETED">Completed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Duration</label>
+                  <input
+                    type="text"
+                    required
+                    value={editDuration}
+                    onChange={(e) => setEditDuration(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Students Req.</label>
+                  <input
+                    type="text"
+                    required
+                    value={editStudents}
+                    onChange={(e) => setEditStudents(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Faculty Req.</label>
+                  <input
+                    type="text"
+                    required
+                    value={editFaculty}
+                    onChange={(e) => setEditFaculty(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Expected Start Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={editStartDate}
+                    onChange={(e) => setEditStartDate(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Application Deadline</label>
+                  <input
+                    type="date"
+                    required
+                    value={editDeadline}
+                    onChange={(e) => setEditDeadline(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Skills Required</label>
+                  <input
+                    type="text"
+                    value={editSkills}
+                    onChange={(e) => setEditSkills(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Budget</label>
+                  <input
+                    type="text"
+                    value={editBudget}
+                    onChange={(e) => setEditBudget(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Project Reach</label>
+                  <input
+                    type="text"
+                    value={editReach}
+                    onChange={(e) => setEditReach(e.target.value)}
+                    className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Objective</label>
+                <input
+                  type="text"
+                  required
+                  value={editObjective}
+                  onChange={(e) => setEditObjective(e.target.value)}
+                  className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] text-slate-800 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Detailed Description</label>
+                <textarea
+                  required
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  rows={3}
+                  className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] resize-none text-slate-800 bg-white"
+                />
+              </div>
+
+              <div className="flex gap-4 pt-4 justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl text-sm cursor-pointer flex items-center gap-1.5"
+                >
+                  Save Changes
                 </button>
               </div>
             </form>
@@ -2723,24 +3534,26 @@ export default function NgoPortalPage() {
 
             <div className="space-y-3.5 max-h-[350px] overflow-y-auto pr-1.5">
               {(() => {
-                const filtered = AVAILABLE_COLLEGES.filter(col =>
-                  col.name.toLowerCase().includes(newChatSearchQuery.toLowerCase()) ||
-                  col.about.toLowerCase().includes(newChatSearchQuery.toLowerCase())
+                const filtered = chatPartners.filter(partner =>
+                  partner.name.toLowerCase().includes(newChatSearchQuery.toLowerCase()) ||
+                  (partner.category || "").toLowerCase().includes(newChatSearchQuery.toLowerCase())
                 );
                 if (filtered.length === 0) {
                   return (
                     <div className="text-center py-8 text-gray-500 font-semibold">
-                      No matching colleges found.
+                      No matching associations found.
                     </div>
                   );
                 }
                 return filtered.map(col => {
-                  const existing = conversations.find(c => c.name === col.name);
+                  const existing = conversations.find(c => c.id === col.id);
                   const hasActiveChat = !!existing;
+                  const avatar = col.name.charAt(0);
+                  const avatarBg = col.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700";
 
                   return (
                     <div
-                      key={col.name}
+                      key={col.id}
                       onClick={() => {
                         if (hasActiveChat) {
                           setActiveChatId(existing.id);
@@ -2754,15 +3567,15 @@ export default function NgoPortalPage() {
                       className="p-3.5 border border-slate-100 rounded-2xl hover:bg-slate-50 cursor-pointer flex items-center justify-between transition-all group"
                     >
                       <div className="flex items-center gap-3.5">
-                        <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${col.avatarBg}`}>
-                          {col.avatar}
+                        <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${avatarBg}`}>
+                          {avatar}
                         </div>
                         <div className="leading-snug min-w-0">
                           <span className="block font-bold text-gray-900 group-hover:text-green-700 transition truncate max-w-[220px]">
                             {col.name}
                           </span>
                           <span className="block text-xs text-gray-400 mt-0.5 font-semibold truncate max-w-[220px]">
-                            {col.about}
+                            {col.role} &bull; {col.category || "General"}
                           </span>
                         </div>
                       </div>

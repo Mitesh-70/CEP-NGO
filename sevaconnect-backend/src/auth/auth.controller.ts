@@ -1,0 +1,113 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import { JwtAuthGuard } from './guards/jwt-auth-guards';
+
+@ApiTags('auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  // ── POST /auth/register ───────────────────────────────────────────────
+  @Post('register')
+  @ApiOperation({ summary: 'Register a new NGO or College representative' })
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  // ── POST /auth/login ──────────────────────────────────────────────────
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Login and receive JWT cookies' })
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const user = await this.authService.validateUser(dto.email, dto.password);
+    const { accessToken, refreshToken, accessMaxAge, refreshMaxAge } =
+      await this.authService.issueTokens(user.id, user.role);
+
+    const isProd = process.env.NODE_ENV === 'production';
+
+    // HttpOnly access token — read by JwtStrategy on every protected request
+    res.cookie('access_token', accessToken, {
+      httpOnly: true,
+      sameSite: isProd ? 'strict' : 'lax',
+      secure: isProd,
+      maxAge: accessMaxAge,
+    });
+
+    // HttpOnly refresh token — only sent to /auth/refresh
+    res.cookie('refresh_token', refreshToken, {
+      httpOnly: true,
+      sameSite: isProd ? 'strict' : 'lax',
+      secure: isProd,
+      maxAge: refreshMaxAge,
+      path: '/auth/refresh',
+    });
+
+    return {
+      role: user.role,
+      userId: user.id,
+    };
+  }
+
+  // ── POST /auth/logout ─────────────────────────────────────────────────
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Clear JWT cookies and log out' })
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie('access_token');
+    res.clearCookie('refresh_token', { path: '/auth/refresh' });
+    return { success: true };
+  }
+
+  // ── POST /auth/refresh ────────────────────────────────────────────────
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const refreshToken: string | undefined = req.cookies?.refresh_token;
+    if (!refreshToken) {
+      return res.status(HttpStatus.UNAUTHORIZED).json({ message: 'No refresh token' });
+    }
+
+    const { accessToken, accessMaxAge } =
+      await this.authService.refreshAccessToken(refreshToken);
+
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('access_token', accessToken, {
+      httpOnly: true,
+      sameSite: isProd ? 'strict' : 'lax',
+      secure: isProd,
+      maxAge: accessMaxAge,
+    });
+
+    return { success: true };
+  }
+
+  // ── GET /auth/me ──────────────────────────────────────────────────────
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Return the current authenticated user info' })
+  me(@Req() req: Request) {
+    const user = req.user as { userId: string; role: string };
+    return this.authService.getMe(user.userId);
+  }
+}

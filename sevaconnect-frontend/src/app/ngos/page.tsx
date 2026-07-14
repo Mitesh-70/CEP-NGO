@@ -3,54 +3,237 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Search } from "lucide-react";
+import {
+  Search,
+  MapPin,
+  Globe,
+  Mail,
+  BadgeCheck,
+  Building2,
+} from "lucide-react";
 import Header from "@/components/Header";
-import NGOCard from "@/components/Cards/NGOCard";
-import NGOFilter from "@/components/Sidebar/NGOFilter";
 import NGODetailView from "@/components/NGODetailView";
-import { ngos } from "@/data/ngos";
 import type { NGO } from "@/types/ngo";
 
+// ── Types ──────────────────────────────────────────────────────────────────
+
+interface NgoPublic {
+  id: string;
+  name: string;
+  registrationNumber: string;
+  category: string;
+  location: string;
+  about: string;
+  website: string;
+  phone: string;
+  email: string;
+  logoUrl: string;
+  estYear: string;
+  ngoType: string;
+  focusAreas: string[];
+  beneficiaries: string;
+  verificationStatus: string;
+  createdAt: string;
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+/** Map a backend NgoPublic record to the NGO type expected by NGODetailView */
+function toNGO(n: NgoPublic): NGO {
+  return {
+    id: n.id,
+    name: n.name,
+    category: n.category || "Others",
+    location: n.location,
+    description: n.about,
+    longDescription: n.about,
+    coverImage: n.logoUrl || "",
+    verified: n.verificationStatus === "ACTIVE",
+    established: n.estYear,
+    registrationNo: n.registrationNumber,
+    address: n.location,
+    email: n.email,
+    phone: n.phone,
+    website: n.website,
+    focusAreas: Array.isArray(n.focusAreas) ? n.focusAreas : [],
+  };
+}
+
+// ── Category colour map ────────────────────────────────────────────────────
+
+const categoryStyles: Record<string, string> = {
+  Environment: "bg-green-50 text-green-700 border-green-200",
+  Education: "bg-orange-50 text-orange-600 border-orange-200",
+  Health: "bg-red-50 text-red-600 border-red-200",
+  "Women Empowerment": "bg-purple-50 text-purple-600 border-purple-200",
+  "Rural Development": "bg-lime-50 text-lime-700 border-lime-200",
+  Water: "bg-sky-50 text-sky-600 border-sky-200",
+  Others: "bg-gray-50 text-gray-600 border-gray-200",
+};
+
+const categoryBg: Record<string, string> = {
+  Environment: "from-emerald-400 to-green-600",
+  Education: "from-orange-300 to-amber-500",
+  Health: "from-rose-400 to-red-500",
+  "Women Empowerment": "from-fuchsia-400 to-purple-600",
+  "Rural Development": "from-lime-400 to-green-600",
+  Water: "from-sky-400 to-blue-600",
+  Others: "from-gray-300 to-gray-500",
+};
+
+const CATEGORIES = [
+  "All Categories",
+  "Environment",
+  "Education",
+  "Health",
+  "Women Empowerment",
+  "Rural Development",
+  "Water",
+  "Others",
+];
+
+// ── Logo component ─────────────────────────────────────────────────────────
+
+function NgoLogo({ src, name, category }: { src: string; name: string; category: string }) {
+  const [err, setErr] = useState(false);
+  if (!src || err) {
+    const bg = categoryBg[category] || "from-green-400 to-green-600";
+    return (
+      <div
+        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${bg} text-white font-extrabold text-lg shadow-sm`}
+      >
+        {name.slice(0, 2).toUpperCase()}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={name}
+      onError={() => setErr(true)}
+      className="h-14 w-14 shrink-0 rounded-xl object-contain border border-gray-100 bg-white p-1.5 shadow-sm"
+    />
+  );
+}
+
+// ── NGO Card ───────────────────────────────────────────────────────────────
+
+function NgoCard({
+  ngo,
+  index,
+  onClick,
+}: {
+  ngo: NgoPublic;
+  index: number;
+  onClick: () => void;
+}) {
+  const catStyle = categoryStyles[ngo.category] || "bg-gray-50 text-gray-600 border-gray-200";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: index * 0.04 }}
+      onClick={onClick}
+      className="flex flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+    >
+      {/* Header row */}
+      <div className="flex items-start gap-4 mb-3">
+        <NgoLogo src={ngo.logoUrl} name={ngo.name} category={ngo.category} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <span
+              className={`inline-block rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${catStyle}`}
+            >
+              {ngo.category || "NGO"}
+            </span>
+            {ngo.verificationStatus === "ACTIVE" && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-green-700">
+                <BadgeCheck className="h-3 w-3" /> Verified
+              </span>
+            )}
+          </div>
+          <h3 className="text-sm font-bold text-gray-900 leading-snug line-clamp-2">{ngo.name}</h3>
+        </div>
+      </div>
+
+      {/* About */}
+      {ngo.about && (
+        <p className="text-xs text-gray-500 leading-relaxed line-clamp-3 mb-3">{ngo.about}</p>
+      )}
+
+      {/* Meta row */}
+      <div className="mt-auto pt-3 border-t border-gray-100 space-y-1.5">
+        {ngo.location && (
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+            <span className="truncate">{ngo.location}</span>
+          </div>
+        )}
+        {ngo.website && (
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Globe className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+            <span className="truncate text-green-700">
+              {ngo.website.replace(/^https?:\/\//, "")}
+            </span>
+          </div>
+        )}
+        {ngo.email && (
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+            <span className="truncate">{ngo.email}</span>
+          </div>
+        )}
+        {ngo.focusAreas && ngo.focusAreas.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-1">
+            {ngo.focusAreas.slice(0, 3).map((area) => (
+              <span
+                key={area}
+                className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-700"
+              >
+                {area}
+              </span>
+            ))}
+            {ngo.focusAreas.length > 3 && (
+              <span className="rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
+                +{ngo.focusAreas.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────
+
 export default function NGOsPage() {
+  const [ngoList, setNgoList] = useState<NgoPublic[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(["All Categories"]);
+  const [selectedCategory, setSelectedCategory] = useState("All Categories");
+
+  // Detail view state
   const [selectedNGO, setSelectedNGO] = useState<NGO | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const urlParams = new URLSearchParams(window.location.search);
-      const selectId = urlParams.get("select");
-      if (selectId) {
-        const found = ngos.find(n => n.id === selectId);
-        if (found) {
-          setSelectedNGO(found);
-        }
+    const load = async () => {
+      try {
+        const { ngos: ngoApi } = await import("@/lib/api");
+        const data = await ngoApi.getPublic();
+        setNgoList(data);
+      } catch (err) {
+        console.error("Failed to load NGOs", err);
+      } finally {
+        setLoading(false);
       }
-    }
+    };
+    load();
   }, []);
 
-  const handleCategoryChange = (category: string) => {
-    if (category === "All Categories") {
-      setSelectedCategories(["All Categories"]);
-      return;
-    }
-    setSelectedCategories((prev) => {
-      const withoutAll = prev.filter((c) => c !== "All Categories");
-      if (withoutAll.includes(category)) {
-        const updated = withoutAll.filter((c) => c !== category);
-        return updated.length === 0 ? ["All Categories"] : updated;
-      }
-      return [...withoutAll, category];
-    });
-  };
-
-  const handleClearAll = () => {
-    setSelectedCategories(["All Categories"]);
-    setSearchQuery("");
-  };
-
-  const handleSelectNGO = (ngo: NGO) => {
-    setSelectedNGO(ngo);
+  const handleSelectNGO = (raw: NgoPublic) => {
+    setSelectedNGO(toNGO(raw));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -60,28 +243,30 @@ export default function NGOsPage() {
   };
 
   const filteredNGOs = useMemo(() => {
-    return ngos.filter((ngo) => {
+    return ngoList.filter((ngo) => {
       const matchesSearch =
         ngo.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         ngo.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ngo.category.toLowerCase().includes(searchQuery.toLowerCase());
+        ngo.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ngo.about.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesCategory =
-        selectedCategories.includes("All Categories") ||
-        selectedCategories.includes(ngo.category);
+        selectedCategory === "All Categories" || selectedCategory === ngo.category;
 
       return matchesSearch && matchesCategory;
     });
-  }, [searchQuery, selectedCategories]);
+  }, [searchQuery, selectedCategory, ngoList]);
 
   return (
     <div className="min-h-screen bg-white">
       <Header />
 
+      {/* ── Detail view ── */}
       {selectedNGO ? (
         <NGODetailView ngo={selectedNGO} onBack={handleBack} />
       ) : (
         <>
+          {/* Header section */}
           <section className="border-b border-gray-100 bg-white">
             <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -107,49 +292,65 @@ export default function NGOsPage() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search NGOs by name, keywords..."
+                    placeholder="Search NGOs by name, category..."
                     className="w-full rounded-full border border-gray-200 bg-white py-2.5 pl-11 pr-4 text-sm text-gray-700 shadow-sm outline-none transition focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20"
                   />
                 </motion.div>
               </div>
+
+              {/* Category tabs */}
+              <div className="mt-5 flex flex-wrap gap-2">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      selectedCategory === cat
+                        ? "bg-[#15803D] border-[#15803D] text-white"
+                        : "border-gray-200 bg-white text-gray-600 hover:border-green-400 hover:text-green-700"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
           </section>
 
+          {/* Content */}
           <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <div className="flex flex-col gap-8 lg:flex-row">
-              <motion.aside
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.4 }}
-                className="w-full lg:w-[280px] lg:flex-shrink-0"
-              >
-                <NGOFilter
-                  selectedCategories={selectedCategories}
-                  onCategoryChange={handleCategoryChange}
-                  onClearAll={handleClearAll}
-                />
-              </motion.aside>
-
-              <div className="flex-1">
-                {filteredNGOs.length === 0 ? (
-                  <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-200 text-gray-400">
-                    No NGOs found matching your filters.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {filteredNGOs.map((ngo, index) => (
-                      <div
-                        key={ngo.id}
-                        onClick={() => handleSelectNGO(ngo)}
-                        className="cursor-pointer"
-                      >
-                        <NGOCard ngo={ngo} index={index} />
-                      </div>
-                    ))}
-                  </div>
-                )}
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
+                <div className="h-8 w-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+                <span className="text-sm font-semibold">Loading NGOs...</span>
               </div>
-            </div>
+            ) : filteredNGOs.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
+                <Building2 className="h-12 w-12 text-gray-200" />
+                <p className="font-semibold">
+                  {ngoList.length === 0
+                    ? "No NGOs registered yet."
+                    : "No NGOs match your search."}
+                </p>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-gray-500 mb-5 font-medium">
+                  Showing {filteredNGOs.length} of {ngoList.length} NGO
+                  {ngoList.length !== 1 ? "s" : ""}
+                </p>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {filteredNGOs.map((ngo, index) => (
+                    <NgoCard
+                      key={ngo.id}
+                      ngo={ngo}
+                      index={index}
+                      onClick={() => handleSelectNGO(ngo)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </section>
         </>
       )}

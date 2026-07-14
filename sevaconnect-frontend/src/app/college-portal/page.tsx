@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { getSocket, disconnectSocket } from "@/lib/socket";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -73,6 +74,19 @@ interface AppliedProblem {
   date: string;
   iconType: "water" | "tree" | "education" | "health" | "community" | "general";
   status: "Applied" | "Under Review" | "Assigned";
+  facultyRequired?: string;
+  studentsRequired?: string;
+  duration?: string;
+  location?: string;
+  extraFields?: {
+    objective?: string;
+    skillsRequired?: string;
+    mode?: string;
+    applicationDeadline?: string;
+    expectedStartDate?: string;
+    budget?: string;
+    projectReach?: string;
+  };
 }
 
 interface Activity {
@@ -92,10 +106,10 @@ interface Conversation {
   time: string;
   lastInteractionTimestamp: number;
   unreadCount: number;
-  online: boolean;
-  about: string;
-  email: string;
-  phone: string;
+  online?: boolean;
+  about?: string;
+  email?: string;
+  phone?: string;
 }
 
 interface ChatMessage {
@@ -153,71 +167,8 @@ export default function CollegePortalPage() {
   const [psSelectedStatement, setPsSelectedStatement] = useState<AppliedProblem | null>(null);
 
   // College States
-  const [appliedProblems, setAppliedProblems] = useState<AppliedProblem[]>([
-    {
-      id: "ap-1",
-      title: "Clean Water Initiative in Urban Slums",
-      ngo: "Green Earth Foundation",
-      description: "Seeking solutions for improving access to clean drinking water and promoting hygiene practices in underserved urban slum areas.",
-      date: "May 18, 2025",
-      iconType: "water",
-      status: "Under Review"
-    },
-    {
-      id: "ap-2",
-      title: "Tree Plantation and Green Cover Expansion",
-      ngo: "Green Earth Foundation",
-      description: "Collaborate with us to increase green cover by planting native trees in deforested and urban areas.",
-      date: "May 12, 2025",
-      iconType: "tree",
-      status: "Under Review"
-    },
-    {
-      id: "ap-3",
-      title: "Waste Management Awareness in Rural Areas",
-      ngo: "Green Earth Foundation",
-      description: "Help us spread awareness about waste segregation and promote eco-friendly disposal methods in rural communities.",
-      date: "May 5, 2025",
-      iconType: "general",
-      status: "Applied"
-    },
-    {
-      id: "ap-4",
-      title: "Smart Irrigation Technology for Farmers",
-      ngo: "Green Earth Foundation",
-      description: "Design and prototype low-cost smart irrigation systems that help farmers conserve water while maximizing crop yield.",
-      date: "Apr 28, 2025",
-      iconType: "water",
-      status: "Applied"
-    },
-    {
-      id: "ap-5",
-      title: "Mental Health Support for Adolescents",
-      ngo: "Green Earth Foundation",
-      description: "We aim to create awareness and provide mental health support for adolescents in schools and communities.",
-      date: "May 10, 2025",
-      iconType: "health",
-      status: "Assigned"
-    },
-    {
-      id: "ap-6",
-      title: "Digital Literacy for Underprivileged Youth",
-      ngo: "Green Earth Foundation",
-      description: "Deliver digital literacy programs and computer training to underprivileged youth to enhance their skills.",
-      date: "May 15, 2025",
-      iconType: "education",
-      status: "Assigned"
-    },
-    {
-      id: "ap-7",
-      title: "Community Library Development",
-      ngo: "Green Earth Foundation",
-      description: "Help us build community libraries in remote villages to promote reading and lifelong learning.",
-      date: "May 8, 2025",
-      iconType: "community",
-      status: "Assigned"
-    }
-  ]);
+  const [appliedProblems, setAppliedProblems] = useState<AppliedProblem[]>([]);
+  const [psLoading, setPsLoading] = useState(false);
 
   const [activities, setActivities] = useState<Activity[]>([
     {
@@ -258,84 +209,15 @@ export default function CollegePortalPage() {
   ]);
 
   // Chat message state
-  const [conversations, setConversations] = useState<Conversation[]>([
-    {
-      id: "c-1",
-      name: "Green Earth Foundation",
-      avatar: "logo",
-      avatarBg: "bg-green-50 text-green-700",
-      lastMessage: "Hi, I have received it. Regarding your application, looks solid!",
-      time: "5h ago",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 5, // 5 hours ago
-      unreadCount: 0,
-      online: true,
-      about: "Environmental sustainability and conservation of natural resources.",
-      email: "info@greenearth.org",
-      phone: "+91 98765 43210"
-    },
-    {
-      id: "c-2",
-      name: "Bright Future Foundation",
-      avatar: "BF",
-      avatarBg: "bg-blue-50 text-blue-700",
-      lastMessage: "Perfect, please upload the completion certificate to the portal once done.",
-      time: "3d ago",
-      lastInteractionTimestamp: Date.now() - 1000 * 60 * 60 * 72, // 3 days ago
-      unreadCount: 0,
-      online: false,
-      about: "Focuses on education, health, and skill development for rural children.",
-      email: "contact@brightfuture.org",
-      phone: "+91 99887 76655"
-    }
-  ]);
-
-  const [activeChatId, setActiveChatId] = useState("c-1");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
+  const [myUserId, setMyUserId] = useState<string>("");
+  const [chatPartners, setChatPartners] = useState<any[]>([]);
+  const [activeChatId, setActiveChatId] = useState("");
   const [chatSearchQuery, setChatSearchQuery] = useState("");
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [newChatSearchQuery, setNewChatSearchQuery] = useState("");
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
-
-  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({
-    "c-1": [
-      {
-        id: "m-1",
-        sender: "NGO",
-        text: "Welcome to our portal! Let us know if you want to apply for the Waste Management project.",
-        time: "2d ago",
-        type: "text"
-      },
-      {
-        id: "m-2",
-        sender: "COLLEGE",
-        text: "Hi, yes! We've just submitted our proposal. Please review it.",
-        time: "2d ago",
-        type: "text"
-      },
-      {
-        id: "m-3",
-        sender: "NGO",
-        text: "Hi, I have received it. Regarding your application, looks solid! We will approve it today.",
-        time: "5h ago",
-        type: "text"
-      }
-    ],
-    "c-2": [
-      {
-        id: "m-1",
-        sender: "COLLEGE",
-        text: "Hello! We are working on the final deliverables for the Digital Literacy drive.",
-        time: "3d ago",
-        type: "text"
-      },
-      {
-        id: "m-2",
-        sender: "NGO",
-        text: "Perfect, please upload the completion certificate to the portal once done.",
-        time: "3d ago",
-        type: "text"
-      }
-    ]
-  });
   const [typedMessage, setTypedMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -352,6 +234,127 @@ export default function CollegePortalPage() {
     }
   }, [chatMessages, activeTab]);
 
+  useEffect(() => {
+    if (activeTab === "Message / Chat" && activeChatId && myUserId) {
+      loadMessages(activeChatId);
+    }
+  }, [activeChatId, activeTab, myUserId]);
+
+  useEffect(() => {
+    if (activeTab === "Message / Chat") {
+      loadChatData();
+    }
+  }, [activeTab]);
+
+  // Load all problem statements from backend for college portal
+  const loadProblemStatements = async () => {
+    setPsLoading(true);
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      const data = await psApi.getAll();
+
+      // Helper: derive iconType from category/title keywords
+      const getIconType = (category: string, title: string): AppliedProblem["iconType"] => {
+        const c = (category + " " + title).toLowerCase();
+        if (c.includes("water") || c.includes("clean") || c.includes("sanit")) return "water";
+        if (c.includes("tree") || c.includes("plant") || c.includes("forest") || c.includes("green")) return "tree";
+        if (c.includes("edu") || c.includes("digit") || c.includes("literat") || c.includes("school")) return "education";
+        if (c.includes("health") || c.includes("mental") || c.includes("medic")) return "health";
+        if (c.includes("community") || c.includes("librar") || c.includes("rural")) return "community";
+        return "general";
+      };
+
+      // Map backend status to AppliedProblem status display labels
+      const mapStatus = (s: string): AppliedProblem["status"] => {
+        if (s === "OPEN") return "Applied";
+        if (s === "UNDER_REVIEW") return "Under Review";
+        if (s === "ASSIGNED") return "Assigned";
+        return "Applied";
+      };
+
+      setAppliedProblems(
+        data.map((ps) => ({
+          id: ps.id,
+          title: ps.title,
+          ngo: ps.ngo,
+          description: ps.description,
+          date: new Date(ps.datePosted).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }),
+          iconType: getIconType(ps.category, ps.title),
+          status: mapStatus(ps.status),
+          facultyRequired: ps.facultyRequired,
+          studentsRequired: ps.studentsRequired,
+          duration: ps.duration,
+          location: ps.location,
+          extraFields: ps.extraFields || {},
+        }))
+      );
+    } catch (err) {
+      console.error("Failed to load problem statements for college", err);
+    } finally {
+      setPsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "Problem Statements") {
+      loadProblemStatements();
+    }
+  }, [activeTab]);
+
+  // ── Socket: real-time incoming messages ───────────────────────────────
+  useEffect(() => {
+    if (!authorized || !myUserId) return;
+
+    const socket = getSocket();
+
+    const handleNewMessage = async (msg: {
+      id: string;
+      senderId: string;
+      recipientId: string;
+      content: string;
+      createdAt: string;
+    }) => {
+      // Only process messages where I am the recipient (sender echoes are handled by optimistic UI)
+      if (msg.senderId === myUserId) return;
+
+      const { decryptText } = await import("@/lib/crypto");
+      const key = getRoomKey(myUserId, msg.senderId);
+      const decrypted = await decryptText(msg.content, key);
+
+      const newMsg = {
+        id: msg.id,
+        sender: "NGO" as const,
+        text: decrypted,
+        time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        type: "text" as const,
+      };
+
+      setChatMessages(prev => ({
+        ...prev,
+        [msg.senderId]: [...(prev[msg.senderId] ?? []), newMsg],
+      }));
+
+      // Bump unread count in sidebar if this conversation isn't currently open
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === msg.senderId && activeChatId !== msg.senderId
+            ? { ...c, unreadCount: (c.unreadCount ?? 0) + 1, lastMessage: decrypted }
+            : c
+        )
+      );
+    };
+
+    socket.on("newMessage", handleNewMessage);
+
+    return () => {
+      socket.off("newMessage", handleNewMessage);
+    };
+  }, [authorized, myUserId, activeChatId]);
+
   // Departments State
   const [departments, setDepartments] = useState([
     { id: "d-1", name: "Department of Computer Engineering", studentCount: 25 },
@@ -362,85 +365,190 @@ export default function CollegePortalPage() {
   const [newStudentCount, setNewStudentCount] = useState(15);
   const [showAddDept, setShowAddDept] = useState(false);
 
-  // Auth Protection Check
+  // Auth Protection Check — verify session with backend
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const loggedIn = localStorage.getItem("isLoggedIn") === "true";
-      const role = localStorage.getItem("userRole");
-
-      if (!loggedIn || role !== "COLLEGE") {
-        router.push("/login");
-      } else {
-        setAuthorized(true);
-      }
-    }
+    import("@/lib/api").then(({ auth }) => {
+      auth.me()
+        .then((me) => {
+          if (me.role !== "COLLEGE_REP") {
+            router.push("/login");
+          } else {
+            // Always overwrite localStorage so stale IDs from a previous session never bleed through
+            localStorage.setItem("isLoggedIn", "true");
+            localStorage.setItem("userRole", "COLLEGE");
+            localStorage.setItem("myUserId", me.userId);
+            setAuthorized(true);
+            setMyUserId(me.userId);
+            loadChatData(me.userId);
+          }
+        })
+        .catch(() => {
+          localStorage.removeItem("isLoggedIn");
+          localStorage.removeItem("userRole");
+          router.push("/login");
+        });
+    });
   }, [router]);
 
   const handleLogout = () => {
-    localStorage.removeItem("isLoggedIn");
-    localStorage.removeItem("userRole");
-    eraseCookie("isLoggedIn");
-    eraseCookie("userRole");
-    eraseCookie("rememberMe");
-    window.location.href = "/";
+    disconnectSocket();
+    import("@/lib/api").then(({ auth }) => {
+      auth.logout().finally(() => {
+        localStorage.removeItem("isLoggedIn");
+        localStorage.removeItem("userRole");
+        window.location.href = "/";
+      });
+    });
   };
 
-  const handleSendChatMessage = (e: React.FormEvent) => {
+  const formatRelativeTime = (dateInput: string | Date): string => {
+    try {
+      const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 1) return "Just now";
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHrs = Math.floor(diffMins / 60);
+      if (diffHrs < 24) return `${diffHrs}h ago`;
+      const diffDays = Math.floor(diffHrs / 24);
+      if (diffDays === 1) return "Yesterday";
+      if (diffDays < 7) return `${diffDays}d ago`;
+      return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    } catch {
+      return "Just now";
+    }
+  };
+
+  const getRoomKey = (myId: string, partnerId: string): string => {
+    const sorted = [myId, partnerId].sort();
+    return `${sorted[0]}_${sorted[1]}`;
+  };
+
+  // Accept an optional resolvedId so callers that already have the user ID
+  // can pass it directly — avoiding a stale-closure read of the myUserId state.
+  const loadChatData = async (resolvedId?: string) => {
+    try {
+      const { chat } = await import("@/lib/api");
+      const { decryptText } = await import("@/lib/crypto");
+      
+      const conversationsData = await chat.getConversations();
+      const partnersData = await chat.getPartners();
+      
+      // Priority: explicit argument > state > localStorage (last resort)
+      const myId = resolvedId || myUserId || (typeof window !== "undefined" ? localStorage.getItem("myUserId") || "" : "");
+      
+      const decryptedConversations = await Promise.all(
+        conversationsData.map(async (c: any) => {
+          const key = getRoomKey(myId, c.id);
+          const decryptedLastMsg = await decryptText(c.lastMessage, key);
+          return {
+            ...c,
+            lastMessage: decryptedLastMsg,
+            lastInteractionTimestamp: c.time ? new Date(c.time).getTime() : Date.now(),
+            avatar: c.name.charAt(0),
+            avatarBg: c.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
+          };
+        })
+      );
+      
+      setConversations(decryptedConversations);
+      setChatPartners(partnersData);
+    } catch (e) {
+      console.error("Failed to load chat data", e);
+    }
+  };
+
+  const loadMessages = async (partnerId: string) => {
+    if (!partnerId || !myUserId) return;
+    try {
+      const { chat } = await import("@/lib/api");
+      const { decryptText } = await import("@/lib/crypto");
+      
+      const messagesData = await chat.getMessages(partnerId);
+      const key = getRoomKey(myUserId, partnerId);
+      
+      const decryptedMsgs = await Promise.all(
+        messagesData.map(async (msg: any) => {
+          const decryptedText = await decryptText(msg.content, key);
+          const isMe = msg.senderId === myUserId;
+          return {
+            id: msg.id,
+            sender: (isMe ? "COLLEGE" : "NGO") as "NGO" | "COLLEGE",
+            text: decryptedText,
+            time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+            type: "text" as "text" | "image" | "pdf"
+          };
+        })
+      );
+      
+      setChatMessages(prev => ({
+        ...prev,
+        [partnerId]: decryptedMsgs
+      }));
+      
+      setConversations(prev =>
+        prev.map(c => (c.id === partnerId ? { ...c, unreadCount: 0 } : c))
+      );
+    } catch (e) {
+      console.error("Failed to load messages", e);
+    }
+  };
+
+  const handleSendChatMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!typedMessage.trim()) return;
+    if (!typedMessage.trim() || !activeChatId || !myUserId) return;
 
-    const newMsg: ChatMessage = {
-      id: `m-${Date.now()}`,
-      sender: "COLLEGE",
-      text: typedMessage,
-      time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-      type: "text"
-    };
-
-    setChatMessages({
-      ...chatMessages,
-      [activeChatId]: [...(chatMessages[activeChatId] || []), newMsg]
-    });
-
-    // Update last message in conversation list
-    setConversations(prev =>
-      prev.map(c =>
-        c.id === activeChatId
-          ? {
-              ...c,
-              lastMessage: typedMessage,
-              time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-              lastInteractionTimestamp: Date.now()
-            }
-          : c
-      )
-    );
-
+    const messageText = typedMessage;
     setTypedMessage("");
+
+    try {
+      const { chat } = await import("@/lib/api");
+      const { encryptText } = await import("@/lib/crypto");
+
+      const key = getRoomKey(myUserId, activeChatId);
+      const encryptedText = await encryptText(messageText, key);
+
+      const response = await chat.sendMessage(activeChatId, encryptedText);
+
+      const newMsg = {
+        id: response.id,
+        sender: "COLLEGE" as const,
+        text: messageText,
+        time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        type: "text" as const
+      };
+
+      setChatMessages(prev => ({
+        ...prev,
+        [activeChatId]: [...(prev[activeChatId] || []), newMsg]
+      }));
+
+      loadChatData();
+    } catch (err) {
+      alert("Failed to send message.");
+    }
   };
 
-  const handleStartNewChat = (partner: typeof AVAILABLE_NGOS[0]) => {
-    const newId = `c-${Date.now()}`;
-    const newConv: Conversation = {
-      id: newId,
-      name: partner.name,
-      avatar: partner.avatar,
-      avatarBg: partner.avatarBg,
-      lastMessage: "No messages yet",
-      time: "Just now",
-      lastInteractionTimestamp: Date.now(),
-      unreadCount: 0,
-      online: Math.random() > 0.3,
-      about: partner.about,
-      email: partner.email,
-      phone: partner.phone
-    };
-    setConversations([newConv, ...conversations]);
-    setChatMessages({
-      ...chatMessages,
-      [newId]: []
-    });
-    setActiveChatId(newId);
+  const handleStartNewChat = (partner: any) => {
+    const exists = conversations.some(c => c.id === partner.id);
+    if (!exists) {
+      const placeholderConv: Conversation = {
+        id: partner.id,
+        name: partner.name,
+        avatar: partner.name.charAt(0),
+        avatarBg: partner.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
+        lastMessage: "No messages yet",
+        time: "Just now",
+        lastInteractionTimestamp: Date.now(),
+        unreadCount: 0,
+        about: partner.about,
+        email: partner.email,
+        phone: partner.phone,
+      };
+      setConversations(prev => [placeholderConv, ...prev]);
+    }
+    setActiveChatId(partner.id);
     setShowNewChatModal(false);
   };
 
@@ -628,10 +736,12 @@ export default function CollegePortalPage() {
       </aside>
 
       {/* 2. Main Content Panel */}
-      <div className="flex-grow flex flex-col min-h-screen overflow-y-auto bg-[#f9fafb] relative">
+      <div className={`flex-grow flex flex-col bg-[#f9fafb] relative ${
+        activeTab === "Message / Chat" ? "h-screen overflow-hidden" : "min-h-screen overflow-y-auto"
+      }`}>
         
         {/* Top Header Navigation */}
-        <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 sticky top-0 z-30 shadow-xs">
+        <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 sticky top-0 z-30 shadow-xs shrink-0">
           <button className="text-gray-500 hover:text-gray-800 p-2 hover:bg-slate-50 rounded-lg cursor-pointer">
             <Menu className="h-6 w-6" />
           </button>
@@ -749,7 +859,9 @@ export default function CollegePortalPage() {
         </header>
 
         {/* Tab Switch View */}
-        <div className={`flex-grow flex flex-col ${activeTab === "Message / Chat" ? "p-0" : "p-6 md:p-8 justify-between"}`}>
+        <div className={`flex-grow flex flex-col ${
+          activeTab === "Message / Chat" ? "p-0 h-[calc(100vh-64px)] min-h-0 overflow-hidden" : "p-6 md:p-8 justify-between"
+        }`}>
           
           {/* TAB 1: DASHBOARD */}
           {activeTab === "Dashboard" && (
@@ -1591,6 +1703,17 @@ export default function CollegePortalPage() {
                   </div>
                 </div>
 
+                {/* Loading state */}
+                {psLoading ? (
+                  <div className="flex items-center justify-center py-16 text-slate-400 font-semibold col-span-full">
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="h-8 w-8 border-2 border-[#15803D] border-t-transparent rounded-full animate-spin" />
+                      <span className="text-sm">Loading problem statements...</span>
+                    </div>
+                  </div>
+                ) : (
+                <>
+
                 {/* Applied Problem Statements Section */}
                 {appliedList.length > 0 && (
                   <div className="space-y-4">
@@ -1617,10 +1740,13 @@ export default function CollegePortalPage() {
                   </div>
                 )}
 
-                {filtered.length === 0 && (
+                {filtered.length === 0 && !psLoading && (
                   <div className="text-center py-16 text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white">
                     No problem statements found matching your filters.
                   </div>
+                )}
+
+                </>
                 )}
 
                 {/* View Details Modal */}
@@ -1721,304 +1847,315 @@ export default function CollegePortalPage() {
           )}
 
           {/* TAB 5: CHAT */}
-          {activeTab === "Message / Chat" && (
-            <div className="bg-white flex-grow h-[calc(100vh-73px)] w-full flex overflow-hidden animate-in fade-in duration-150">
-              
-              {/* Column 1: Conversations List */}
-              <div className="w-[340px] shrink-0 border-r border-slate-100 flex flex-col bg-white">
-                {/* Header */}
-                <div className="p-4.5 border-b border-slate-100 space-y-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-gray-900 text-lg">Messages</span>
-                    <span className="bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                      {conversations.length}
-                    </span>
+          {activeTab === "Message / Chat" && (() => {
+            const activeConv = conversations.find(c => c.id === activeChatId);
+            return (
+              <div className="bg-white flex-grow h-[calc(100vh-64px)] w-full flex overflow-hidden animate-in fade-in duration-150">
+                
+                {/* Column 1: Conversations List */}
+                <div className="w-[340px] shrink-0 border-r border-slate-100 flex flex-col bg-white">
+                  {/* Header */}
+                  <div className="p-4.5 border-b border-slate-100 space-y-3.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-gray-900 text-lg">Messages</span>
+                      <span className="bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                        {conversations.length}
+                      </span>
+                    </div>
+                    {/* Search box */}
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={chatSearchQuery}
+                        onChange={e => setChatSearchQuery(e.target.value)}
+                        placeholder="Search conversations..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-4 text-sm text-gray-700 outline-none transition focus:border-[#15803D] focus:bg-white"
+                      />
+                    </div>
+                    {/* New Chat Button */}
+                    <button
+                      onClick={() => setShowNewChatModal(true)}
+                      className="w-full bg-[#15803D] hover:bg-[#116932] text-white py-2.5 rounded-xl font-semibold text-sm cursor-pointer transition flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <Plus className="h-4.5 w-4.5" /> New Chat
+                    </button>
                   </div>
-                  {/* Search box */}
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      value={chatSearchQuery}
-                      onChange={e => setChatSearchQuery(e.target.value)}
-                      placeholder="Search conversations..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-4 text-sm text-gray-700 outline-none transition focus:border-[#15803D] focus:bg-white"
-                    />
-                  </div>
-                  {/* New Chat Button */}
-                  <button
-                    onClick={() => setShowNewChatModal(true)}
-                    className="w-full bg-[#15803D] hover:bg-[#116932] text-white py-2.5 rounded-xl font-semibold text-sm cursor-pointer transition flex items-center justify-center gap-1.5 shadow-sm"
-                  >
-                    <Plus className="h-4.5 w-4.5" /> New Chat
-                  </button>
-                </div>
 
-                {/* List body */}
-                <div className="flex-grow overflow-y-auto divide-y divide-slate-50">
-                  {conversations
-                    .filter(c =>
-                      c.name.toLowerCase().includes(chatSearchQuery.toLowerCase()) ||
-                      c.lastMessage.toLowerCase().includes(chatSearchQuery.toLowerCase())
-                    )
-                    .sort((a, b) => b.lastInteractionTimestamp - a.lastInteractionTimestamp)
-                    .map(conv => {
-                      const isActive = activeChatId === conv.id;
-                      return (
-                        <button
-                          key={conv.id}
-                          onClick={() => {
-                            setActiveChatId(conv.id);
-                            // Clear unread count on selection
-                            setConversations(prev =>
-                              prev.map(c => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
-                            );
-                          }}
-                          className={`w-full text-left p-4.5 hover:bg-slate-50/50 transition cursor-pointer flex gap-3.5 relative border-l-[3px] ${
-                            isActive
-                              ? "bg-green-50/30 border-[#15803D] text-gray-900"
-                              : "border-transparent text-gray-700"
-                          }`}
-                        >
-                          {/* Avatar & Online Dot */}
-                          <div className="relative shrink-0 select-none">
-                            {conv.avatar === "logo" ? (
-                              <div className="h-11 w-11 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
-                                <Leaf className="h-5.5 w-5.5" />
-                              </div>
-                            ) : (
-                              <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm ${conv.avatarBg}`}>
-                                {conv.avatar}
-                              </div>
-                            )}
-                            {conv.online && (
-                              <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-white"></span>
-                            )}
-                          </div>
-
-                          {/* Details snippet */}
-                          <div className="flex-grow min-w-0">
-                            <div className="flex justify-between items-baseline mb-1">
-                              <h4 className="font-bold text-gray-950 text-[15px] truncate pr-2">{conv.name}</h4>
-                              <span className="text-xs text-gray-400 font-semibold shrink-0">{conv.time}</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                              <p className="text-xs text-slate-400 font-semibold truncate flex-grow">
-                                {conv.lastMessage}
-                              </p>
-                              {conv.unreadCount > 0 && (
-                                <span className="bg-green-700 text-white text-[10px] font-extrabold h-4.5 min-w-4.5 px-1.5 rounded-full flex items-center justify-center shrink-0 ml-1.5">
-                                  {conv.unreadCount}
-                                </span>
+                  {/* List body */}
+                  <div className="flex-grow overflow-y-auto divide-y divide-slate-50">
+                    {conversations
+                      .filter(c =>
+                        c.name.toLowerCase().includes(chatSearchQuery.toLowerCase()) ||
+                        c.lastMessage.toLowerCase().includes(chatSearchQuery.toLowerCase())
+                      )
+                      .sort((a, b) => b.lastInteractionTimestamp - a.lastInteractionTimestamp)
+                      .map(conv => {
+                        const isActive = activeChatId === conv.id;
+                        return (
+                          <button
+                            key={conv.id}
+                            onClick={() => {
+                              setActiveChatId(conv.id);
+                              // Clear unread count on selection
+                              setConversations(prev =>
+                                prev.map(c => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
+                              );
+                            }}
+                            className={`w-full text-left p-4.5 hover:bg-slate-50/50 transition cursor-pointer flex gap-3.5 relative border-l-[3px] ${
+                              isActive
+                                ? "bg-green-50/30 border-[#15803D] text-gray-900"
+                                : "border-transparent text-gray-700"
+                            }`}
+                          >
+                            {/* Avatar & Online Dot */}
+                            <div className="relative shrink-0 select-none">
+                              {conv.avatar === "logo" ? (
+                                <div className="h-11 w-11 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
+                                  <Leaf className="h-5.5 w-5.5" />
+                                </div>
+                              ) : (
+                                <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm ${conv.avatarBg}`}>
+                                  {conv.avatar}
+                                </div>
+                              )}
+                              {conv.online && (
+                                <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-white"></span>
                               )}
                             </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
 
-              {/* Column 2: Chat View Window */}
-              {(() => {
-                const activeConv = conversations.find(c => c.id === activeChatId) || conversations[0];
-                const activeMsgs = chatMessages[activeChatId] || [];
-                return (
-                  <div className="flex-grow flex flex-col justify-between bg-[#fafbfc] relative">
-                    
-                    {/* Header */}
-                    <div className="p-4.5 bg-white border-b border-slate-100 flex items-center gap-3.5 shadow-2xs z-10 shrink-0">
-                      <div className="relative select-none">
+                            {/* Details snippet */}
+                            <div className="flex-grow min-w-0">
+                              <div className="flex justify-between items-baseline mb-1">
+                                <h4 className="font-bold text-gray-950 text-[15px] truncate pr-2">{conv.name}</h4>
+                                <span className="text-xs text-gray-400 font-semibold shrink-0">{conv.time}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <p className="text-xs text-slate-400 font-semibold truncate flex-grow">
+                                  {conv.lastMessage}
+                                </p>
+                                {conv.unreadCount > 0 && (
+                                  <span className="bg-green-700 text-white text-[10px] font-extrabold h-4.5 min-w-4.5 px-1.5 rounded-full flex items-center justify-center shrink-0 ml-1.5">
+                                    {conv.unreadCount}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {activeConv ? (
+                  <>
+                    {/* Column 2: Chat View Window */}
+                    {(() => {
+                      const activeMsgs = chatMessages[activeChatId] || [];
+                      return (
+                        <div className="flex-grow flex flex-col justify-between bg-[#fafbfc] relative min-w-0">
+                          
+                          {/* Header */}
+                          <div className="p-4.5 bg-white border-b border-slate-100 flex items-center gap-3.5 shadow-2xs z-10 shrink-0">
+                            <div className="relative select-none">
+                              {activeConv.avatar === "logo" ? (
+                                <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
+                                  <Leaf className="h-5.5 w-5.5" />
+                                </div>
+                              ) : (
+                                <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm ${activeConv.avatarBg}`}>
+                                  {activeConv.avatar}
+                                </div>
+                              )}
+                              {activeConv.online && (
+                                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white"></span>
+                              )}
+                            </div>
+                            <div>
+                              <h4 className="font-bold text-gray-900 text-base">{activeConv.name}</h4>
+                              <p className="text-xs text-gray-400 font-semibold mt-0.5 flex items-center gap-1">
+                                <span className={`h-1.5 w-1.5 rounded-full ${activeConv.online ? "bg-green-500" : "bg-gray-300"}`}></span>
+                                {activeConv.online ? "Online" : "Offline"}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Messages Viewport */}
+                          <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/20">
+                            {/* Date divider */}
+                            <div className="flex justify-center my-4">
+                              <span className="text-[10px] font-bold text-gray-400 bg-white border border-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider shadow-2xs">
+                                Today
+                              </span>
+                            </div>
+
+                            {activeMsgs.length === 0 ? (
+                              <div className="flex h-48 items-center justify-center text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white p-6">
+                                No messages yet. Send a greeting to start collaborating!
+                              </div>
+                            ) : (
+                              activeMsgs.map((msg) => {
+                                const isSent = msg.sender === "COLLEGE";
+                                return (
+                                  <div key={msg.id} className={`flex ${isSent ? "justify-end" : "justify-start"}`}>
+                                    
+                                    {/* Sent Text message */}
+                                    {msg.type === "text" && (
+                                      <div className={`max-w-[70%] rounded-2xl p-4.5 text-[15px] font-medium leading-relaxed shadow-3xs ${
+                                        isSent
+                                          ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
+                                          : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
+                                      }`}>
+                                        <p className="whitespace-pre-line">{msg.text}</p>
+                                        <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
+                                          <span>{msg.time}</span>
+                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Sent PDF file message */}
+                                    {msg.type === "pdf" && (
+                                      <div className={`max-w-[70%] rounded-2xl p-4.5 shadow-3xs flex items-center gap-3.5 ${
+                                        isSent
+                                          ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
+                                          : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
+                                      }`}>
+                                        <div className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center font-bold text-xs select-none">
+                                          PDF
+                                        </div>
+                                        <div className="leading-snug">
+                                          <span className="block font-bold text-gray-900 text-sm hover:underline cursor-pointer">{msg.fileName}</span>
+                                          <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} • PDF</span>
+                                        </div>
+                                        <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 mt-auto ml-4 select-none">
+                                          <span>{msg.time}</span>
+                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Sent Image message */}
+                                    {msg.type === "image" && (
+                                      <div className={`max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-3xs bg-white border border-slate-150`}>
+                                        <div className="h-44 w-72 relative bg-slate-50">
+                                          <img
+                                            src={msg.fileUrl}
+                                            alt="Chat Attachment"
+                                            onClick={() => setZoomedImage(msg.fileUrl || null)}
+                                            className="w-full h-full object-cover rounded-xl cursor-zoom-in hover:opacity-95 transition"
+                                          />
+                                          <div className="absolute bottom-2 right-2 bg-black/40 text-white text-[9px] font-bold px-2 py-0.5 rounded-md select-none">
+                                            {msg.time}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )}
+
+                                  </div>
+                                );
+                              })
+                            )}
+                            <div ref={messagesEndRef} />
+                          </div>
+
+                          {/* Hidden inputs & Send Form */}
+                          <input
+                            type="file"
+                            id="chat-attachment-input"
+                            onChange={handleChatAttachment}
+                            className="hidden"
+                          />
+
+                          <form onSubmit={handleSendChatMessage} className="p-4 bg-white border-t border-slate-100 flex gap-3 items-center shrink-0">
+                            <div className="relative flex-grow flex items-center">
+                              <input
+                                type="text"
+                                required
+                                value={typedMessage}
+                                onChange={e => setTypedMessage(e.target.value)}
+                                placeholder="Type your message..."
+                                className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-[#15803D] bg-slate-50/10 placeholder-slate-400 text-slate-800"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => document.getElementById("chat-attachment-input")?.click()}
+                                className="absolute right-3 text-slate-400 hover:text-green-700 p-1.5 rounded-lg transition cursor-pointer"
+                                title="Attach files"
+                              >
+                                <Paperclip className="h-5 w-5" />
+                              </button>
+                            </div>
+                            <button
+                              type="submit"
+                              className="bg-[#15803D] hover:bg-[#116932] text-white p-3.5 rounded-xl cursor-pointer shadow-xs transition shrink-0"
+                            >
+                              <Send className="h-5 w-5" />
+                            </button>
+                          </form>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Column 3: Chat Info Sidebar */}
+                    <div className="hidden lg:flex w-[260px] shrink-0 bg-white flex-col p-6 items-center border-l border-slate-100 overflow-y-auto text-center">
+                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-6 self-start">
+                        Chat Info
+                      </span>
+
+                      {/* Avatar circle */}
+                      <div className="relative select-none mb-4">
                         {activeConv.avatar === "logo" ? (
-                          <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
-                            <Leaf className="h-5.5 w-5.5" />
+                          <div className="h-20 w-20 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-3xl">
+                            <Leaf className="h-10 w-10" />
                           </div>
                         ) : (
-                          <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm ${activeConv.avatarBg}`}>
+                          <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl ${activeConv.avatarBg}`}>
                             {activeConv.avatar}
                           </div>
                         )}
                         {activeConv.online && (
-                          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white"></span>
+                          <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-green-500 border-2 border-white"></span>
                         )}
                       </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 text-base">{activeConv.name}</h4>
-                        <p className="text-xs text-gray-400 font-semibold mt-0.5 flex items-center gap-1">
-                          <span className={`h-1.5 w-1.5 rounded-full ${activeConv.online ? "bg-green-500" : "bg-gray-300"}`}></span>
-                          {activeConv.online ? "Online" : "Offline"}
-                        </p>
-                      </div>
-                    </div>
 
-                    {/* Messages Viewport */}
-                    <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/20">
-                      {/* Date divider */}
-                      <div className="flex justify-center my-4">
-                        <span className="text-[10px] font-bold text-gray-400 bg-white border border-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider shadow-2xs">
-                          Today
-                        </span>
-                      </div>
+                      <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
+                      <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-md mt-2 flex items-center gap-1 justify-center">
+                        <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span> Online
+                      </span>
 
-                      {activeMsgs.length === 0 ? (
-                        <div className="flex h-48 items-center justify-center text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white p-6">
-                          No messages yet. Send a greeting to start collaborating!
+                      {/* Fields list */}
+                      <div className="w-full text-left space-y-5 border-t border-slate-100 pt-6 mt-6">
+                        <div>
+                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
+                          <p className="text-sm text-slate-600 leading-relaxed font-semibold">{activeConv.about}</p>
                         </div>
-                      ) : (
-                        activeMsgs.map((msg) => {
-                          const isSent = msg.sender === "COLLEGE";
-                          return (
-                            <div key={msg.id} className={`flex ${isSent ? "justify-end" : "justify-start"}`}>
-                              
-                              {/* Sent Text message */}
-                              {msg.type === "text" && (
-                                <div className={`max-w-[70%] rounded-2xl p-4.5 text-[15px] font-medium leading-relaxed shadow-3xs ${
-                                  isSent
-                                    ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
-                                    : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
-                                }`}>
-                                  <p className="whitespace-pre-line">{msg.text}</p>
-                                  <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
-                                    <span>{msg.time}</span>
-                                    {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Sent PDF file message */}
-                              {msg.type === "pdf" && (
-                                <div className={`max-w-[70%] rounded-2xl p-4.5 shadow-3xs flex items-center gap-3.5 ${
-                                  isSent
-                                    ? "bg-[#eaf5eb] text-slate-900 rounded-tr-none border border-green-100/50"
-                                    : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
-                                }`}>
-                                  <div className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center font-bold text-xs select-none">
-                                    PDF
-                                  </div>
-                                  <div className="leading-snug">
-                                    <span className="block font-bold text-gray-900 text-sm hover:underline cursor-pointer">{msg.fileName}</span>
-                                    <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} • PDF</span>
-                                  </div>
-                                  <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 mt-auto ml-4 select-none">
-                                    <span>{msg.time}</span>
-                                    {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Sent Image message */}
-                              {msg.type === "image" && (
-                                <div className={`max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-3xs bg-white border border-slate-150`}>
-                                  <div className="h-44 w-72 relative bg-slate-50">
-                                    <img
-                                      src={msg.fileUrl}
-                                      alt="Chat Attachment"
-                                      onClick={() => setZoomedImage(msg.fileUrl || null)}
-                                      className="w-full h-full object-cover rounded-xl cursor-zoom-in hover:opacity-95 transition"
-                                    />
-                                    <div className="absolute bottom-2 right-2 bg-black/40 text-white text-[9px] font-bold px-2 py-0.5 rounded-md select-none">
-                                      {msg.time}
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-
-                            </div>
-                          );
-                        })
-                      )}
-                      <div ref={messagesEndRef} />
-                    </div>
-
-                    {/* Hidden inputs & Send Form */}
-                    <input
-                      type="file"
-                      id="chat-attachment-input"
-                      onChange={handleChatAttachment}
-                      className="hidden"
-                    />
-
-                    <form onSubmit={handleSendChatMessage} className="p-4 bg-white border-t border-slate-100 flex gap-3 items-center shrink-0">
-                      <div className="relative flex-grow flex items-center">
-                        <input
-                          type="text"
-                          required
-                          value={typedMessage}
-                          onChange={e => setTypedMessage(e.target.value)}
-                          placeholder="Type your message..."
-                          className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-[#15803D] bg-slate-50/10 placeholder-slate-400 text-slate-800"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => document.getElementById("chat-attachment-input")?.click()}
-                          className="absolute right-3 text-slate-400 hover:text-green-700 p-1.5 rounded-lg transition cursor-pointer"
-                          title="Attach files"
-                        >
-                          <Paperclip className="h-5 w-5" />
-                        </button>
+                        <div>
+                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Email</span>
+                          <a href={`mailto:${activeConv.email}`} className="text-sm text-[#15803D] hover:underline font-bold">{activeConv.email}</a>
+                        </div>
+                        <div>
+                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</span>
+                          <p className="text-sm text-slate-800 font-bold">{activeConv.phone}</p>
+                        </div>
                       </div>
-                      <button
-                        type="submit"
-                        className="bg-[#15803D] hover:bg-[#116932] text-white p-3.5 rounded-xl cursor-pointer shadow-xs transition shrink-0"
-                      >
-                        <Send className="h-5 w-5" />
-                      </button>
-                    </form>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-grow flex flex-col items-center justify-center bg-[#fafbfc] text-slate-400 p-8 text-center select-none">
+                    <div className="h-16 w-16 rounded-full bg-slate-100/80 flex items-center justify-center text-slate-400 mb-4 border border-slate-200/50">
+                      <MessageSquare className="h-8 w-8 text-slate-400" />
+                    </div>
+                    <h3 className="text-slate-800 font-extrabold text-lg">No Active Conversation</h3>
+                    <p className="text-slate-450 text-sm mt-1.5 max-w-sm leading-relaxed font-semibold">
+                      Please select a contact from the messages sidebar to start a secure chat, or click "New Chat" to search.
+                    </p>
                   </div>
-                );
-              })()}
+                )}
 
-              {/* Column 3: Chat Info Sidebar */}
-              {(() => {
-                const activeConv = conversations.find(c => c.id === activeChatId) || conversations[0];
-                return (
-                  <div className="w-[260px] shrink-0 bg-white flex flex-col p-6 items-center border-l border-slate-100 overflow-y-auto text-center">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-6 self-start">
-                      Chat Info
-                    </span>
-
-                    {/* Avatar circle */}
-                    <div className="relative select-none mb-4">
-                      {activeConv.avatar === "logo" ? (
-                        <div className="h-20 w-20 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-3xl">
-                          <Leaf className="h-10 w-10" />
-                        </div>
-                      ) : (
-                        <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl ${activeConv.avatarBg}`}>
-                          {activeConv.avatar}
-                        </div>
-                      )}
-                      {activeConv.online && (
-                        <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-green-500 border-2 border-white"></span>
-                      )}
-                    </div>
-
-                    <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
-                    <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-md mt-2 flex items-center gap-1 justify-center">
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span> Online
-                    </span>
-
-                    {/* Fields list */}
-                    <div className="w-full text-left space-y-5 border-t border-slate-100 pt-6 mt-6">
-                      <div>
-                        <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
-                        <p className="text-sm text-slate-600 leading-relaxed font-semibold">{activeConv.about}</p>
-                      </div>
-                      <div>
-                        <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Email</span>
-                        <a href={`mailto:${activeConv.email}`} className="text-sm text-[#15803D] hover:underline font-bold">{activeConv.email}</a>
-                      </div>
-                      <div>
-                        <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</span>
-                        <p className="text-sm text-slate-800 font-bold">{activeConv.phone}</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
         </div>
       </div>
@@ -2054,52 +2191,48 @@ export default function CollegePortalPage() {
 
             <div className="space-y-3.5 max-h-[350px] overflow-y-auto pr-1.5">
               {(() => {
-                const filtered = AVAILABLE_NGOS.filter(ngo =>
-                  ngo.name.toLowerCase().includes(newChatSearchQuery.toLowerCase()) ||
-                  ngo.about.toLowerCase().includes(newChatSearchQuery.toLowerCase())
+                const filtered = chatPartners.filter(partner =>
+                  partner.name.toLowerCase().includes(newChatSearchQuery.toLowerCase()) ||
+                  (partner.category || "").toLowerCase().includes(newChatSearchQuery.toLowerCase())
                 );
                 if (filtered.length === 0) {
                   return (
                     <div className="text-center py-8 text-gray-500 font-semibold">
-                      No matching NGOs found.
+                      No matching associations found.
                     </div>
                   );
                 }
-                return filtered.map(ngo => {
-                  const existing = conversations.find(c => c.name === ngo.name);
+                return filtered.map(col => {
+                  const existing = conversations.find(c => c.id === col.id);
                   const hasActiveChat = !!existing;
+                  const avatar = col.name.charAt(0);
+                  const avatarBg = col.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700";
 
                   return (
                     <div
-                      key={ngo.name}
+                      key={col.id}
                       onClick={() => {
                         if (hasActiveChat) {
                           setActiveChatId(existing.id);
                           setShowNewChatModal(false);
                           setNewChatSearchQuery("");
                         } else {
-                          handleStartNewChat(ngo);
+                          handleStartNewChat(col);
                           setNewChatSearchQuery("");
                         }
                       }}
                       className="p-3.5 border border-slate-100 rounded-2xl hover:bg-slate-50 cursor-pointer flex items-center justify-between transition-all group"
                     >
                       <div className="flex items-center gap-3.5">
-                        {ngo.avatar === "logo" ? (
-                          <div className="h-11 w-11 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm shrink-0">
-                            <Leaf className="h-5.5 w-5.5" />
-                          </div>
-                        ) : (
-                          <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${ngo.avatarBg}`}>
-                            {ngo.avatar}
-                          </div>
-                        )}
+                        <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${avatarBg}`}>
+                          {avatar}
+                        </div>
                         <div className="leading-snug min-w-0">
                           <span className="block font-bold text-gray-900 group-hover:text-green-700 transition truncate max-w-[220px]">
-                            {ngo.name}
+                            {col.name}
                           </span>
                           <span className="block text-xs text-gray-400 mt-0.5 font-semibold truncate max-w-[220px]">
-                            {ngo.about}
+                            {col.role} &bull; {col.category || "General"}
                           </span>
                         </div>
                       </div>

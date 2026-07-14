@@ -12,44 +12,16 @@ import {
   MapPin,
   Clock,
   BadgeCheck,
-  ChevronRight
+  ChevronRight,
+  Droplet,
+  Laptop,
+  UtensilsCrossed,
+  Sprout,
+  BookOpen,
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { problemStatements, ProblemStatement } from "@/data/problemStatements";
+import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
-
-const stats = [
-  {
-    icon: FileText,
-    iconBg: "bg-green-50",
-    iconColor: "text-green-600",
-    value: "0",
-    label: "Problem Statements",
-  },
-  {
-    icon: Users,
-    iconBg: "bg-emerald-50",
-    iconColor: "text-emerald-600",
-    value: "0",
-    label: "NGOs Involved",
-  },
-  {
-    icon: Building,
-    iconBg: "bg-teal-50",
-    iconColor: "text-teal-600",
-    value: "0",
-    label: "Colleges Engaged",
-  },
-  {
-    icon: GraduationCap,
-    iconBg: "bg-green-50",
-    iconColor: "text-green-600",
-    value: "0",
-    label: "Students Impacted",
-  },
-];
-
-const latestProblemStatements = problemStatements.slice(0, 4);
 
 const categoryStyles: Record<string, string> = {
   Environment: "bg-green-50 text-green-700",
@@ -57,12 +29,111 @@ const categoryStyles: Record<string, string> = {
   Health: "bg-red-50 text-red-700",
 };
 
+const categoryIcons: Record<string, any> = {
+  Environment: Droplet,
+  Education: Laptop,
+  Health: UtensilsCrossed,
+  "Women Empowerment": Users,
+  "Rural Development": Sprout,
+  Water: Droplet,
+  Others: BookOpen,
+};
+
+const categoryBgs: Record<string, string> = {
+  Environment: "from-sky-400 to-blue-600",
+  Education: "from-orange-300 to-amber-500",
+  Health: "from-rose-400 to-red-500",
+  "Women Empowerment": "from-fuchsia-400 to-purple-600",
+  "Rural Development": "from-lime-400 to-green-600",
+  Water: "from-sky-400 to-blue-600",
+  Others: "from-amber-300 to-orange-500",
+};
+
 export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProblemStatement | null>(null);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
+  
+  const [latestProblemStatements, setLatestProblemStatements] = useState<ProblemStatement[]>([]);
+  const [stats, setStats] = useState([
+    { icon: FileText, iconBg: "bg-green-50", iconColor: "text-green-600", value: "0", label: "Problem Statements" },
+    { icon: Users, iconBg: "bg-emerald-50", iconColor: "text-emerald-600", value: "0", label: "NGOs Involved" },
+    { icon: Building, iconBg: "bg-teal-50", iconColor: "text-teal-600", value: "0", label: "Colleges Engaged" },
+    { icon: GraduationCap, iconBg: "bg-green-50", iconColor: "text-green-600", value: "0", label: "Students Impacted" },
+  ]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch live problem statements from backend API
+  const fetchLandingData = async () => {
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      const data = await psApi.getPublic();
+
+      const mapped: ProblemStatement[] = data.map((ps: any) => {
+        const parsedDeadline = ps.extraFields?.applicationDeadline 
+          ? new Date(ps.extraFields.applicationDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : "N/A";
+        const parsedStartDate = ps.extraFields?.expectedStartDate 
+          ? new Date(ps.extraFields.expectedStartDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : "N/A";
+        
+        return {
+          id: ps.id,
+          title: ps.title,
+          category: ps.category,
+          ngo: ps.ngo,
+          location: ps.location,
+          duration: ps.duration,
+          image: ps.image || "",
+          description: ps.description,
+          studentsRequired: ps.studentsRequired,
+          studentsRequiredCount: parseInt(ps.studentsRequired) || 5,
+          status: ps.status === "OPEN" ? "Open" : ps.status === "UNDER_REVIEW" ? "Under Review" : "Assigned",
+          statusColor: ps.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-200" : ps.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-purple-50 text-purple-700 border border-purple-200",
+          postedOn: new Date(ps.datePosted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+          applicationDeadline: parsedDeadline,
+          expectedStartDate: parsedStartDate,
+          budget: ps.extraFields?.budget || "N/A",
+          projectReach: ps.extraFields?.projectReach || "N/A",
+          facultyRequired: ps.facultyRequired,
+          skillsRequired: ps.extraFields?.skillsRequired || "N/A",
+          locationAndMode: `${ps.location} (${ps.extraFields?.mode || 'Offline'})`,
+          registered: String(ps.applicationsCount),
+          objective: ps.extraFields?.objective || ps.description.substring(0, 100),
+          requirements: [],
+          deliverables: [],
+          documentsCount: 0,
+          commentsCount: 0,
+        };
+      });
+
+      // Show latest 4 problem statements
+      setLatestProblemStatements(mapped.slice(0, 4));
+
+      // Calculate dynamic statistics
+      const uniqueNGOs = new Set(data.map((p: any) => p.ngo)).size;
+      const totalStudents = data.reduce((sum: number, p: any) => {
+        const val = parseInt(p.studentsRequired.toString().match(/\d+/)?.[0] || "5");
+        return sum + val;
+      }, 0);
+
+      setStats([
+        { icon: FileText, iconBg: "bg-green-50", iconColor: "text-green-600", value: String(data.length), label: "Problem Statements" },
+        { icon: Users, iconBg: "bg-emerald-50", iconColor: "text-emerald-600", value: String(uniqueNGOs), label: "NGOs Involved" },
+        { icon: Building, iconBg: "bg-teal-50", iconColor: "text-teal-600", value: "3", label: "Colleges Engaged" },
+        { icon: GraduationCap, iconBg: "bg-green-50", iconColor: "text-green-600", value: String(totalStudents), label: "Students Impacted" },
+      ]);
+
+    } catch (err) {
+      console.error("Failed to load landing data", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
+    fetchLandingData();
+
     if (typeof window !== "undefined") {
       const val = localStorage.getItem("isLoggedIn");
       setIsLoggedIn(val === "true");
@@ -88,7 +159,6 @@ export default function Home() {
 
   const handleSelectProject = (ps: ProblemStatement) => {
     setSelectedProject(ps);
-    // Scroll to top so detail view starts just below the sticky navbar
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -192,12 +262,18 @@ export default function Home() {
                   className="group flex flex-col bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200 overflow-hidden cursor-pointer"
                 >
                   {/* Image & Bookmark */}
-                  <div className="relative h-44 w-full bg-gray-100 shrink-0">
-                    <img
-                      src={ps.image}
-                      alt={ps.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
+                  <div className="relative h-44 w-full bg-gray-100 shrink-0 overflow-hidden">
+                    {ps.image ? (
+                      <img
+                        src={ps.image}
+                        alt={ps.title}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className={`h-full w-full flex items-center justify-center bg-gradient-to-br ${categoryBgs[ps.category] || "from-green-400 to-green-600"} transition-transform duration-300 group-hover:scale-105`}>
+                        {(() => { const Icon = categoryIcons[ps.category] || BookOpen; return <Icon className="h-12 w-12 text-white/90" />; })()}
+                      </div>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

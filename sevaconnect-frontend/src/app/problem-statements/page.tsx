@@ -17,7 +17,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import Header from "@/components/Header";
-import { problemStatements, ProblemStatement } from "@/data/problemStatements";
+import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
 function CardImage({
@@ -32,9 +32,9 @@ function CardImage({
   fallbackBg: string;
 }) {
   const [error, setError] = useState(false);
-  return error ? (
+  return error || !src ? (
     <div className={`relative flex h-full w-full items-center justify-center bg-gradient-to-br ${fallbackBg}`}>
-      <Icon className="h-10 w-10 text-white/90" />
+      <Icon className="h-10 w-10 text-white/95" />
     </div>
   ) : (
     <img
@@ -92,6 +92,9 @@ const categoryBgs: Record<string, string> = {
 };
 
 export default function ProblemStatementsPage() {
+  const [problemStatements, setProblemStatements] = useState<ProblemStatement[]>([]);
+  const [loading, setLoading] = useState(true);
+
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [locationOpen, setLocationOpen] = useState(true);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
@@ -105,7 +108,61 @@ export default function ProblemStatementsPage() {
   const [selectedProject, setSelectedProject] = useState<ProblemStatement | null>(null);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
 
+  // Load problem statements from public backend API
+  const fetchStatements = async () => {
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      const data = await psApi.getPublic();
+
+      const mapped: ProblemStatement[] = data.map((ps) => {
+        const parsedDeadline = ps.extraFields?.applicationDeadline 
+          ? new Date(ps.extraFields.applicationDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : "N/A";
+        const parsedStartDate = ps.extraFields?.expectedStartDate 
+          ? new Date(ps.extraFields.expectedStartDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : "N/A";
+        
+        return {
+          id: ps.id,
+          title: ps.title,
+          category: ps.category,
+          ngo: ps.ngo,
+          location: ps.location,
+          duration: ps.duration,
+          image: "",
+          description: ps.description,
+          studentsRequired: ps.studentsRequired,
+          studentsRequiredCount: parseInt(ps.studentsRequired) || 5,
+          status: ps.status === "OPEN" ? "Open" : ps.status === "UNDER_REVIEW" ? "Under Review" : "Assigned",
+          statusColor: ps.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-200" : ps.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-purple-50 text-purple-700 border border-purple-200",
+          postedOn: new Date(ps.datePosted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+          applicationDeadline: parsedDeadline,
+          expectedStartDate: parsedStartDate,
+          budget: ps.extraFields?.budget || "N/A",
+          projectReach: ps.extraFields?.projectReach || "N/A",
+          facultyRequired: ps.facultyRequired,
+          skillsRequired: ps.extraFields?.skillsRequired || "N/A",
+          locationAndMode: `${ps.location} (${ps.extraFields?.mode || 'Offline'})`,
+          registered: String(ps.applicationsCount),
+          objective: ps.extraFields?.objective || ps.description.substring(0, 100),
+          requirements: [],
+          deliverables: [],
+          documentsCount: 0,
+          commentsCount: 0,
+        };
+      });
+
+      setProblemStatements(mapped);
+    } catch (err) {
+      console.error("Failed to fetch public problem statements", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
+    fetchStatements();
+
     if (typeof window !== "undefined") {
       const val = localStorage.getItem("isLoggedIn");
       setIsLoggedIn(val === "true");
@@ -378,7 +435,14 @@ export default function ProblemStatementsPage() {
             </div>
           </div>
 
-          {filteredProblemStatements.length > 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center py-24 text-slate-400 font-semibold">
+              <div className="flex flex-col items-center gap-3">
+                <div className="h-8 w-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+                <span className="text-sm font-semibold">Loading problem statements...</span>
+              </div>
+            </div>
+          ) : filteredProblemStatements.length > 0 ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
               {filteredProblemStatements.map((ps) => {
                 return (

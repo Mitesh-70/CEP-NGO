@@ -50,9 +50,117 @@ const IMPACT_ICONS = [
   <svg key="3" className="h-9 w-9" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="18" className="fill-purple-50"/><path d="M18 22c3.3 0 6-1.3 6-3s-2.7-3-6-3-6 1.3-6 3 2.7 3 6 3z" stroke="#7c3aed" strokeWidth="1.6" strokeLinecap="round"/><path d="M12 19v3c0 1.7 2.7 3 6 3s6-1.3 6-3v-3" stroke="#7c3aed" strokeWidth="1.6" strokeLinecap="round"/><path d="M12 16v3" stroke="#7c3aed" strokeWidth="1.6" strokeLinecap="round"/><path d="M24 16v3" stroke="#7c3aed" strokeWidth="1.6" strokeLinecap="round"/><path d="M18 13c3.3 0 6-1.3 6-3s-2.7-3-6-3-6 1.3-6 3 2.7 3 6 3z" stroke="#7c3aed" strokeWidth="1.6" strokeLinecap="round"/></svg>,
 ];
 
+// ── Gallery Section ────────────────────────────────────────────────────────
+
+interface GalleryPost {
+  id: string;
+  caption: string;
+  imageUrl: string;
+  createdAt: string;
+}
+
+function GallerySection({
+  ngoId,
+  ngoName,
+  setZoomedImage,
+}: {
+  ngoId: string;
+  ngoName: string;
+  setZoomedImage: (src: string) => void;
+}) {
+  const [posts, setPosts] = useState<GalleryPost[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const { apiFetch } = await import("@/lib/api");
+        const data = await apiFetch<GalleryPost[]>(`/api/ngo/${ngoId}/gallery`);
+        setPosts(data);
+      } catch {
+        // gallery endpoint may not have posts — silently ignore
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [ngoId]);
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5 flex items-center justify-center h-24">
+        <div className="h-5 w-5 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (posts.length === 0) return null;
+
+  const initials = ngoName
+    .split(" ")
+    .filter((w) => w.length > 2)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase() || ngoName.slice(0, 2).toUpperCase();
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5">
+      <h3 className="text-base font-extrabold text-gray-900 mb-5">Gallery &amp; Updates</h3>
+      <div className="space-y-5">
+        {posts.map((post) => (
+          <div
+            key={post.id}
+            className="flex flex-col gap-3 rounded-2xl border border-slate-100 bg-slate-50/30 p-5"
+          >
+            {/* ── Header row ── */}
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 shrink-0 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-[#15803D] font-extrabold text-xs">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold text-gray-900 text-sm truncate">{ngoName}</p>
+                <p className="text-xs text-gray-400 font-semibold mt-0.5">
+                  {new Date(post.createdAt).toLocaleDateString("en-US", {
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </p>
+              </div>
+            </div>
+
+            {/* ── Caption text — always above images ── */}
+            {post.caption && (
+              <p className="text-sm text-gray-700 leading-relaxed font-medium">{post.caption}</p>
+            )}
+
+            {/* ── Image — below text, never overlapping ── */}
+            {post.imageUrl && (
+              <div
+                className="w-full overflow-hidden rounded-xl border border-gray-100 cursor-zoom-in"
+                onClick={() => setZoomedImage(post.imageUrl)}
+              >
+                <img
+                  src={post.imageUrl}
+                  alt={post.caption || "Gallery image"}
+                  className="w-full object-cover hover:opacity-95 transition-opacity duration-200"
+                  style={{ maxHeight: "420px", display: "block" }}
+                />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Cover image ────────────────────────────────────────────────────────────
+
 function CoverImage({ src, alt }: { src: string; alt: string }) {
   const [error, setError] = useState(false);
-  return error ? (
+  return error || !src ? (
     <div className="h-full w-full bg-gradient-to-br from-green-200 to-emerald-100 flex items-center justify-center">
       <Leaf className="h-16 w-16 text-green-300" />
     </div>
@@ -273,52 +381,8 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
               </div>
             )}
 
-            {/* NGO Gallery & Updates Section */}
-            {ngo.name === "Green Earth Foundation" && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5 space-y-6">
-                <h3 className="text-base font-extrabold text-gray-900 mb-2">Gallery & Updates</h3>
-                <div className="space-y-6">
-                  {/* Post 1 */}
-                  <div className="border border-slate-100 rounded-2xl p-5 shadow-xs bg-slate-50/20">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-[#15803D] font-extrabold text-xs">
-                        GE
-                      </div>
-                      <div>
-                        <span className="font-bold text-gray-900 text-sm">Green Earth Foundation</span>
-                        <p className="text-xs text-gray-400 font-semibold mt-0.5">@greenearthfoundation • May 20, 2025</p>
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-700 mt-3 leading-relaxed font-medium">
-                      Another successful tree plantation drive completed in collaboration with local volunteers and schools. Together, we planted 500+ saplings! 🌱
-                    </p>
-                    <div className="mt-4 grid grid-cols-3 gap-2 h-[120px]">
-                      <img src="/water_conservation_1783531951482.jpg" onClick={() => setZoomedImage("/water_conservation_1783531951482.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
-                      <img src="/waste_management_1783531982655.jpg" onClick={() => setZoomedImage("/waste_management_1783531982655.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
-                      <img src="/after_school_learning_1783532012134.jpg" onClick={() => setZoomedImage("/after_school_learning_1783532012134.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
-                    </div>
-                  </div>
-                  {/* Post 2 */}
-                  <div className="border border-slate-100 rounded-2xl p-5 shadow-xs bg-slate-50/20">
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-[#15803D] font-extrabold text-xs">
-                        GE
-                      </div>
-                      <div>
-                        <span className="font-bold text-gray-900 text-sm">Green Earth Foundation</span>
-                        <p className="text-xs text-gray-400 font-semibold mt-0.5">@greenearthfoundation • May 15, 2025</p>
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-700 mt-3 leading-relaxed font-medium">
-                      Awareness session on Waste Management conducted at Bright Future School. Empowering young minds for a cleaner tomorrow! ♻️
-                    </p>
-                    <div className="mt-4 h-[180px]">
-                      <img src="/digital_literacy_1783531967735.jpg" onClick={() => setZoomedImage("/digital_literacy_1783531967735.jpg")} className="rounded-xl object-cover w-full h-full border cursor-zoom-in hover:opacity-95 transition" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* NGO Gallery & Updates Section — loaded dynamically */}
+            <GallerySection ngoId={ngo.id} setZoomedImage={setZoomedImage} ngoName={ngo.name} />
 
           </div>
         </div>
