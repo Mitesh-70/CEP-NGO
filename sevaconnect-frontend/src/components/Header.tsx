@@ -59,6 +59,8 @@ export default function Header() {
       auth.logout().finally(() => {
         localStorage.removeItem("isLoggedIn");
         localStorage.removeItem("userRole");
+        eraseCookie("isLoggedIn");
+        eraseCookie("userRole");
         setIsLoggedIn(false);
         setUserRole(null);
         window.location.href = "/";

@@ -10,6 +10,7 @@ import {
   Mail,
   BadgeCheck,
   Building2,
+  ChevronDown,
 } from "lucide-react";
 import Header from "@/components/Header";
 import NGODetailView from "@/components/NGODetailView";
@@ -212,10 +213,41 @@ export default function NGOsPage() {
   const [ngoList, setNgoList] = useState<NgoPublic[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All Categories");
+  
+  // Sidebar filters state
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [locationOpen, setLocationOpen] = useState(true);
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
 
   // Detail view state
   const [selectedNGO, setSelectedNGO] = useState<NGO | null>(null);
+
+  // Derived unique locations for sidebar filter
+  const allLocations = useMemo(() => {
+    const locSet = new Set<string>();
+    ngoList.forEach((n) => {
+      if (n.location) locSet.add(n.location);
+    });
+    return Array.from(locSet).sort();
+  }, [ngoList]);
+
+  const toggleCategory = (cat: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const toggleLocation = (loc: string) => {
+    setSelectedLocations((prev) =>
+      prev.includes(loc) ? prev.filter((l) => l !== loc) : [...prev, loc]
+    );
+  };
+
+  const handleClearAll = () => {
+    setSelectedCategories([]);
+    setSelectedLocations([]);
+    setSearchQuery("");
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -251,11 +283,14 @@ export default function NGOsPage() {
         ngo.about.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesCategory =
-        selectedCategory === "All Categories" || selectedCategory === ngo.category;
+        selectedCategories.length === 0 || selectedCategories.includes(ngo.category);
 
-      return matchesSearch && matchesCategory;
+      const matchesLocation =
+        selectedLocations.length === 0 || selectedLocations.includes(ngo.location);
+
+      return matchesSearch && matchesCategory && matchesLocation;
     });
-  }, [searchQuery, selectedCategory, ngoList]);
+  }, [searchQuery, selectedCategories, selectedLocations, ngoList]);
 
   return (
     <div className="min-h-screen bg-white">
@@ -297,61 +332,126 @@ export default function NGOsPage() {
                   />
                 </motion.div>
               </div>
-
-              {/* Category tabs */}
-              <div className="mt-5 flex flex-wrap gap-2">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      selectedCategory === cat
-                        ? "bg-[#15803D] border-[#15803D] text-white"
-                        : "border-gray-200 bg-white text-gray-600 hover:border-green-400 hover:text-green-700"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
             </div>
           </section>
 
           {/* Content */}
-          <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
-                <div className="h-8 w-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
-                <span className="text-sm font-semibold">Loading NGOs...</span>
+          <div className="mx-auto flex max-w-7xl gap-8 px-8 pb-14 pt-6">
+            {/* Sidebar filters */}
+            <aside className="w-64 shrink-0">
+              <div className="flex items-center justify-between mb-8">
+                <h3 className="text-xl font-bold text-gray-900">Filters</h3>
+                <button
+                  onClick={handleClearAll}
+                  className="text-base text-green-700 hover:underline font-medium cursor-pointer"
+                >
+                  Clear All
+                </button>
               </div>
-            ) : filteredNGOs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
-                <Building2 className="h-12 w-12 text-gray-200" />
-                <p className="font-semibold">
-                  {ngoList.length === 0
-                    ? "No NGOs registered yet."
-                    : "No NGOs match your search."}
-                </p>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm text-gray-500 mb-5 font-medium">
-                  Showing {filteredNGOs.length} of {ngoList.length} NGO
-                  {ngoList.length !== 1 ? "s" : ""}
-                </p>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                  {filteredNGOs.map((ngo, index) => (
-                    <NgoCard
-                      key={ngo.id}
-                      ngo={ngo}
-                      index={index}
-                      onClick={() => handleSelectNGO(ngo)}
+
+              {/* Categories Filter */}
+              <div className="mb-6">
+                <div className="flex items-center justify-between">
+                  <p className="text-lg font-medium text-gray-800">Categories</p>
+                  <ChevronDown className="h-5 w-5 text-gray-400" />
+                </div>
+                <div className="mt-4 space-y-4">
+                  <label className="flex items-center gap-3 text-[15px] text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={selectedCategories.length === 0}
+                      onChange={() => setSelectedCategories([])}
+                      className="h-5 w-5 rounded border-gray-300 accent-green-700 cursor-pointer"
                     />
+                    All Categories
+                  </label>
+                  {CATEGORIES.filter(c => c !== "All Categories").map((cat) => (
+                    <label
+                      key={cat}
+                      className="flex items-center gap-3 text-[15px] text-gray-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedCategories.includes(cat)}
+                        onChange={() => toggleCategory(cat)}
+                        className="h-5 w-5 rounded border-gray-300 accent-green-700 cursor-pointer"
+                      />
+                      {cat}
+                    </label>
                   ))}
                 </div>
-              </>
-            )}
-          </section>
+              </div>
+
+              {/* Location Filter */}
+              {allLocations.length > 0 && (
+                <div className="mt-8 border-t border-gray-100 pt-6">
+                  <button
+                    onClick={() => setLocationOpen((o) => !o)}
+                    className="flex w-full items-center justify-between cursor-pointer"
+                  >
+                    <p className="text-lg font-medium text-gray-800">Location</p>
+                    <ChevronDown
+                      className={`h-5 w-5 text-gray-400 transition-transform ${locationOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {locationOpen && (
+                    <div className="mt-4 space-y-4">
+                      {allLocations.map((loc) => (
+                        <label
+                          key={loc}
+                          className="flex items-center gap-3 text-[15px] text-gray-700 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedLocations.includes(loc)}
+                            onChange={() => toggleLocation(loc)}
+                            className="h-5 w-5 rounded border-gray-300 accent-green-700 cursor-pointer"
+                          />
+                          {loc}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </aside>
+
+            {/* NGO list */}
+            <div className="flex-1">
+              {loading ? (
+                <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
+                  <div className="h-8 w-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+                  <span className="text-sm font-semibold">Loading NGOs...</span>
+                </div>
+              ) : filteredNGOs.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400 rounded-xl border border-dashed border-gray-200">
+                  <Building2 className="h-12 w-12 text-gray-200" />
+                  <p className="font-semibold">
+                    {ngoList.length === 0
+                      ? "No NGOs registered yet."
+                      : "No NGOs match your filters."}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-500 mb-5 font-medium">
+                    Showing {filteredNGOs.length} of {ngoList.length} NGO
+                    {ngoList.length !== 1 ? "s" : ""}
+                  </p>
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                    {filteredNGOs.map((ngo, index) => (
+                      <NgoCard
+                        key={ngo.id}
+                        ngo={ngo}
+                        index={index}
+                        onClick={() => handleSelectNGO(ngo)}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         </>
       )}
     </div>

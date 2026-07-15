@@ -172,19 +172,60 @@ export const ngos = {
   getPublic: () => apiFetch<NgoPublic[]>('/api/ngo/public'),
 };
 
-// ── Public College directory ───────────────────────────────────────────────
+export interface CollegeProfileData {
+  success: boolean;
+  data: {
+    id: string;
+    repUserId: string;
+    name: string;
+    affiliatedUniversity: string;
+    verificationStatus: string;
+    extraFields: {
+      description?: string;
+      location?: string;
+      estYear?: string;
+      collegeType?: string;
+      registrationNumber?: string;
+      about1?: string;
+      about2?: string;
+      phone?: string;
+      email?: string;
+      website?: string;
+      address?: string;
+      pan?: string;
+      reg12A?: string;
+      reg80G?: string;
+      fcra?: string;
+      focusAreas?: string[];
+      beneficiaries?: string;
+      logoUrl?: string;
+    } | null;
+  };
+}
 
 export interface CollegePublic {
   id: string;
   name: string;
   affiliatedUniversity: string;
   verificationStatus: string;
-  departments: string[];
-  createdAt: string;
+  departments?: string[];
+  createdAt?: string;
+  location?: string;
+  description?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  logoUrl?: string;
 }
 
 export const colleges = {
   getPublic: () => apiFetch<CollegePublic[]>('/api/college/public'),
+  getProfile: () => apiFetch<CollegeProfileData>('/api/college/profile'),
+  updateProfile: (payload: any) =>
+    apiFetch<{ success: boolean; message: string; data: any }>('/api/college/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 };
 
 export interface ChatPartner {
@@ -297,3 +338,12 @@ export const problemStatements = {
       method: 'DELETE',
     }),
 };
+
+export const publicApi = {
+  submitContact: (payload: { name: string; email: string; subject: string; message: string }) =>
+    apiFetch<{ received: boolean }>('/api/public/contact', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};
+

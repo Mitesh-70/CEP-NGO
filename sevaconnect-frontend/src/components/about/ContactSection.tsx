@@ -1,11 +1,36 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Mail, Phone, MapPin, Clock, Send } from "lucide-react";
+import { publicApi } from "@/lib/api";
 
 export default function ContactSection() {
-  const handleSubmit = (e: React.FormEvent) => {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
+    setSuccess(null);
+    setError(null);
+    try {
+      await publicApi.submitContact({ name, email, subject, message });
+      setSuccess("Your message has been sent successfully!");
+      setName("");
+      setEmail("");
+      setSubject("");
+      setMessage("");
+    } catch (err: any) {
+      setError(err?.message || "Failed to send message. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -88,7 +113,7 @@ export default function ContactSection() {
             </div>
           </div>
 
-          {/* Column 2: Form (5/12 width to give form more breathing space) */}
+          {/* Column 2: Form (5/12 width) */}
           <form onSubmit={handleSubmit} className="lg:col-span-5 p-8 md:p-12 flex flex-col gap-6 bg-white justify-between">
             <div className="space-y-5">
               <div>
@@ -98,8 +123,11 @@ export default function ContactSection() {
                 <input
                   type="text"
                   placeholder="Enter your name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#2E7D32] focus:ring-4 focus:ring-emerald-500/5 transition-all text-slate-800 bg-white placeholder-slate-400"
                   required
+                  disabled={loading}
                 />
               </div>
 
@@ -110,8 +138,11 @@ export default function ContactSection() {
                 <input
                   type="email"
                   placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#2E7D32] focus:ring-4 focus:ring-emerald-500/5 transition-all text-slate-800 bg-white placeholder-slate-400"
                   required
+                  disabled={loading}
                 />
               </div>
 
@@ -122,8 +153,11 @@ export default function ContactSection() {
                 <input
                   type="text"
                   placeholder="Enter message subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
                   className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#2E7D32] focus:ring-4 focus:ring-emerald-500/5 transition-all text-slate-800 bg-white placeholder-slate-400"
                   required
+                  disabled={loading}
                 />
               </div>
 
@@ -134,17 +168,32 @@ export default function ContactSection() {
                 <textarea
                   placeholder="Tell us what you'd like to discuss..."
                   rows={4}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
                   className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#2E7D32] focus:ring-4 focus:ring-emerald-500/5 transition-all resize-none text-slate-800 bg-white placeholder-slate-400"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
 
+            {success && (
+              <div className="p-3 bg-green-50 border border-green-100 rounded-xl text-xs text-green-700 font-medium">
+                {success}
+              </div>
+            )}
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 font-medium">
+                {error}
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full py-3.5 bg-[#2E7D32] hover:bg-[#256428] active:scale-[0.98] text-white font-semibold rounded-xl transition-all shadow-sm hover:shadow-md hover:shadow-emerald-900/10 flex items-center justify-center gap-2 mt-4"
+              disabled={loading}
+              className="w-full py-3.5 bg-[#2E7D32] hover:bg-[#256428] active:scale-[0.98] text-white font-semibold rounded-xl transition-all shadow-sm hover:shadow-md hover:shadow-emerald-900/10 flex items-center justify-center gap-2 mt-4 disabled:opacity-50 disabled:pointer-events-none"
             >
-              Send Message
+              {loading ? "Sending..." : "Send Message"}
               <Send className="w-4 h-4" />
             </button>
           </form>

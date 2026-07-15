@@ -3,17 +3,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { Search, MapPin, ChevronDown, Building2, BadgeCheck, GraduationCap } from "lucide-react";
 import Header from "@/components/Header";
+import type { CollegePublic } from "@/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-interface CollegePublic {
-  id: string;
-  name: string;
-  affiliatedUniversity: string;
-  verificationStatus: string;
-  departments: string[];
-  createdAt: string;
-}
 
 // ── Logo / Initials ────────────────────────────────────────────────────────
 
@@ -61,7 +54,7 @@ export default function CollegesPage() {
   // Derive unique departments for sidebar filter
   const allDepts = useMemo(() => {
     const deptSet = new Set<string>();
-    collegeList.forEach((c) => c.departments.forEach((d) => deptSet.add(d)));
+    collegeList.forEach((c) => c.departments?.forEach((d) => deptSet.add(d)));
     return Array.from(deptSet).sort();
   }, [collegeList]);
 
@@ -81,13 +74,13 @@ export default function CollegesPage() {
         searchQuery.trim() === "" ||
         college.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         college.affiliatedUniversity.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        college.departments.some((d) =>
+        (college.departments ?? []).some((d) =>
           d.toLowerCase().includes(searchQuery.toLowerCase())
         );
 
       const matchesDept =
         selectedDepts.length === 0 ||
-        selectedDepts.some((d) => college.departments.includes(d));
+        selectedDepts.some((d) => (college.departments ?? []).includes(d));
 
       return matchesSearch && matchesDept;
     });
@@ -208,9 +201,9 @@ export default function CollegesPage() {
                           {college.affiliatedUniversity}
                         </span>
                       </div>
-                      {college.departments.length > 0 && (
+                      {(college.departments ?? []).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
-                          {college.departments.slice(0, 5).map((dept) => (
+                          {(college.departments ?? []).slice(0, 5).map((dept) => (
                             <span
                               key={dept}
                               className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600"
@@ -218,9 +211,9 @@ export default function CollegesPage() {
                               {dept}
                             </span>
                           ))}
-                          {college.departments.length > 5 && (
+                          {(college.departments ?? []).length > 5 && (
                             <span className="rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-semibold text-gray-500">
-                              +{college.departments.length - 5} more
+                              +{(college.departments ?? []).length - 5} more
                             </span>
                           )}
                         </div>

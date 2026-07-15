@@ -46,7 +46,10 @@ import {
   Building2,
   Phone,
   Mail,
-  Globe
+  Globe,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Check
 } from "lucide-react";
 
 function formatRelativeTime(dateString: string): string {
@@ -169,6 +172,11 @@ export default function NgoPortalPage() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(true);
   const [notificationsDropdownOpen, setNotificationsDropdownOpen] = useState(false);
+  const [sidebarRetracted, setSidebarRetracted] = useState(false);
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState("");
+  const [showChatProfile, setShowChatProfile] = useState(false);
+  const [profileLogoUrl, setProfileLogoUrl] = useState("");
   
   // Dashboard API States
   const [dashboardData, setDashboardData] = useState<any>(null);
@@ -218,6 +226,71 @@ export default function NgoPortalPage() {
   // Portal lists state
   const [problems, setProblems] = useState<ProblemStatement[]>([]);
   const [psLoading, setPsLoading] = useState(false);
+
+  const renderInlineEdit = (
+    fieldKey: string,
+    currentValue: string,
+    className: string = "text-sm font-bold text-slate-700",
+    isTextArea: boolean = false,
+    placeholder: string = "Click to add details"
+  ) => {
+    const isEditing = editingField === fieldKey;
+    if (isEditing) {
+      return (
+        <div className="flex items-center gap-2 w-full mt-1" onClick={e => e.stopPropagation()}>
+          {isTextArea ? (
+            <textarea
+              rows={3}
+              value={editingValue}
+              onChange={e => setEditingValue(e.target.value)}
+              className="flex-grow text-sm py-2 px-3 border border-green-300 focus:border-green-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold resize-none"
+              autoFocus
+            />
+          ) : (
+            <input
+              type="text"
+              value={editingValue}
+              onChange={e => setEditingValue(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === "Enter") handleSaveField(fieldKey, editingValue);
+                if (e.key === "Escape") setEditingField(null);
+              }}
+              className="flex-grow text-sm py-1.5 px-3 border border-green-300 focus:border-green-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold"
+              autoFocus
+            />
+          )}
+          <button 
+            onClick={() => handleSaveField(fieldKey, editingValue)} 
+            className="p-1.5 text-green-700 hover:bg-green-50 rounded-lg shrink-0 cursor-pointer"
+            title="Save"
+          >
+            <Check className="h-4.5 w-4.5" />
+          </button>
+          <button 
+            onClick={() => setEditingField(null)} 
+            className="p-1.5 text-slate-400 hover:bg-slate-50 rounded-lg shrink-0 cursor-pointer"
+            title="Cancel"
+          >
+            <X className="h-4.5 w-4.5" />
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex items-center gap-2 group/edit cursor-pointer w-full" onClick={() => { setEditingField(fieldKey); setEditingValue(currentValue); }}>
+        <span className={`${className} ${!currentValue ? "text-slate-400 italic" : ""}`}>
+          {currentValue || placeholder}
+        </span>
+        <button 
+          className="opacity-0 group-hover/edit:opacity-100 p-1 text-slate-450 hover:text-slate-700 rounded-lg transition cursor-pointer shrink-0"
+          title="Edit"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  };
 
   const [activities, setActivities] = useState<Activity[]>([
     {
@@ -519,11 +592,60 @@ export default function NgoPortalPage() {
           setProfileFcra(extra.fcra || "");
           setProfileFocusAreas(extra.focusAreas || []);
           setProfileBeneficiaries(extra.beneficiaries || "");
+          setProfileLogoUrl(extra.logoUrl || "");
         })
         .catch(() => {
           // fallback or silient handle
         });
     });
+  };
+
+  const handleSaveField = (fieldName: string, value: any) => {
+    const payload: any = {
+      name: fieldName === "name" ? value : profileName,
+      registrationNumber: fieldName === "registrationNumber" ? value : profileRegNo,
+      domainCategory: profileFocusAreas[0] || "Environment",
+      description: fieldName === "description" ? value : profileDesc,
+      location: fieldName === "location" ? value : profileLocation,
+      estYear: fieldName === "estYear" ? value : profileEst,
+      ngoType: fieldName === "ngoType" ? value : profileType,
+      about1: fieldName === "about1" ? value : profileAbout1,
+      about2: fieldName === "about2" ? value : profileAbout2,
+      phone: fieldName === "phone" ? value : profilePhone,
+      email: fieldName === "email" ? value : profileEmail,
+      website: fieldName === "website" ? value : profileWebsite,
+      address: fieldName === "address" ? value : profileAddress,
+      pan: fieldName === "pan" ? value : profilePan,
+      reg12A: fieldName === "reg12A" ? value : profile12A,
+      reg80G: fieldName === "reg80G" ? value : profile80G,
+      fcra: fieldName === "fcra" ? value : profileFcra,
+      focusAreas: fieldName === "focusAreas" ? (typeof value === "string" ? value.split(",").map(s => s.trim()).filter(Boolean) : value) : profileFocusAreas,
+      beneficiaries: fieldName === "beneficiaries" ? value : profileBeneficiaries,
+      logoUrl: fieldName === "logoUrl" ? value : profileLogoUrl,
+    };
+
+    import("@/lib/api").then(({ ngo }) => {
+      ngo.updateProfile(payload)
+        .then(() => {
+          loadProfile();
+          setEditingField(null);
+        })
+        .catch((err) => {
+          alert(err.message || "Failed to update profile details.");
+        });
+    });
+  };
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        handleSaveField("logoUrl", base64);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSaveProfile = () => {
@@ -549,6 +671,7 @@ export default function NgoPortalPage() {
         fcra: profileFcra,
         focusAreas: profileFocusAreas,
         beneficiaries: profileBeneficiaries,
+        logoUrl: profileLogoUrl,
       })
       .then(() => {
         loadDashboard();
@@ -604,6 +727,8 @@ export default function NgoPortalPage() {
         auth.logout().finally(() => {
           localStorage.removeItem("isLoggedIn");
           localStorage.removeItem("userRole");
+          eraseCookie("isLoggedIn");
+          eraseCookie("userRole");
           window.location.href = "/login";
         });
       });
@@ -1050,29 +1175,59 @@ export default function NgoPortalPage() {
   ];
 
   return (
-    <div className="min-h-screen flex bg-[#f9fafb] font-sans overflow-hidden">
+    <div className="h-screen flex bg-[#f9fafb] font-sans overflow-hidden">
       
       {/* 1. Left Sidebar */}
-      <aside className="w-[280px] h-screen bg-[#042d18] text-white shrink-0 flex flex-col justify-between p-6 sticky top-0">
+      <aside className={`${
+        sidebarRetracted ? "w-[85px] px-3.5 py-6" : "w-[280px] p-6"
+      } h-screen bg-white border-r border-slate-200/80 text-slate-800 shrink-0 flex flex-col justify-between transition-all duration-300 sticky top-0`}>
         <div className="flex flex-col">
           {/* Logo Section */}
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center overflow-hidden shrink-0 select-none">
-              <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
+          {sidebarRetracted ? (
+            <div className="flex flex-col items-center gap-4 w-full select-none">
+              <Link href="/">
+                <div className="flex h-11 w-11 items-center justify-center overflow-hidden shrink-0 select-none">
+                  <img src="/images-website/short logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
+                </div>
+              </Link>
+              <button 
+                onClick={() => setSidebarRetracted(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                title="Expand sidebar"
+              >
+                <PanelLeftOpen className="h-5.5 w-5.5" />
+              </button>
             </div>
-            <div className="leading-tight">
-              <span className="text-2xl font-bold tracking-tight block">Seva<span className="text-[#4ade80]">Saarthi</span></span>
-              <span className="text-[11px] text-green-300/80 block mt-0.5 font-semibold">Collaborate. Contribute. Create Impact.</span>
+          ) : (
+            <div className="flex items-center justify-between w-full select-none">
+              <Link href="/" className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center overflow-hidden shrink-0 select-none">
+                  <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
+                </div>
+                <div className="leading-tight">
+                  <span className="text-2xl font-bold tracking-tight block text-gray-900">Seva<span className="text-[#15803D]">Saarthi</span></span>
+                  <span className="text-[10px] text-slate-400 block mt-0.5 font-semibold">Collaborate. Create Impact.</span>
+                </div>
+              </Link>
+              <button 
+                onClick={() => setSidebarRetracted(true)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                title="Collapse sidebar"
+              >
+                <PanelLeftClose className="h-5.5 w-5.5" />
+              </button>
             </div>
-          </Link>
+          )}
 
           {/* Heading */}
-          <div className="text-[11px] font-bold text-green-400/85 tracking-widest uppercase mt-12 mb-4 select-none">
-            NGO Dashboard
-          </div>
+          {!sidebarRetracted && (
+            <div className="text-[11px] font-bold text-slate-400 tracking-widest uppercase mt-12 mb-4 select-none">
+              NGO Dashboard
+            </div>
+          )}
 
           {/* Nav List */}
-          <nav className="flex flex-col gap-1.5">
+          <nav className={`flex flex-col gap-1.5 ${sidebarRetracted ? "mt-8" : "mt-2"}`}>
             {menuItems.map(item => {
               const Icon = item.icon;
               const isActive = activeTab === item.label;
@@ -1080,14 +1235,17 @@ export default function NgoPortalPage() {
                 <button
                   key={item.label}
                   onClick={() => setActiveTab(item.label)}
-                  className={`flex items-center gap-3.5 w-full py-3.5 px-4 rounded-xl text-[15px] font-semibold transition-all duration-150 cursor-pointer ${
+                  title={sidebarRetracted ? item.label : undefined}
+                  className={`flex items-center rounded-xl text-[15px] font-semibold transition-all duration-150 cursor-pointer ${
+                    sidebarRetracted ? "w-11 h-11 justify-center mx-auto" : "w-full py-3.5 px-4 gap-3.5"
+                  } ${
                     isActive
-                      ? "bg-[#0b5e32] text-white shadow-sm"
-                      : "text-green-100/70 hover:bg-[#074724] hover:text-white"
+                      ? "bg-[#E8F5E9] text-[#15803D] shadow-2xs"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   <Icon className="h-5.5 w-5.5 shrink-0" strokeWidth={2.2} />
-                  {item.label}
+                  {!sidebarRetracted && item.label}
                 </button>
               );
             })}
@@ -1095,55 +1253,65 @@ export default function NgoPortalPage() {
         </div>
 
         {/* Dropdown at Bottom */}
-        <div className="flex flex-col gap-1.5 border-t border-green-950/60 pt-4">
-          <button
-            onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
-            className="flex items-center justify-between w-full py-3 px-4 rounded-xl text-[15px] font-semibold text-green-100/70 hover:bg-[#074724] hover:text-white transition cursor-pointer"
-          >
-            <div className="flex items-center gap-3.5">
-              <Plus className="h-5.5 w-5.5 shrink-0 rotate-45" />
-              <span>More Options</span>
-            </div>
-            <ChevronDown className={`h-4.5 w-4.5 transition-transform duration-200 ${moreOptionsOpen ? "rotate-180" : ""}`} />
-          </button>
-
-          {moreOptionsOpen && (
-            <div className="flex flex-col gap-1.5 pl-4 animate-in fade-in duration-150">
+        <div className={`flex flex-col gap-1.5 border-t border-slate-100 pt-4 ${sidebarRetracted ? "items-center" : ""}`}>
+          {sidebarRetracted ? (
+            <button
+              onClick={handleLogout}
+              className="flex items-center justify-center w-11 h-11 rounded-xl text-red-500 hover:bg-red-50 transition cursor-pointer"
+              title="Logout"
+            >
+              <LogOut className="h-5.5 w-5.5 shrink-0" />
+            </button>
+          ) : (
+            <>
               <button
-                onClick={handleLogout}
-                className="flex items-center gap-3.5 w-full py-2.5 px-4 rounded-xl text-sm font-bold text-red-300 hover:bg-red-950/40 hover:text-red-200 transition cursor-pointer"
+                onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
+                className="flex items-center justify-between w-full py-3 px-4 rounded-xl text-[15px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer"
               >
-                <LogOut className="h-4.5 w-4.5 shrink-0" />
-                Logout
+                <div className="flex items-center gap-3.5">
+                  <Plus className="h-5.5 w-5.5 shrink-0 rotate-45" />
+                  <span>More Options</span>
+                </div>
+                <ChevronDown className={`h-4.5 w-4.5 transition-transform duration-200 ${moreOptionsOpen ? "rotate-180" : ""}`} />
               </button>
-              <Link
-                href="/"
-                className="flex items-center gap-3.5 w-full py-2.5 px-4 rounded-xl text-sm font-bold text-green-100/70 hover:bg-[#074724] hover:text-white transition"
-              >
-                <Home className="h-4.5 w-4.5 shrink-0" />
-                Back to Home
-              </Link>
-            </div>
-          )}
 
-          {/* Changemaker Card in Sidebar */}
-          <div className="mt-6 bg-[#032212] border border-green-900/40 rounded-2xl p-4 relative overflow-hidden select-none">
-            <div className="h-8 w-8 rounded-lg bg-green-950 border border-green-800/45 flex items-center justify-center mb-3">
-              <Leaf className="h-4.5 w-4.5 text-green-400" />
-            </div>
-            <h4 className="text-xs font-bold text-white leading-tight">Every small step creates a big impact.</h4>
-            <p className="text-[10px] text-green-300/60 font-semibold mt-1">Thank you for being a changemaker!</p>
-            <div className="absolute right-3.5 bottom-3.5">
-              <Heart className="h-4 w-4 text-green-500/40 fill-transparent" />
-            </div>
-          </div>
+              {moreOptionsOpen && (
+                <div className="flex flex-col gap-1.5 pl-4 animate-in fade-in duration-150">
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-3.5 w-full py-2.5 px-4 rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 hover:text-red-600 transition cursor-pointer"
+                  >
+                    <LogOut className="h-4.5 w-4.5 shrink-0" />
+                    Logout
+                  </button>
+                  <Link
+                    href="/"
+                    className="flex items-center gap-3.5 w-full py-2.5 px-4 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-950 transition"
+                  >
+                    <Home className="h-4.5 w-4.5 shrink-0" />
+                    Back to Home
+                  </Link>
+                </div>
+              )}
+
+              {/* Changemaker Card in Sidebar */}
+              <div className="mt-6 bg-slate-50 border border-slate-100 rounded-2xl p-4 relative overflow-hidden select-none">
+                <div className="h-8 w-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center mb-3">
+                  <Leaf className="h-4.5 w-4.5 text-[#15803D]" />
+                </div>
+                <h4 className="text-xs font-bold text-gray-800 leading-tight">Every small step creates a big impact.</h4>
+                <p className="text-[10px] text-slate-400 font-semibold mt-1">Thank you for being a changemaker!</p>
+                <div className="absolute right-3.5 bottom-3.5">
+                  <Heart className="h-4 w-4 text-[#15803D]/40 fill-transparent" />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </aside>
 
       {/* 2. Main Content Panel */}
-      <div className={`flex-grow flex flex-col bg-[#f9fafb] relative ${
-        activeTab === "Message / Chat" ? "h-screen overflow-hidden" : "min-h-screen overflow-y-auto"
-      }`}>
+      <div className="flex-grow flex flex-col bg-[#f9fafb] relative h-full min-w-0 overflow-hidden">
         
         {/* Top Header Navigation */}
         <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 sticky top-0 z-30 shadow-xs shrink-0">
@@ -1257,8 +1425,8 @@ export default function NgoPortalPage() {
         </header>
 
         {/* Tab Render Switch */}
-        <div className={`flex-grow flex flex-col ${
-          activeTab === "Message / Chat" ? "p-0 h-[calc(100vh-64px)] min-h-0 overflow-hidden" : "p-6 md:p-8 justify-between"
+        <div className={`flex-grow overflow-y-auto ${
+          activeTab === "Message / Chat" ? "p-0 h-[calc(100vh-64px)] overflow-hidden" : "p-6 md:p-8 flex flex-col justify-between"
         }`}>
           
           {/* TAB 1: DASHBOARD */}
@@ -1550,444 +1718,241 @@ export default function NgoPortalPage() {
                   </svg>
                 </div>
 
-                {/* Avatar Frame */}
+                {/* Avatar Frame - Clickable to Upload */}
                 <div className="relative shrink-0 select-none">
-                  <div className="h-32 w-32 rounded-full border-4 border-white shadow-md overflow-hidden bg-emerald-50 flex items-center justify-center">
-                    <img src="/images-website/logo.png" alt="Profile" className="w-[85%] h-[85%] object-contain" />
+                  <div 
+                    onClick={() => document.getElementById("ngo-avatar-upload")?.click()}
+                    className="h-32 w-32 rounded-full border-4 border-white shadow-md overflow-hidden bg-emerald-50 flex items-center justify-center cursor-pointer group relative"
+                    title="Click to upload new logo"
+                  >
+                    <img 
+                      src={profileLogoUrl || "/images-website/logo.png"} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover group-hover:opacity-75 transition" 
+                    />
+                    <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center text-white transition gap-1 text-center">
+                      <Camera className="h-5.5 w-5.5 text-white" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider">Change Logo</span>
+                    </div>
                   </div>
-                  <button className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center cursor-pointer hover:bg-slate-50 text-slate-500 hover:text-green-700 transition">
-                    <Camera className="h-4 w-4" />
-                  </button>
+                  <input
+                    type="file"
+                    id="ngo-avatar-upload"
+                    accept="image/*"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
                 </div>
 
                 {/* Organization Details */}
                 <div className="flex-grow text-center md:text-left relative z-10 w-full">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex flex-col justify-between gap-4">
                     <div>
                       <div className="flex flex-col md:flex-row items-center gap-3">
-                        <h2 className="text-2xl font-extrabold text-gray-900">{profileName}</h2>
+                        {renderInlineEdit("name", profileName, "text-2xl font-extrabold text-gray-900")}
                         <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-green-50 text-green-700 border border-green-200 select-none shrink-0">
                           <CheckCircle2 className="h-3 w-3" /> Verified NGO
                         </span>
                       </div>
-                      <p className="text-sm text-slate-500 font-semibold mt-2.5 max-w-xl leading-relaxed">
-                        {profileDesc}
-                      </p>
-                    </div>
-
-                    {isEditingProfile ? (
-                      <div className="flex gap-2 self-center">
-                        <button
-                          onClick={handleSaveProfile}
-                          className="flex items-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-800 text-white text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Save Changes
-                        </button>
-                        <button
-                          onClick={() => setIsEditingProfile(false)}
-                          className="flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                      <div className="mt-2.5 max-w-xl">
+                        {renderInlineEdit("description", profileDesc, "text-sm text-slate-500 font-semibold mt-2.5 max-w-xl leading-relaxed", false, "Add description / tagline...")}
                       </div>
-                    ) : (
-                      <button
-                        onClick={() => setIsEditingProfile(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-[#042d18] hover:bg-[#074724] text-white text-sm font-bold rounded-xl shadow-xs transition shrink-0 select-none cursor-pointer self-center"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit Profile
-                      </button>
-                    )}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {isEditingProfile ? (
-                <div className="bg-white border border-slate-100 rounded-3xl p-8 shadow-xs animate-in fade-in duration-200">
-                  <h3 className="text-lg font-bold text-gray-900 mb-6">Edit Profile Details</h3>
-                  <div className="space-y-6">
-                    {/* Basic Organization Details */}
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Basic Information</h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Organization Name</label>
-                          <input
-                            type="text"
-                            value={profileName}
-                            onChange={e => setProfileName(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Description Tagline</label>
-                          <input
-                            type="text"
-                            value={profileDesc}
-                            onChange={e => setProfileDesc(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
+              <>
+                {/* Quick Stats Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 select-none">
+                  
+                  {/* Location */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
+                    <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
+                      <MapPin className="h-5 w-5 text-green-700" />
+                    </div>
+                    <div className="leading-snug flex-grow min-w-0">
+                      <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Registered Location</span>
+                      {renderInlineEdit("location", profileLocation, "block text-sm font-extrabold text-gray-900 mt-0.5", false, "Add Location")}
+                    </div>
+                  </div>
+
+                  {/* Established */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
+                    <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
+                      <Calendar className="h-5 w-5 text-green-700" />
+                    </div>
+                    <div className="leading-snug flex-grow min-w-0">
+                      <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Established In</span>
+                      {renderInlineEdit("estYear", profileEst, "block text-sm font-extrabold text-gray-900 mt-0.5", false, "Add Year")}
+                    </div>
+                  </div>
+
+                  {/* NGO Type */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
+                    <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
+                      <Users className="h-5 w-5 text-green-700" />
+                    </div>
+                    <div className="leading-snug flex-grow min-w-0">
+                      <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">NGO Type</span>
+                      {renderInlineEdit("ngoType", profileType, "block text-sm font-extrabold text-gray-900 mt-0.5", false, "Add NGO Type")}
+                    </div>
+                  </div>
+
+                  {/* Reg No */}
+                  <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
+                    <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="h-5 w-5 text-green-700" />
+                    </div>
+                    <div className="leading-snug flex-grow min-w-0">
+                      <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Registration No.</span>
+                      {renderInlineEdit("registrationNumber", profileRegNo, "block text-sm font-extrabold text-gray-900 mt-0.5", false, "Add Reg No.")}
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* About Us & Contact Info column split */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  
+                  {/* Left Column: About Us */}
+                  <div className="lg:col-span-7 bg-white border border-slate-100 rounded-3xl p-6.5 shadow-3xs flex flex-col gap-5">
+                    <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
+                      <Building2 className="h-5.5 w-5.5 text-green-700" />
+                      <h3 className="text-[17px] font-extrabold text-gray-900">About Us</h3>
+                    </div>
+                    <div className="space-y-4">
+                      {renderInlineEdit("about1", profileAbout1, "text-sm font-semibold text-slate-500 leading-relaxed", true, "Add details about your organization...")}
+                      {renderInlineEdit("about2", profileAbout2, "text-sm font-semibold text-slate-500 leading-relaxed", true, "Add secondary description details...")}
+                    </div>
+                  </div>
+
+                  {/* Right Column: Contact Information */}
+                  <div className="lg:col-span-5 bg-white border border-slate-100 rounded-3xl p-6.5 shadow-3xs flex flex-col gap-5">
+                    <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
+                      <Phone className="h-5.5 w-5.5 text-green-700" />
+                      <h3 className="text-[17px] font-extrabold text-gray-900">Contact Information</h3>
+                    </div>
+                    <div className="flex flex-col gap-4">
+                      <div className="flex items-center gap-3.5">
+                        <Phone className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                        {renderInlineEdit("phone", profilePhone, "text-sm font-bold text-slate-700", false, "Add Phone")}
+                      </div>
+                      <div className="flex items-center gap-3.5">
+                        <Mail className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                        {renderInlineEdit("email", profileEmail, "text-sm font-bold text-slate-700", false, "Add Email")}
+                      </div>
+                      <div className="flex items-center gap-3.5">
+                        <Globe className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                        {renderInlineEdit("website", profileWebsite, "text-sm font-bold text-[#15803D]", false, "Add Website")}
+                      </div>
+                      <div className="flex items-start gap-3.5">
+                        <MapPin className="h-4.5 w-4.5 text-gray-400 mt-0.5 shrink-0" />
+                        {renderInlineEdit("address", profileAddress, "text-sm font-bold text-slate-700 leading-relaxed", false, "Add Address")}
                       </div>
                     </div>
+                  </div>
 
-                    <hr className="border-slate-100" />
+                </div>
 
-                    {/* Stats details */}
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Quick Profile Stats</h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Location</label>
-                          <input
-                            type="text"
-                            value={profileLocation}
-                            onChange={e => setProfileLocation(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Established In</label>
-                          <input
-                            type="text"
-                            value={profileEst}
-                            onChange={e => setProfileEst(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">NGO Type</label>
-                          <input
-                            type="text"
-                            value={profileType}
-                            onChange={e => setProfileType(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Registration No</label>
-                          <input
-                            type="text"
-                            value={profileRegNo}
-                            onChange={e => setProfileRegNo(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                {/* Bottom Card: Our Details */}
+                <div className="bg-white border border-slate-100 rounded-3xl p-6.5 shadow-3xs flex flex-col gap-5">
+                  <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
+                    <FileText className="h-5.5 w-5.5 text-green-700" />
+                    <h3 className="text-[17px] font-extrabold text-gray-900">Our Details</h3>
+                  </div>
 
-                    <hr className="border-slate-100" />
-
-                    {/* About details */}
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">About Paragraphs</h4>
-                      <div className="space-y-4">
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">About Paragraph 1</label>
-                          <textarea
-                            rows={3}
-                            value={profileAbout1}
-                            onChange={e => setProfileAbout1(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold resize-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">About Paragraph 2</label>
-                          <textarea
-                            rows={3}
-                            value={profileAbout2}
-                            onChange={e => setProfileAbout2(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold resize-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <hr className="border-slate-100" />
-
-                    {/* Contact Details */}
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Contact Information</h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Phone Number</label>
-                          <input
-                            type="text"
-                            value={profilePhone}
-                            onChange={e => setProfilePhone(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Email</label>
-                          <input
-                            type="email"
-                            value={profileEmail}
-                            onChange={e => setProfileEmail(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">Website URL</label>
-                          <input
-                            type="text"
-                            value={profileWebsite}
-                            onChange={e => setProfileWebsite(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                      </div>
-                      <div className="mt-4">
-                        <label className="block text-xs font-bold text-gray-500 mb-1">Office Address</label>
-                        <input
-                          type="text"
-                          value={profileAddress}
-                          onChange={e => setProfileAddress(e.target.value)}
-                          className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                        />
-                      </div>
-                    </div>
-
-                    <hr className="border-slate-100" />
-
-                    {/* Legal registration details */}
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Legal & Tax Declarations</h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">PAN Number</label>
-                          <input
-                            type="text"
-                            value={profilePan}
-                            onChange={e => setProfilePan(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">12A Reg No.</label>
-                          <input
-                            type="text"
-                            value={profile12A}
-                            onChange={e => setProfile12A(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">80G Reg No.</label>
-                          <input
-                            type="text"
-                            value={profile80G}
-                            onChange={e => setProfile80G(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-gray-500 mb-1">FCRA Registration No.</label>
-                          <input
-                            type="text"
-                            value={profileFcra}
-                            onChange={e => setProfileFcra(e.target.value)}
-                            className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <hr className="border-slate-100" />
-
-                    {/* Beneficiaries details */}
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Focus Areas & Beneficiaries</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    {/* Column 1 */}
+                    <div className="space-y-4">
                       <div>
-                        <label className="block text-xs font-bold text-gray-500 mb-1">Target Beneficiaries</label>
-                        <input
-                          type="text"
-                          value={profileBeneficiaries}
-                          onChange={e => setProfileBeneficiaries(e.target.value)}
-                          className="w-full text-sm py-2.5 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-green-700 text-slate-800 font-semibold"
-                        />
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">NGO Type</span>
+                        {renderInlineEdit("ngoType", profileType, "block text-sm font-bold text-slate-750", false, "Add Type")}
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">PAN Number</span>
+                        {renderInlineEdit("pan", profilePan, "block text-sm font-bold text-slate-750", false, "Add PAN")}
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">12A Registration No.</span>
+                        {renderInlineEdit("reg12A", profile12A, "block text-sm font-bold text-slate-750", false, "Add 12A Reg No.")}
                       </div>
                     </div>
 
-                    {/* Save Actions */}
-                    <div className="flex gap-3.5 pt-4">
-                      <button
-                        onClick={handleSaveProfile}
-                        className="px-6 py-2.5 bg-green-700 hover:bg-green-800 text-white text-sm font-bold rounded-xl shadow-xs transition select-none cursor-pointer"
-                      >
-                        Save Changes
-                      </button>
-                      <button
-                        onClick={() => setIsEditingProfile(false)}
-                        className="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition select-none cursor-pointer"
-                      >
-                        Cancel
-                      </button>
+                    {/* Column 2 */}
+                    <div className="space-y-4">
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">80G Registration No.</span>
+                        {renderInlineEdit("reg80G", profile80G, "block text-sm font-bold text-slate-750", false, "Add 80G Reg No.")}
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">FCRA Registration No.</span>
+                        {renderInlineEdit("fcra", profileFcra, "block text-sm font-bold text-slate-750", false, "Add FCRA Reg No.")}
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Website</span>
+                        {renderInlineEdit("website", profileWebsite, "block text-sm font-bold text-[#15803D]", false, "Add Website")}
+                      </div>
                     </div>
+
+                    {/* Column 3 */}
+                    <div className="space-y-5">
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Focus Areas</span>
+                          {editingField !== "focusAreas" && (
+                            <button 
+                              onClick={() => { setEditingField("focusAreas"); setEditingValue(profileFocusAreas.join(", ")); }}
+                              className="p-0.5 text-slate-450 hover:text-slate-700 rounded transition cursor-pointer"
+                              title="Edit Focus Areas"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                        {editingField === "focusAreas" ? (
+                          <div className="flex items-center gap-2 w-full mt-1" onClick={e => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={editingValue}
+                              onChange={e => setEditingValue(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === "Enter") handleSaveField("focusAreas", editingValue);
+                                if (e.key === "Escape") setEditingField(null);
+                              }}
+                              className="flex-grow text-xs py-1.5 px-3 border border-green-300 focus:border-green-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold"
+                              autoFocus
+                            />
+                            <button onClick={() => handleSaveField("focusAreas", editingValue)} className="p-1 text-green-700 hover:bg-green-50 rounded cursor-pointer" title="Save">
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button onClick={() => setEditingField(null)} className="p-1 text-slate-400 hover:bg-slate-50 rounded cursor-pointer" title="Cancel">
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-2 mt-1">
+                            {profileFocusAreas.length === 0 ? (
+                              <span className="text-xs text-slate-405 italic">No focus areas added. Click pencil to add.</span>
+                            ) : (
+                              profileFocusAreas.map((area, idx) => (
+                                <span key={idx} className="px-3 py-1 bg-green-50 border border-green-100 text-green-700 rounded-xl text-xs font-bold uppercase tracking-wider">
+                                  {area}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Target Beneficiaries</span>
+                        {renderInlineEdit("beneficiaries", profileBeneficiaries, "block text-sm font-bold text-slate-700 mt-1 leading-relaxed", false, "Add target beneficiaries...")}
+                      </div>
+                    </div>
+
                   </div>
                 </div>
-              ) : (
-                <>
-                  {/* Quick Stats Row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 select-none">
-                    
-                    {/* Location */}
-                    <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
-                      <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
-                        <MapPin className="h-5 w-5 text-green-700" />
-                      </div>
-                      <div className="leading-snug">
-                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Registered Location</span>
-                        <span className="block text-sm font-extrabold text-gray-900 mt-0.5">{profileLocation}</span>
-                      </div>
-                    </div>
-
-                    {/* Established */}
-                    <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
-                      <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
-                        <Calendar className="h-5 w-5 text-green-700" />
-                      </div>
-                      <div className="leading-snug">
-                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Established In</span>
-                        <span className="block text-sm font-extrabold text-gray-900 mt-0.5">{profileEst}</span>
-                      </div>
-                    </div>
-
-                    {/* NGO Type */}
-                    <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
-                      <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
-                        <Users className="h-5 w-5 text-green-700" />
-                      </div>
-                      <div className="leading-snug">
-                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">NGO Type</span>
-                        <span className="block text-sm font-extrabold text-gray-900 mt-0.5">{profileType}</span>
-                      </div>
-                    </div>
-
-                    {/* Reg No */}
-                    <div className="bg-white border border-slate-100 rounded-2xl p-4.5 shadow-3xs flex items-center gap-4.5">
-                      <div className="h-11 w-11 rounded-xl bg-green-50 border border-green-100 flex items-center justify-center shrink-0">
-                        <ShieldCheck className="h-5 w-5 text-green-700" />
-                      </div>
-                      <div className="leading-snug">
-                        <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Registration No.</span>
-                        <span className="block text-sm font-extrabold text-gray-900 mt-0.5">{profileRegNo}</span>
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* About Us & Contact Info column split */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    
-                    {/* Left Column: About Us */}
-                    <div className="lg:col-span-7 bg-white border border-slate-100 rounded-3xl p-6.5 shadow-3xs flex flex-col gap-5">
-                      <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
-                        <Building2 className="h-5.5 w-5.5 text-green-700" />
-                        <h3 className="text-[17px] font-extrabold text-gray-900">About Us</h3>
-                      </div>
-                      <p className="text-sm font-semibold text-slate-500 leading-relaxed">
-                        {profileAbout1}
-                      </p>
-                      <p className="text-sm font-semibold text-slate-500 leading-relaxed">
-                        {profileAbout2}
-                      </p>
-                    </div>
-
-                    {/* Right Column: Contact Information */}
-                    <div className="lg:col-span-5 bg-white border border-slate-100 rounded-3xl p-6.5 shadow-3xs flex flex-col gap-5">
-                      <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
-                        <Phone className="h-5.5 w-5.5 text-green-700" />
-                        <h3 className="text-[17px] font-extrabold text-gray-900">Contact Information</h3>
-                      </div>
-                      <div className="flex flex-col gap-4">
-                        <div className="flex items-center gap-3.5">
-                          <Phone className="h-4.5 w-4.5 text-gray-400" />
-                          <span className="text-sm font-bold text-slate-700">{profilePhone}</span>
-                        </div>
-                        <div className="flex items-center gap-3.5">
-                          <Mail className="h-4.5 w-4.5 text-gray-400" />
-                          <span className="text-sm font-bold text-slate-700">{profileEmail}</span>
-                        </div>
-                        <div className="flex items-center gap-3.5">
-                          <Globe className="h-4.5 w-4.5 text-gray-400" />
-                          <span className="text-sm font-bold text-slate-700">{profileWebsite}</span>
-                        </div>
-                        <div className="flex items-start gap-3.5">
-                          <MapPin className="h-4.5 w-4.5 text-gray-400 mt-0.5 shrink-0" />
-                          <span className="text-sm font-bold text-slate-700 leading-relaxed">{profileAddress}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* Bottom Card: Our Details */}
-                  <div className="bg-white border border-slate-100 rounded-3xl p-6.5 shadow-3xs flex flex-col gap-5">
-                    <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
-                      <FileText className="h-5.5 w-5.5 text-green-700" />
-                      <h3 className="text-[17px] font-extrabold text-gray-900">Our Details</h3>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                      {/* Column 1 */}
-                      <div className="space-y-4">
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">NGO Type</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1">{profileType}</span>
-                        </div>
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">PAN Number</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1">{profilePan}</span>
-                        </div>
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">12A Registration No.</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1">{profile12A}</span>
-                        </div>
-                      </div>
-
-                      {/* Column 2 */}
-                      <div className="space-y-4">
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">80G Registration No.</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1">{profile80G}</span>
-                        </div>
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">FCRA Registration No.</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1">{profileFcra}</span>
-                        </div>
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Website</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1">{profileWebsite}</span>
-                        </div>
-                      </div>
-
-                      {/* Column 3 */}
-                      <div className="space-y-5">
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Focus Areas</span>
-                          <div className="flex flex-wrap gap-2 mt-1">
-                            {profileFocusAreas.map((area, idx) => (
-                              <span key={idx} className="px-3 py-1 bg-green-50 border border-green-100 text-green-700 rounded-xl text-xs font-bold uppercase tracking-wider">
-                                {area}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                        <div>
-                          <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Target Beneficiaries</span>
-                          <span className="block text-sm font-bold text-slate-700 mt-1 leading-relaxed">
-                            {profileBeneficiaries}
-                          </span>
-                        </div>
-                      </div>
-
-                    </div>
-                  </div>
-                </>
-              )}
+              </>
             </div>
           )}
 
@@ -2627,41 +2592,43 @@ export default function NgoPortalPage() {
               </div>
             </div>
           )}
-
-          {/* TAB 6: CHAT */}
           {activeTab === "Message / Chat" && (() => {
             const activeConv = conversations.find(c => c.id === activeChatId);
             return (
               <div className="bg-white flex-grow h-[calc(100vh-64px)] w-full flex overflow-hidden animate-in fade-in duration-150">
                 
                 {/* Column 1: Conversations List */}
-                <div className="w-[340px] shrink-0 border-r border-slate-100 flex flex-col bg-white">
-                  {/* Header */}
-                  <div className="p-4.5 border-b border-slate-100 space-y-3.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-gray-900 text-lg">Messages</span>
-                      <span className="bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-                        {conversations.length}
-                      </span>
+                <div className="w-[340px] shrink-0 border-r border-slate-200/80 flex flex-col bg-white">
+                  {/* WhatsApp-style Header */}
+                  <div className="p-4 flex flex-col gap-3 bg-white select-none shrink-0 border-b border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-gray-900 text-xl tracking-tight">Chats</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => setShowNewChatModal(true)}
+                          className="p-2 hover:bg-slate-50 rounded-full text-slate-650 hover:text-slate-900 transition cursor-pointer"
+                          title="New Chat"
+                        >
+                          <Plus className="h-5 w-5" />
+                        </button>
+                        <button
+                          className="p-2 hover:bg-slate-50 rounded-full text-slate-400 hover:text-slate-600 transition"
+                        >
+                          <MoreHorizontal className="h-5 w-5" />
+                        </button>
+                      </div>
                     </div>
-                    {/* Search box */}
+                    {/* Search bar */}
                     <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input
                         type="text"
                         value={chatSearchQuery}
                         onChange={e => setChatSearchQuery(e.target.value)}
-                        placeholder="Search conversations..."
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-4 text-sm text-gray-700 outline-none transition focus:border-[#15803D] focus:bg-white"
+                        placeholder="Search or start a new chat"
+                        className="w-full rounded-lg border border-transparent bg-slate-100 py-2 pl-9 pr-4 text-xs text-gray-700 outline-none transition focus:border-slate-200 focus:bg-white"
                       />
                     </div>
-                    {/* New Chat Button */}
-                    <button
-                      onClick={() => setShowNewChatModal(true)}
-                      className="w-full bg-[#15803D] hover:bg-[#116932] text-white py-2.5 rounded-xl font-semibold text-sm cursor-pointer transition flex items-center justify-center gap-1.5 shadow-sm"
-                    >
-                      <Plus className="h-4.5 w-4.5" /> New Chat
-                    </button>
                   </div>
 
                   {/* List body */}
@@ -2683,10 +2650,11 @@ export default function NgoPortalPage() {
                               setConversations(prev =>
                                 prev.map(c => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
                               );
+                              setShowChatProfile(false); // Reset profile view
                             }}
                             className={`w-full text-left p-4.5 hover:bg-slate-50/50 transition cursor-pointer flex gap-3.5 relative border-l-[3px] ${
                               isActive
-                                ? "bg-green-50/30 border-[#15803D] text-gray-900"
+                                ? "bg-slate-50 border-emerald-500 text-gray-900"
                                 : "border-transparent text-gray-700"
                             }`}
                           >
@@ -2717,7 +2685,7 @@ export default function NgoPortalPage() {
                                   {conv.lastMessage}
                                 </p>
                                 {conv.unreadCount > 0 && (
-                                  <span className="bg-green-700 text-white text-[10px] font-extrabold h-4.5 min-w-4.5 px-1.5 rounded-full flex items-center justify-center shrink-0 ml-1.5">
+                                  <span className="bg-green-750 text-white text-[10px] font-extrabold h-4.5 min-w-4.5 px-1.5 rounded-full flex items-center justify-center shrink-0 ml-1.5">
                                     {conv.unreadCount}
                                   </span>
                                 )}
@@ -2735,11 +2703,14 @@ export default function NgoPortalPage() {
                     {(() => {
                       const activeMsgs = chatMessages[activeChatId] || [];
                       return (
-                        <div className="flex-grow flex flex-col justify-between bg-[#fafbfc] relative min-w-0">
+                        <div className="flex-grow flex flex-col justify-between bg-[#f8fafc] relative min-w-0">
                           
-                          {/* Header */}
-                          <div className="p-4.5 bg-white border-b border-slate-100 flex items-center gap-3.5 shadow-2xs z-10 shrink-0">
-                            <div className="relative select-none">
+                          {/* Header - Clickable to open Profile */}
+                          <div 
+                            onClick={() => setShowChatProfile(!showChatProfile)}
+                            className="p-3 bg-white border-b border-slate-200/80 flex items-center gap-3.5 shadow-2xs z-10 shrink-0 select-none cursor-pointer hover:bg-slate-50/60 transition"
+                          >
+                            <div className="relative shrink-0">
                               {activeConv.avatar === "logo" ? (
                                 <div className="h-10 w-10 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-sm">
                                   <Leaf className="h-5.5 w-5.5" />
@@ -2754,16 +2725,16 @@ export default function NgoPortalPage() {
                               )}
                             </div>
                             <div>
-                              <h4 className="font-bold text-gray-900 text-base">{activeConv.name}</h4>
-                              <p className="text-xs text-gray-400 font-semibold mt-0.5 flex items-center gap-1">
-                                <span className={`h-1.5 w-1.5 rounded-full ${activeConv.online ? "bg-green-500" : "bg-gray-300"}`}></span>
-                                {activeConv.online ? "Online" : "Offline"}
+                              <h4 className="font-bold text-gray-900 text-sm leading-tight">{activeConv.name}</h4>
+                              <p className="text-[10px] text-green-600 font-bold mt-0.5 flex items-center gap-1">
+                                <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span>
+                                Online
                               </p>
                             </div>
                           </div>
 
                           {/* Messages Viewport */}
-                          <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/20">
+                          <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/30">
                             {/* Date divider */}
                             <div className="flex justify-center my-4">
                               <span className="text-[10px] font-bold text-gray-400 bg-white border border-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider shadow-2xs">
@@ -2791,7 +2762,7 @@ export default function NgoPortalPage() {
                                         <p className="whitespace-pre-line">{msg.text}</p>
                                         <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
                                           <span>{msg.time}</span>
-                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
+                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-650" />}
                                         </div>
                                       </div>
                                     )}
@@ -2812,7 +2783,7 @@ export default function NgoPortalPage() {
                                         </div>
                                         <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 mt-auto ml-4 select-none">
                                           <span>{msg.time}</span>
-                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-600" />}
+                                          {isSent && <CheckCheck className="h-3.5 w-3.5 text-green-650" />}
                                         </div>
                                       </div>
                                     )}
@@ -2849,7 +2820,7 @@ export default function NgoPortalPage() {
                             className="hidden"
                           />
 
-                          <form onSubmit={handleSendChatMessage} className="p-4 bg-white border-t border-slate-100 flex gap-3 items-center shrink-0">
+                          <form onSubmit={handleSendChatMessage} className="p-4 bg-white border-t border-slate-200 flex gap-3 items-center shrink-0">
                             <div className="relative flex-grow flex items-center">
                               <input
                                 type="text"
@@ -2857,7 +2828,7 @@ export default function NgoPortalPage() {
                                 value={typedMessage}
                                 onChange={e => setTypedMessage(e.target.value)}
                                 placeholder="Type your message..."
-                                className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-[#15803D] bg-slate-50/10 placeholder-slate-400 text-slate-800"
+                                className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-green-700 bg-slate-50/10 placeholder-slate-400 text-slate-800"
                               />
                               <button
                                 type="button"
@@ -2870,7 +2841,7 @@ export default function NgoPortalPage() {
                             </div>
                             <button
                               type="submit"
-                              className="bg-[#15803D] hover:bg-[#116932] text-white p-3.5 rounded-xl cursor-pointer shadow-xs transition shrink-0"
+                              className="bg-green-700 hover:bg-green-800 text-white p-3.5 rounded-xl cursor-pointer shadow-xs transition shrink-0"
                             >
                               <Send className="h-5 w-5" />
                             </button>
@@ -2879,59 +2850,77 @@ export default function NgoPortalPage() {
                       );
                     })()}
 
-                    {/* Column 3: Chat Info Sidebar */}
-                    <div className="hidden lg:flex w-[260px] shrink-0 bg-white flex-col p-6 items-center border-l border-slate-100 overflow-y-auto text-center">
-                      <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-6 self-start">
-                        Chat Info
-                      </span>
+                    {/* Column 3: Chat Info Drawer (WhatsApp style) */}
+                    {showChatProfile && (
+                      <div className="w-[320px] shrink-0 bg-white flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-200 h-full overflow-hidden select-none">
+                        {/* Header */}
+                        <div className="h-[60px] border-b border-slate-100 flex items-center gap-5 px-5 bg-white shrink-0">
+                          <button 
+                            onClick={() => setShowChatProfile(false)}
+                            className="p-1 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg cursor-pointer"
+                          >
+                            <X className="h-5 w-5" />
+                          </button>
+                          <span className="font-extrabold text-gray-900 text-base">Contact info</span>
+                        </div>
 
-                      {/* Avatar circle */}
-                      <div className="relative select-none mb-4">
-                        {activeConv.avatar === "logo" ? (
-                          <div className="h-20 w-20 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-3xl">
-                            <Leaf className="h-10 w-10" />
+                        {/* Content Body */}
+                        <div className="flex-grow overflow-y-auto p-6 flex flex-col items-center text-center bg-slate-50/50">
+                          {/* Avatar Card */}
+                          <div className="w-full bg-white border border-slate-200/60 rounded-2xl p-5 flex flex-col items-center shadow-3xs mb-4">
+                            <div className="relative select-none mb-4">
+                              {activeConv.avatar === "logo" ? (
+                                <div className="h-20 w-20 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-green-700 font-bold text-3xl">
+                                  <Leaf className="h-10 w-10" />
+                                </div>
+                              ) : (
+                                <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl ${activeConv.avatarBg}`}>
+                                  {activeConv.avatar}
+                                </div>
+                              )}
+                            </div>
+                            <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
+                            {activeConv.email && <p className="text-slate-400 text-xs mt-1.5 font-bold">{activeConv.email}</p>}
                           </div>
-                        ) : (
-                          <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl ${activeConv.avatarBg}`}>
-                            {activeConv.avatar}
+
+                          {/* Fields Card */}
+                          <div className="w-full bg-white border border-slate-200/60 rounded-2xl p-5 text-left space-y-4 shadow-3xs">
+                            <div>
+                              <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
+                              <p className="text-sm text-slate-600 font-semibold leading-relaxed">{activeConv.about}</p>
+                            </div>
+                            {activeConv.phone && (
+                              <div>
+                                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</span>
+                                <p className="text-sm text-slate-800 font-bold">{activeConv.phone}</p>
+                              </div>
+                            )}
+                            {activeConv.email && (
+                              <div>
+                                <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email</span>
+                                <a href={`mailto:${activeConv.email}`} className="text-sm text-[#15803D] hover:underline font-bold">{activeConv.email}</a>
+                              </div>
+                            )}
                           </div>
-                        )}
-                        {activeConv.online && (
-                          <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full bg-green-500 border-2 border-white"></span>
-                        )}
-                      </div>
-
-                      <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
-                      <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-md mt-2 flex items-center gap-1 justify-center">
-                        <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span> Online
-                      </span>
-
-                      {/* Fields list */}
-                      <div className="w-full text-left space-y-5 border-t border-slate-100 pt-6 mt-6">
-                        <div>
-                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
-                          <p className="text-sm text-slate-600 leading-relaxed font-semibold">{activeConv.about}</p>
-                        </div>
-                        <div>
-                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Email</span>
-                          <a href={`mailto:${activeConv.email}`} className="text-sm text-[#15803D] hover:underline font-bold">{activeConv.email}</a>
-                        </div>
-                        <div>
-                          <span className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</span>
-                          <p className="text-sm text-slate-800 font-bold">{activeConv.phone}</p>
                         </div>
                       </div>
-                    </div>
+                    )}
                   </>
                 ) : (
-                  <div className="flex-grow flex flex-col items-center justify-center bg-[#fafbfc] text-slate-400 p-8 text-center select-none">
-                    <div className="h-16 w-16 rounded-full bg-slate-100/80 flex items-center justify-center text-slate-400 mb-4 border border-slate-200/50">
-                      <MessageSquare className="h-8 w-8 text-slate-400" />
+                  <div className="flex-grow flex flex-col items-center justify-center bg-[#f8fafc] p-8 text-center select-none border-b-4 border-green-600">
+                    <div className="flex flex-col items-center max-w-md">
+                      <div className="h-28 w-28 overflow-hidden rounded-full bg-white border border-slate-100 flex items-center justify-center shadow-md mb-6 animate-pulse">
+                        <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-[85%] h-[85%] object-contain" />
+                      </div>
+                      <h3 className="text-gray-900 font-extrabold text-2xl tracking-tight">SevaConnect Web</h3>
+                      <p className="text-slate-500 text-sm mt-2 font-medium leading-relaxed">
+                        Send and receive messages securely. SevaConnect connects NGOs and Colleges to collaborate on community projects and social initiatives in real-time.
+                      </p>
+                      <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-16 font-semibold">
+                        <ShieldCheck className="h-4 w-4 text-green-600" />
+                        <span>End-to-end encrypted</span>
+                      </div>
                     </div>
-                    <h3 className="text-slate-800 font-extrabold text-lg">No Active Conversation</h3>
-                    <p className="text-slate-450 text-sm mt-1.5 max-w-sm leading-relaxed font-semibold">
-                      Please select a contact from the messages sidebar to start a secure chat, or click "New Chat" to search.
-                    </p>
                   </div>
                 )}
 

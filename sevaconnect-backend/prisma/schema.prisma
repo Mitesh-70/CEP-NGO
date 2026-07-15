@@ -66,6 +66,7 @@ model College {
   name                String
   affiliatedUniversity String
   verificationStatus  VerificationStatus @default(PENDING_VERIFICATION)
+  extraFields         Json?
   departments         Department[]
   applications        Application[]
   documents           Document[]
@@ -122,7 +123,7 @@ model GalleryPost {
   ngoId     String
   ngo       Ngo      @relation(fields: [ngoId], references: [id])
   caption   String
-  imageUrl  Stringw
+  imageUrl  String
   createdAt DateTime @default(now())
 }
 
