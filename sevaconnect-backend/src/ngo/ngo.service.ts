@@ -43,7 +43,7 @@ export class NgoService {
     return posts.map((p) => ({
       id: p.id,
       caption: p.caption,
-      imageUrl: (p as any).imageUrl || '',
+      images: p.images || [],
       createdAt: p.createdAt,
     }));
   }
@@ -251,6 +251,41 @@ export class NgoService {
       success: true,
       message: 'NGO profile updated successfully',
       data: updatedNgo,
+    };
+  }
+
+  async createGalleryPost(userId: string, caption: string, images: string[]) {
+    const ngo = await this.prisma.ngo.findUnique({
+      where: { repUserId: userId },
+    });
+
+    if (!ngo) {
+      throw new NotFoundException('NGO profile not found');
+    }
+
+    const post = await this.prisma.galleryPost.create({
+      data: {
+        ngoId: ngo.id,
+        caption,
+        images,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        action: 'Created new gallery post',
+        entityType: 'GalleryPost',
+        entityId: post.id,
+        metadata: {
+          title: caption.substring(0, 35),
+        },
+      },
+    });
+
+    return {
+      success: true,
+      data: post,
     };
   }
 }

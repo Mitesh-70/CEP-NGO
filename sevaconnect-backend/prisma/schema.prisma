@@ -124,7 +124,7 @@ model GalleryPost {
   ngoId     String
   ngo       Ngo      @relation(fields: [ngoId], references: [id])
   caption   String
-  imageUrl  String
+  images    String[]
   createdAt DateTime @default(now())
 }
 

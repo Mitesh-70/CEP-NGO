@@ -183,6 +183,22 @@ export const ngo = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+  getGallery: (id: string) => apiFetch<any[]>(`/api/ngo/${id}/gallery`),
+  getMyGallery: () => apiFetch<any[]>('/api/ngo/gallery'),
+  createGalleryPost: (formData: FormData) => {
+    // We cannot use apiFetch directly because apiFetch defaults to JSON content-type
+    const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+    return fetch(`${BASE}/api/ngo/gallery`, {
+      method: 'POST',
+      credentials: 'include',
+      body: formData,
+    }).then(async (res) => {
+      if (res.status === 204) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'API request failed');
+      return data;
+    });
+  },
 };
 
 // ── Public NGO directory ───────────────────────────────────────────────────

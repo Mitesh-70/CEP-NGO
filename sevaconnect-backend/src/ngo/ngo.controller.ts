@@ -1,4 +1,5 @@
-import { Controller, Get, Put, Body, Req, UseGuards, Param } from '@nestjs/common';
+import { Controller, Get, Put, Post, Body, Req, UseGuards, Param, UseInterceptors, UploadedFiles } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth-guards';
@@ -6,12 +7,16 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { NgoService } from './ngo.service';
 import { UpdateNgoProfileDto } from './dto/update-profile.dto';
+import { StorageService } from '../storage/storage.service';
 
 @ApiTags('ngo')
 @ApiBearerAuth()
 @Controller('ngo')
 export class NgoController {
-  constructor(private readonly ngoService: NgoService) {}
+  constructor(
+    private readonly ngoService: NgoService,
+    private readonly storageService: StorageService,
+  ) {}
 
   // ── Public: list all NGOs for the public NGOs directory ──────────────────
   @Get('public')
@@ -52,6 +57,38 @@ export class NgoController {
   async updateProfile(@Req() req: Request, @Body() dto: UpdateNgoProfileDto) {
     const user = req.user as { userId: string; role: string };
     return this.ngoService.updateProfile(user.userId, dto);
+  }
+
+  @Get('gallery')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @ApiOperation({ summary: 'Get gallery posts for logged in NGO' })
+  async getMyGallery(@Req() req: Request) {
+    const user = req.user as { userId: string; role: string };
+    const profile = await this.ngoService.getProfile(user.userId);
+    return this.ngoService.getGalleryPosts(profile.data.id);
+  }
+
+  @Post('gallery')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @UseInterceptors(FilesInterceptor('images', 25))
+  @ApiOperation({ summary: 'Create a new gallery post' })
+  async createGalleryPost(
+    @Req() req: Request,
+    @Body('caption') caption: string,
+    @UploadedFiles() files: any[],
+  ) {
+    const user = req.user as { userId: string; role: string };
+    
+    // Upload files to cloudinary concurrently
+    const uploadPromises = files.map(file => 
+      this.storageService.uploadImage(file.buffer, 'ngo-gallery')
+    );
+    const results = await Promise.all(uploadPromises);
+    const imageUrls = results.map((res: any) => res.secure_url);
+
+    return this.ngoService.createGalleryPost(user.userId, caption, imageUrls);
   }
 }
 
