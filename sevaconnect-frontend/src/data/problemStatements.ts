@@ -1,5 +1,6 @@
 export interface ProblemStatement {
   id: string;
+  displayId?: string;
   title: string;
   category: string;
   ngo: string;

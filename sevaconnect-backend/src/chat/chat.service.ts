@@ -141,6 +141,37 @@ export class ChatService {
 
     const senderName = senderUser?.college?.name ?? senderUser?.ngo?.name ?? 'Representative';
 
+    // Intercept Application logic
+    if (senderUser?.role === 'COLLEGE_REP' && senderUser.college) {
+      const match = content.match(/Problem Statement:\s*([^\n]+)/);
+      if (match && match[1]) {
+        const title = match[1].trim();
+        const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: recipientId } });
+        if (ngo) {
+          const ps = await this.prisma.problemStatement.findFirst({
+            where: { title, ngoId: ngo.id }
+          });
+          if (ps) {
+            const existing = await this.prisma.application.findFirst({
+              where: {
+                collegeId: senderUser.college.id,
+                problemStatementId: ps.id
+              }
+            });
+            if (!existing) {
+              await this.prisma.application.create({
+                data: {
+                  collegeId: senderUser.college.id,
+                  problemStatementId: ps.id,
+                  status: 'REQUESTED'
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+
     const message = await this.prisma.message.create({
       data: {
         senderId,

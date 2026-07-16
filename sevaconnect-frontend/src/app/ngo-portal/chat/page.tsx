@@ -253,7 +253,7 @@ export default function NgoChatPage() {
   const activeMsgs = chatMessages[activeChatId] || [];
 
   return (
-    <div className="bg-white flex-grow h-[calc(100vh-64px)] w-full flex overflow-hidden animate-in fade-in duration-150">
+    <div className="bg-white h-full w-full flex overflow-hidden animate-in fade-in duration-150">
 
       {/* Column 1: Conversations List */}
       <div className="w-[340px] shrink-0 border-r border-slate-200/80 flex flex-col bg-white">

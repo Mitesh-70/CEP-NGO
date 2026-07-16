@@ -1,24 +1,61 @@
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
+// Tracks whether a refresh is already in-flight so concurrent 401s don't
+// trigger multiple /auth/refresh calls simultaneously.
+let _refreshPromise: Promise<boolean> | null = null;
+
+async function tryRefresh(): Promise<boolean> {
+  if (_refreshPromise) return _refreshPromise;
+  _refreshPromise = fetch(`${BASE_URL}/api/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => { _refreshPromise = null; });
+  return _refreshPromise;
+}
+
 /**
  * Thin fetch wrapper that:
  * - Always sends/receives JSON
  * - Includes cookies (credentials: 'include') so HttpOnly JWT cookies work
- * - Throws a plain Error with the server's message on non-2xx responses
+ * - On a 401, transparently calls POST /auth/refresh then retries once
+ * - Redirects to /login if the refresh also fails
+ * - Throws a plain Error with the server's message on other non-2xx responses
  */
 export async function apiFetch<T = unknown>(
   path: string,
   options?: RequestInit,
 ): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers ?? {}),
-    },
-  });
+  const doFetch = () =>
+    fetch(`${BASE_URL}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options?.headers ?? {}),
+      },
+    });
+
+  let res = await doFetch();
+
+  // On 401, try refreshing the access token then retry — but skip for auth
+  // endpoints themselves to avoid infinite loops.
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      res = await doFetch();
+    } else {
+      // Refresh failed — session is gone, send user to login
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
+      }
+      throw new Error('Session expired. Please log in again.');
+    }
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -36,6 +73,7 @@ export async function apiFetch<T = unknown>(
 
   return res.json() as Promise<T>;
 }
+
 
 // ── Typed API helpers ──────────────────────────────────────────────────────
 
@@ -267,8 +305,27 @@ export const chat = {
 
 // ── Problem Statements ─────────────────────────────────────────────────────
 
+export interface PublicProblemStatement {
+  id: string;
+  displayId?: string;
+  title: string;
+  category: string;
+  description: string;
+  duration: string;
+  studentsRequired: string;
+  facultyRequired: string;
+  location: string;
+  status: 'OPEN' | 'UNDER_REVIEW' | 'ASSIGNED' | 'COMPLETED';
+  datePosted: string;
+  applicationsCount: number;
+  ngo: string;
+  ngoRepUserId?: string;
+  extraFields: any;
+}
+
 export interface ProblemStatementBackend {
   id: string;
+  displayId?: string;
   title: string;
   category: string;
   description: string;

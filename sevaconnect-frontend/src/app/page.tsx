@@ -79,6 +79,7 @@ export default function Home() {
         
         return {
           id: ps.id,
+          displayId: ps.displayId,
           title: ps.title,
           category: ps.category,
           ngo: ps.ngo,
@@ -297,6 +298,7 @@ export default function Home() {
                     </div>
 
                     <h3 className="text-base font-bold text-gray-900 leading-snug mb-3 line-clamp-2">
+                      {ps.displayId && <span className="mr-2 bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded border border-blue-200">#{ps.displayId}</span>}
                       {ps.title}
                     </h3>
 

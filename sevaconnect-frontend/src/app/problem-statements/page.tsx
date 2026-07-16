@@ -124,6 +124,7 @@ export default function ProblemStatementsPage() {
         
         return {
           id: ps.id,
+          displayId: ps.displayId,
           title: ps.title,
           category: ps.category,
           ngo: ps.ngo,
@@ -484,6 +485,7 @@ export default function ProblemStatementsPage() {
                           </span>
                         </div>
                         <h3 className="mt-2 text-[14px] font-bold leading-snug text-gray-900 min-h-[40px] line-clamp-2">
+                          {ps.displayId && <span className="mr-2 bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded border border-blue-200">#{ps.displayId}</span>}
                           {ps.title}
                         </h3>
                         <div className="mt-2 flex items-center gap-1 text-sm text-gray-500">

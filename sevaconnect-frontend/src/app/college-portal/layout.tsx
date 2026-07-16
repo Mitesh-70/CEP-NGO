@@ -215,8 +215,8 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
         </aside>
 
         {/* Main panel */}
-        <div className="flex-grow flex flex-col bg-[#f9fafb] relative h-full min-w-0 overflow-hidden">
-          <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 sticky top-0 z-30 shadow-xs shrink-0">
+        <div className="flex-grow flex flex-col bg-[#f9fafb] relative min-w-0 overflow-hidden" style={{height: '100vh'}}>
+          <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 z-30 shadow-xs shrink-0">
             <button className="text-gray-500 hover:text-gray-800 p-2 hover:bg-slate-50 rounded-lg cursor-pointer">
               <Menu className="h-6 w-6" />
             </button>
@@ -271,7 +271,7 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
             </div>
           </header>
 
-          <div className={`flex-grow overflow-y-auto ${pathname === "/college-portal/chat" ? "p-0 h-[calc(100vh-64px)] overflow-hidden" : "p-6 md:p-8 flex flex-col justify-between"}`}>
+          <div className={`flex-grow min-h-0 ${pathname === "/college-portal/chat" ? "p-0 overflow-hidden flex" : "overflow-y-auto p-6 md:p-8 flex flex-col justify-between"}`}>
             {children}
           </div>
         </div>

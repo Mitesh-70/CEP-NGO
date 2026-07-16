@@ -23,9 +23,15 @@ export class ProblemStatementService {
     const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: userId } });
     if (!ngo) throw new NotFoundException('NGO profile not found');
 
+    let displayId = Math.floor(100 + Math.random() * 900).toString();
+    while (await this.prisma.problemStatement.findUnique({ where: { displayId } })) {
+      displayId = Math.floor(100 + Math.random() * 900).toString();
+    }
+
     const ps = await this.prisma.problemStatement.create({
       data: {
         ngoId: ngo.id,
+        displayId,
         title: dto.title,
         category: dto.category,
         description: dto.description,
@@ -187,6 +193,7 @@ export class ProblemStatementService {
   private formatPs(ps: any, ngoName: string) {
     return {
       id: ps.id,
+      displayId: ps.displayId,
       title: ps.title,
       category: ps.category,
       description: ps.description,
@@ -198,6 +205,7 @@ export class ProblemStatementService {
       datePosted: ps.createdAt?.toISOString?.() ?? ps.createdAt,
       applicationsCount: ps.applications?.length ?? 0,
       ngo: ngoName,
+      ngoRepUserId: ps.ngo?.repUserId,
       extraFields: ps.extraFields || {},
     };
   }

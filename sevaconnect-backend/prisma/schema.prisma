@@ -82,6 +82,7 @@ model Department {
 
 model ProblemStatement {
   id               String   @id @default(cuid())
+  displayId        String?  @unique
   ngoId            String
   ngo              Ngo      @relation(fields: [ngoId], references: [id])
   title            String

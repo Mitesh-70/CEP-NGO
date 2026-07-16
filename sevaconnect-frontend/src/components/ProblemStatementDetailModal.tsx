@@ -98,7 +98,8 @@ export default function ProblemStatementDetailModal({
               </div>
 
               {/* Title */}
-              <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight mb-4">
+              <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight mb-4 flex items-center gap-3">
+                {project.displayId && <span className="bg-blue-50 text-blue-700 text-sm md:text-base px-3 py-1 rounded-full border border-blue-200">#{project.displayId}</span>}
                 {project.title}
               </h2>
 
