@@ -17,6 +17,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
@@ -533,6 +534,7 @@ export default function ProblemStatementsPage() {
       </div>
         </>
       )}
+      <Footer />
     </div>
   );
 }

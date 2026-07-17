@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Search, MapPin, ChevronDown, Building2, BadgeCheck, GraduationCap } from "lucide-react";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import type { CollegePublic } from "@/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -236,6 +237,7 @@ export default function CollegesPage() {
           )}
         </div>
       </div>
+      <Footer />
     </div>
   );
 }

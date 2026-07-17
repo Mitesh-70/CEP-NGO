@@ -61,7 +61,7 @@ export default function CollegeDashboardPage() {
         {/* Welcome Card */}
         <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
           <div>
-            <h2 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
+            <h2 className="text-3xl font-bold text-gray-900">
               Welcome back, <span className="text-blue-700">College Partner</span>! 👋
             </h2>
             <p className="text-base text-gray-500 mt-1.5 font-semibold">

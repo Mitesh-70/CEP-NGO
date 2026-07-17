@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import {
   FileText,
   Users,
@@ -353,6 +354,7 @@ export default function Home() {
           </section>
         </main>
       )}
+      <Footer />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import NGODetailView from "@/components/NGODetailView";
 import type { NGO } from "@/types/ngo";
 
@@ -454,6 +455,7 @@ export default function NGOsPage() {
           </div>
         </>
       )}
+      <Footer />
     </div>
   );
 }

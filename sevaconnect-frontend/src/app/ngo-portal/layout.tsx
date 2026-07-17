@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { getSocket, disconnectSocket } from "@/lib/socket";
@@ -28,9 +28,32 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
   const [myUserId, setMyUserId] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notificationsDropdownOpen, setNotificationsDropdownOpen] = useState(false);
-  const [moreOptionsOpen, setMoreOptionsOpen] = useState(true);
   const [sidebarRetracted, setSidebarRetracted] = useState(false);
   const [dashboardData, setDashboardData] = useState<any>(null);
+
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        notificationsRef.current &&
+        !notificationsRef.current.contains(event.target as Node)
+      ) {
+        setNotificationsDropdownOpen(false);
+      }
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setProfileDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   useEffect(() => {
     import("@/lib/api").then(({ auth }) => {
@@ -79,19 +102,24 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
     return () => { socket.off("newMessage", handleNewMessage); };
   }, [authorized, myUserId]);
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   const handleLogout = () => {
-    if (window.confirm("Are you sure you want to logout?")) {
-      disconnectSocket();
-      import("@/lib/api").then(({ auth }) => {
-        auth.logout().finally(() => {
-          localStorage.removeItem("isLoggedIn");
-          localStorage.removeItem("userRole");
-          eraseCookie("isLoggedIn");
-          eraseCookie("userRole");
-          window.location.href = "/login";
-        });
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
+    disconnectSocket();
+    import("@/lib/api").then(({ auth }) => {
+      auth.logout().finally(() => {
+        localStorage.removeItem("isLoggedIn");
+        localStorage.removeItem("userRole");
+        eraseCookie("isLoggedIn");
+        eraseCookie("userRole");
+        setShowLogoutConfirm(false);
+        window.location.href = "/login";
       });
-    }
+    });
   };
 
   if (!authorized) {
@@ -175,39 +203,16 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
                 <LogOut className="h-5.5 w-5.5 shrink-0" />
               </button>
             ) : (
-              <>
-                <button onClick={() => setMoreOptionsOpen(!moreOptionsOpen)} className="flex items-center justify-between w-full py-3 px-4 rounded-xl text-[15px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition cursor-pointer">
-                  <div className="flex items-center gap-3.5">
-                    <Plus className="h-5.5 w-5.5 shrink-0 rotate-45" />
-                    <span>More Options</span>
-                  </div>
-                  <ChevronDown className={`h-4.5 w-4.5 transition-transform duration-200 ${moreOptionsOpen ? "rotate-180" : ""}`} />
-                </button>
-
-                {moreOptionsOpen && (
-                  <div className="flex flex-col gap-1.5 pl-4 animate-in fade-in duration-150">
-                    <button onClick={handleLogout} className="flex items-center gap-3.5 w-full py-2.5 px-4 rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 hover:text-red-600 transition cursor-pointer">
-                      <LogOut className="h-4.5 w-4.5 shrink-0" />
-                      Logout
-                    </button>
-                    <Link href="/" className="flex items-center gap-3.5 w-full py-2.5 px-4 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-slate-950 transition">
-                      <Home className="h-4.5 w-4.5 shrink-0" />
-                      Back to Home
-                    </Link>
-                  </div>
-                )}
-
-                <div className="mt-6 bg-slate-50 border border-slate-100 rounded-2xl p-4 relative overflow-hidden select-none">
-                  <div className="h-8 w-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center mb-3">
-                    <Leaf className="h-4.5 w-4.5 text-[#15803D]" />
-                  </div>
-                  <h4 className="text-xs font-bold text-gray-800 leading-tight">Every small step creates a big impact.</h4>
-                  <p className="text-[10px] text-slate-400 font-semibold mt-1">Thank you for being a changemaker!</p>
-                  <div className="absolute right-3.5 bottom-3.5">
-                    <Heart className="h-4 w-4 text-[#15803D]/40 fill-transparent" />
-                  </div>
+              <div className="mt-2 bg-slate-50 border border-slate-100 rounded-2xl p-4 relative overflow-hidden select-none">
+                <div className="h-8 w-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center mb-3">
+                  <Leaf className="h-4.5 w-4.5 text-[#15803D]" />
                 </div>
-              </>
+                <h4 className="text-xs font-bold text-gray-800 leading-tight">Every small step creates a big impact.</h4>
+                <p className="text-[10px] text-slate-400 font-semibold mt-1">Thank you for being a changemaker!</p>
+                <div className="absolute right-3.5 bottom-3.5">
+                  <Heart className="h-4 w-4 text-[#15803D]/40 fill-transparent" />
+                </div>
+              </div>
             )}
           </div>
         </aside>
@@ -220,7 +225,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
             </button>
 
             <div className="flex items-center gap-5">
-              <div className="relative">
+              <div className="relative" ref={notificationsRef}>
                 <button
                   onClick={() => setNotificationsDropdownOpen(!notificationsDropdownOpen)}
                   className="h-11 w-11 border border-slate-100 hover:bg-slate-50 flex items-center justify-center rounded-xl text-gray-500 hover:text-gray-800 transition relative cursor-pointer"
@@ -286,7 +291,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
                 )}
               </div>
 
-              <div className="relative">
+              <div className="relative" ref={profileRef}>
                 <button onClick={() => setProfileDropdownOpen(!profileDropdownOpen)} className="flex items-center gap-3.5 hover:bg-slate-50 p-2 rounded-xl border border-slate-100/30 transition cursor-pointer">
                   <div className="h-9 w-9 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-sm font-bold text-green-700">GE</div>
                   <div className="text-left hidden sm:block">
@@ -298,7 +303,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
 
                 {profileDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-100 rounded-xl shadow-lg py-2.5 z-50">
-                    <Link href="/ngo-portal/profile" onClick={() => setProfileDropdownOpen(false)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-slate-50">NGO Profile</Link>
+                    <Link href="/" onClick={() => setProfileDropdownOpen(false)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-slate-50">Back to Home</Link>
                     <button onClick={handleLogout} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50">Logout</button>
                   </div>
                 )}
@@ -311,6 +316,29 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </div>
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-150/80 animate-in zoom-in-95 duration-150 text-left">
+            <h3 className="text-lg font-bold text-gray-900">Confirm Logout</h3>
+            <p className="text-sm text-slate-500 mt-2 font-medium">Are you sure you want to logout?</p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmLogout}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition cursor-pointer shadow-xs"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </PortalContext.Provider>
   );
 }

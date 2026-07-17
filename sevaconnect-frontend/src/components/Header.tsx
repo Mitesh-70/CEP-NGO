@@ -54,7 +54,13 @@ export default function Header() {
     }
   }, []);
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   const handleLogout = () => {
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
     import("@/lib/api").then(({ auth }) => {
       auth.logout().finally(() => {
         localStorage.removeItem("isLoggedIn");
@@ -63,6 +69,7 @@ export default function Header() {
         eraseCookie("userRole");
         setIsLoggedIn(false);
         setUserRole(null);
+        setShowLogoutConfirm(false);
         window.location.href = "/";
       });
     });
@@ -157,6 +164,29 @@ export default function Header() {
           </>
         )}
       </div>
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-150/80 animate-in zoom-in-95 duration-150 text-left">
+            <h3 className="text-lg font-bold text-gray-900">Confirm Logout</h3>
+            <p className="text-sm text-slate-500 mt-2 font-medium">Are you sure you want to logout?</p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmLogout}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition cursor-pointer shadow-xs"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -14,6 +14,7 @@ import {
   BadgeCheck
 } from "lucide-react";
 import Header from "@/components/Header";
+import Footer from "@/components/Footer";
 import { problemStatements, ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
@@ -189,6 +190,7 @@ export default function BookmarksPage() {
           </div>
         </>
       )}
+      <Footer />
     </div>
   );
 }

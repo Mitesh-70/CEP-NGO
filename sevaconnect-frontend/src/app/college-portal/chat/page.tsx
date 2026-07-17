@@ -535,7 +535,7 @@ export default function CollegeChatPage() {
         /* Empty state */
         <div className="flex-grow flex flex-col items-center justify-center bg-[#f8fafc] p-8 text-center select-none border-b-4 border-blue-600">
           <div className="flex flex-col items-center max-w-md">
-            <div className="h-28 w-28 overflow-hidden rounded-full bg-white border border-slate-100 flex items-center justify-center shadow-md mb-6 animate-pulse">
+            <div className="h-28 w-28 overflow-hidden rounded-full bg-white border border-slate-100 flex items-center justify-center shadow-md mb-6">
               <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-[85%] h-[85%] object-contain" />
             </div>
             <h3 className="text-gray-900 font-extrabold text-2xl tracking-tight">SevaConnect Web</h3>
