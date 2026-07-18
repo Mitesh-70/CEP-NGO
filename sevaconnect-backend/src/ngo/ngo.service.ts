@@ -8,6 +8,7 @@ export class NgoService {
   /** Public listing — no auth required */
   async getPublicList() {
     const ngos = await this.prisma.ngo.findMany({
+      where: { approvalStatus: 'APPROVED', deletedAt: null },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -28,7 +29,7 @@ export class NgoService {
         ngoType: extra.ngoType || '',
         focusAreas: extra.focusAreas || [],
         beneficiaries: extra.beneficiaries || '',
-        verificationStatus: ngo.verificationStatus,
+        approvalStatus: ngo.approvalStatus,
         createdAt: ngo.createdAt,
       };
     });
@@ -179,6 +180,7 @@ export class NgoService {
   async getProfile(userId: string) {
     const ngo = await this.prisma.ngo.findUnique({
       where: { repUserId: userId },
+      include: { pendingUpdate: true },
     });
 
     if (!ngo) {
@@ -223,13 +225,34 @@ export class NgoService {
       logoUrl: dto.logoUrl,
     };
 
-    const updatedNgo = await this.prisma.ngo.update({
-      where: { id: ngo.id },
+    const proposedData = {
+      name: dto.name,
+      registrationNumber: dto.registrationNumber,
+      domainCategory: dto.domainCategory,
+      extraFields: updatedExtra,
+    };
+
+    const pendingUpdate = await this.prisma.pendingNgoUpdate.upsert({
+      where: { ngoId: ngo.id },
+      create: {
+        ngoId: ngo.id,
+        proposedData,
+        status: 'PENDING',
+      },
+      update: {
+        proposedData,
+        status: 'PENDING',
+        reviewNote: null,
+      },
+    });
+
+    await this.prisma.adminNotification.create({
       data: {
-        name: dto.name,
-        registrationNumber: dto.registrationNumber,
-        domainCategory: dto.domainCategory,
-        extraFields: updatedExtra,
+        type: 'NGO_UPDATE',
+        title: 'NGO Profile Update Request',
+        message: `${ngo.name} has submitted profile updates for review.`,
+        entityType: 'PendingNgoUpdate',
+        entityId: pendingUpdate.id,
       },
     });
 
@@ -237,7 +260,7 @@ export class NgoService {
     await this.prisma.auditLog.create({
       data: {
         actorId: userId,
-        action: 'Updated profile details',
+        action: 'Submitted profile details for review',
         entityType: 'Ngo',
         entityId: ngo.id,
         metadata: {
@@ -249,8 +272,8 @@ export class NgoService {
 
     return {
       success: true,
-      message: 'NGO profile updated successfully',
-      data: updatedNgo,
+      message: 'Your changes are pending admin approval.',
+      data: pendingUpdate,
     };
   }
 

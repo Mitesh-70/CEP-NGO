@@ -44,6 +44,7 @@
     "cloudinary": "^2.10.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",
+    "exceljs": "^4.4.0",
     "helmet": "^8.2.0",
     "ioredis": "^5.11.1",
     "ms": "^2.1.3",

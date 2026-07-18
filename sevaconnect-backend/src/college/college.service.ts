@@ -8,6 +8,7 @@ export class CollegeService {
   /** Public listing — no auth required */
   async getPublicList() {
     const colleges = await this.prisma.college.findMany({
+      where: { approvalStatus: 'APPROVED', deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: { departments: true },
     });
@@ -18,7 +19,7 @@ export class CollegeService {
         id: college.id,
         name: college.name,
         affiliatedUniversity: college.affiliatedUniversity,
-        verificationStatus: college.verificationStatus,
+        approvalStatus: college.approvalStatus,
         departments: college.departments.map((d) => d.name),
         location: extra.location || extra.address || 'India',
         about: extra.about1 || extra.about || extra.description || '',
@@ -38,7 +39,7 @@ export class CollegeService {
   async getProfile(userId: string) {
     const college = await this.prisma.college.findUnique({
       where: { repUserId: userId },
-      include: { departments: true },
+      include: { departments: true, pendingUpdate: true },
     });
 
     if (!college) {
@@ -84,22 +85,43 @@ export class CollegeService {
       logoUrl: dto.logoUrl,
     };
 
-    const updatedCollege = await this.prisma.college.update({
-  where: { id: college.id },
-  data: {
-    ...(dto.name !== undefined && { name: dto.name }),
-    ...(dto.affiliatedUniversity !== undefined && {
-      affiliatedUniversity: dto.affiliatedUniversity,
-    }),
-    extraFields: updatedExtra,
-  },
-});
+    const proposedData = {
+      ...(dto.name !== undefined && { name: dto.name }),
+      ...(dto.affiliatedUniversity !== undefined && {
+        affiliatedUniversity: dto.affiliatedUniversity,
+      }),
+      extraFields: updatedExtra,
+    };
+
+    const pendingUpdate = await this.prisma.pendingCollegeUpdate.upsert({
+      where: { collegeId: college.id },
+      create: {
+        collegeId: college.id,
+        proposedData,
+        status: 'PENDING',
+      },
+      update: {
+        proposedData,
+        status: 'PENDING',
+        reviewNote: null,
+      },
+    });
+
+    await this.prisma.adminNotification.create({
+      data: {
+        type: 'COLLEGE_UPDATE',
+        title: 'College Profile Update Request',
+        message: `${college.name} has submitted profile updates for review.`,
+        entityType: 'PendingCollegeUpdate',
+        entityId: pendingUpdate.id,
+      },
+    });
 
     // Write to AuditLog
     await this.prisma.auditLog.create({
       data: {
         actorId: userId,
-        action: 'Updated college profile details',
+        action: 'Submitted college profile details for review',
         entityType: 'College',
         entityId: college.id,
         metadata: {
@@ -111,8 +133,8 @@ export class CollegeService {
 
     return {
       success: true,
-      message: 'College profile updated successfully',
-      data: updatedCollege,
+      message: 'Your changes are pending admin approval.',
+      data: pendingUpdate,
     };
   }
 }

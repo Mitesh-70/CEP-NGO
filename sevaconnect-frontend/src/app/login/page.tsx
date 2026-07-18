@@ -17,7 +17,8 @@ export default function LoginPage() {
   // If already logged in (via stored role), redirect straight to portal
   useEffect(() => {
     const role = localStorage.getItem("userRole");
-    if (role === "NGO") router.replace("/ngo-portal");
+    if (role === "ADMIN") router.replace("/admin/dashboard");
+    else if (role === "NGO") router.replace("/ngo-portal");
     else if (role === "COLLEGE") router.replace("/college-portal");
   }, [router]);
 
@@ -30,11 +31,16 @@ export default function LoginPage() {
       const { role } = await auth.login(email.trim(), password);
 
       // Map backend role → friendly label stored locally for fast nav-bar rendering
-      const localRole = role === "NGO_REP" ? "NGO" : "COLLEGE";
+      let localRole = "COLLEGE";
+      if (role === "NGO_REP") localRole = "NGO";
+      else if (role === "ADMIN") localRole = "ADMIN";
+      
       localStorage.setItem("userRole", localRole);
       localStorage.setItem("isLoggedIn", "true");
 
-      router.push(localRole === "NGO" ? "/ngo-portal" : "/college-portal");
+      if (localRole === "ADMIN") router.push("/admin/dashboard");
+      else if (localRole === "NGO") router.push("/ngo-portal");
+      else router.push("/college-portal");
     } catch (err: unknown) {
       setError(
         err instanceof Error

@@ -18,6 +18,12 @@ enum VerificationStatus {
   SUSPENDED
 }
 
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ProblemStatementStatus {
   OPEN
   UNDER_REVIEW
@@ -51,11 +57,15 @@ model Ngo {
   name               String
   registrationNumber String
   domainCategory     String
-  verificationStatus VerificationStatus @default(PENDING_VERIFICATION)
+  approvalStatus     ApprovalStatus @default(PENDING)
+  rejectionReason    String?
+  deletedAt          DateTime?
+  deletedBy          String?
   extraFields        Json?
   problemStatements  ProblemStatement[]
   galleryPosts       GalleryPost[]
   documents          Document[]
+  pendingUpdate      PendingNgoUpdate?
   createdAt          DateTime @default(now())
 }
 
@@ -65,11 +75,15 @@ model College {
   rep                 User     @relation(fields: [repUserId], references: [id])
   name                String
   affiliatedUniversity String
-  verificationStatus  VerificationStatus @default(PENDING_VERIFICATION)
+  approvalStatus      ApprovalStatus @default(PENDING)
+  rejectionReason     String?
+  deletedAt           DateTime?
+  deletedBy           String?
   extraFields         Json?
   departments         Department[]
   applications        Application[]
   documents           Document[]
+  pendingUpdate       PendingCollegeUpdate?
   createdAt           DateTime @default(now())
 }
 
@@ -94,8 +108,14 @@ model ProblemStatement {
   location         String
   maxTeamsAllowed  Int      @default(1)
   status           ProblemStatementStatus @default(OPEN)
+  approvalStatus   ApprovalStatus @default(PENDING)
+  approvedAt       DateTime?
+  rejectionReason  String?
+  deletedAt        DateTime?
+  deletedBy        String?
   extraFields      Json?
   applications     Application[]
+  pendingUpdate    PendingProblemStatementUpdate?
   createdAt        DateTime @default(now())
 }
 
@@ -157,4 +177,63 @@ model Notification {
   message   String
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+model PendingNgoUpdate {
+  id           String         @id @default(cuid())
+  ngoId        String         @unique
+  ngo          Ngo            @relation(fields: [ngoId], references: [id], onDelete: Cascade)
+  proposedData Json
+  status       ApprovalStatus @default(PENDING)
+  reviewNote   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reviewedAt   DateTime?
+}
+
+model PendingCollegeUpdate {
+  id           String         @id @default(cuid())
+  collegeId    String         @unique
+  college      College        @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  proposedData Json
+  status       ApprovalStatus @default(PENDING)
+  reviewNote   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reviewedAt   DateTime?
+}
+
+model PendingProblemStatementUpdate {
+  id                 String           @id @default(cuid())
+  problemStatementId String           @unique
+  problemStatement   ProblemStatement @relation(fields: [problemStatementId], references: [id], onDelete: Cascade)
+  proposedData       Json
+  status             ApprovalStatus   @default(PENDING)
+  reviewNote         String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  reviewedAt         DateTime?
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminId     String
+  action      String
+  entityType  String
+  entityId    String
+  previousVal Json?
+  newVal      Json?
+  note        String?
+  createdAt   DateTime @default(now())
+}
+
+model AdminNotification {
+  id         String   @id @default(cuid())
+  type       String
+  title      String
+  message    String
+  entityType String
+  entityId   String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
 }

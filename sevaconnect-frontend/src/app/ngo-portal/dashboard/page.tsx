@@ -109,6 +109,30 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8 animate-in fade-in duration-200 flex-grow flex flex-col justify-between">
       <div className="space-y-8">
+        {dashboardData?.ngo?.approvalStatus === "PENDING" && (
+          <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl flex items-center gap-4 shadow-sm">
+            <div className="h-10 w-10 bg-amber-100 text-amber-700 rounded-full flex items-center justify-center shrink-0">
+              <Clock className="h-5 w-5" />
+            </div>
+            <div>
+              <h4 className="text-amber-800 font-bold text-sm">Your Registration is Pending Approval</h4>
+              <p className="text-amber-700 text-sm mt-0.5">An administrator is reviewing your registration details. Some features may be restricted.</p>
+            </div>
+          </div>
+        )}
+
+        {dashboardData?.ngo?.pendingUpdate && (
+          <div className="bg-blue-50 border border-blue-200 p-4 rounded-2xl flex items-center gap-4 shadow-sm">
+            <div className="h-10 w-10 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center shrink-0">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div>
+              <h4 className="text-blue-800 font-bold text-sm">Profile Update Under Review</h4>
+              <p className="text-blue-700 text-sm mt-0.5">Your recent profile changes are awaiting admin approval.</p>
+            </div>
+          </div>
+        )}
+
         <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
           <div>
             <h2 className="text-3xl font-bold text-gray-900">

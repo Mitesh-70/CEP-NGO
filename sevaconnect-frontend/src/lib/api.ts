@@ -420,3 +420,52 @@ export const publicApi = {
     }),
 };
 
+// ── Admin ──────────────────────────────────────────────────────────────────
+export const admin = {
+  getStats: () => apiFetch<any>('/api/admin/dashboard/stats'),
+  
+  getNgos: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/ngo?${q}`);
+  },
+  getNgo: (id: string) => apiFetch<any>(`/api/admin/ngo/${id}`),
+  approveNgo: (id: string) => apiFetch<any>(`/api/admin/ngo/${id}/approve`, { method: 'PATCH' }),
+  rejectNgo: (id: string, reason: string) => apiFetch<any>(`/api/admin/ngo/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  editNgo: (id: string, payload: any) => apiFetch<any>(`/api/admin/ngo/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteNgo: (id: string) => apiFetch<any>(`/api/admin/ngo/${id}`, { method: 'DELETE' }),
+  exportNgos: async (format: 'csv' | 'xlsx') => {
+    const res = await fetch(`${BASE_URL}/api/admin/ngo/export?format=${format}`, { credentials: 'include' });
+    if (!res.ok) throw new Error('Export failed');
+    return res.blob();
+  },
+
+  getColleges: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/college?${q}`);
+  },
+  getCollege: (id: string) => apiFetch<any>(`/api/admin/college/${id}`),
+  approveCollege: (id: string) => apiFetch<any>(`/api/admin/college/${id}/approve`, { method: 'PATCH' }),
+  rejectCollege: (id: string, reason: string) => apiFetch<any>(`/api/admin/college/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  editCollege: (id: string, payload: any) => apiFetch<any>(`/api/admin/college/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteCollege: (id: string) => apiFetch<any>(`/api/admin/college/${id}`, { method: 'DELETE' }),
+
+  getProblemStatements: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/problem-statements?${q}`);
+  },
+  getProblemStatement: (id: string) => apiFetch<any>(`/api/admin/problem-statements/${id}`),
+  approveProblemStatement: (id: string) => apiFetch<any>(`/api/admin/problem-statements/${id}/approve`, { method: 'PATCH' }),
+  rejectProblemStatement: (id: string, reason: string) => apiFetch<any>(`/api/admin/problem-statements/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  editProblemStatement: (id: string, payload: any) => apiFetch<any>(`/api/admin/problem-statements/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteProblemStatement: (id: string) => apiFetch<any>(`/api/admin/problem-statements/${id}`, { method: 'DELETE' }),
+
+  getPendingUpdates: (type?: string, page?: number) => {
+    const q = new URLSearchParams();
+    if (type) q.set('type', type);
+    if (page) q.set('page', String(page));
+    return apiFetch<any>(`/api/admin/pending-updates?${q.toString()}`);
+  },
+  approvePendingUpdate: (type: string, id: string) => apiFetch<any>(`/api/admin/pending-updates/${type}/${id}/approve`, { method: 'PATCH' }),
+  rejectPendingUpdate: (type: string, id: string, reason: string) => apiFetch<any>(`/api/admin/pending-updates/${type}/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+};
+

@@ -53,8 +53,18 @@ export class ProblemStatementService {
         entityId: ps.id,
         metadata: {
           title: 'Problem Statement Created',
-          description: `New problem statement "${dto.title}" posted`,
+          description: `New problem statement "${dto.title}" posted for review`,
         },
+      },
+    });
+
+    await this.prisma.adminNotification.create({
+      data: {
+        type: 'PS_SUBMITTED',
+        title: 'New Problem Statement Submitted',
+        message: `A new problem statement "${ps.title}" is awaiting approval.`,
+        entityType: 'ProblemStatement',
+        entityId: ps.id,
       },
     });
 
@@ -67,8 +77,8 @@ export class ProblemStatementService {
     if (!ngo) throw new NotFoundException('NGO profile not found');
 
     const list = await this.prisma.problemStatement.findMany({
-      where: { ngoId: ngo.id },
-      include: { applications: true },
+      where: { ngoId: ngo.id, deletedAt: null },
+      include: { applications: true, pendingUpdate: true },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -80,6 +90,8 @@ export class ProblemStatementService {
     const list = await this.prisma.problemStatement.findMany({
       where: {
         status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] },
+        approvalStatus: 'APPROVED',
+        deletedAt: null,
       },
       include: {
         ngo: true,
@@ -141,9 +153,7 @@ export class ProblemStatementService {
     if (!ps) throw new NotFoundException('Problem statement not found');
     if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
 
-    const updated = await this.prisma.problemStatement.update({
-      where: { id: psId },
-      data: {
+    const proposedData = {
         title: dto.title,
         category: dto.category,
         description: dto.description,
@@ -151,26 +161,52 @@ export class ProblemStatementService {
         studentsRequired: dto.studentsRequired,
         facultyRequired: dto.facultyRequired,
         location: dto.location,
-        status: dto.status as any,
+        status: dto.status,
         extraFields: dto.extraFields,
+    };
+
+    const pendingUpdate = await this.prisma.pendingProblemStatementUpdate.upsert({
+      where: { problemStatementId: ps.id },
+      create: {
+        problemStatementId: ps.id,
+        proposedData,
+        status: 'PENDING',
       },
-      include: { applications: true },
+      update: {
+        proposedData,
+        status: 'PENDING',
+        reviewNote: null,
+      },
+    });
+
+    await this.prisma.adminNotification.create({
+      data: {
+        type: 'PS_UPDATE',
+        title: 'Problem Statement Update Request',
+        message: `An update for "${ps.title}" is awaiting approval.`,
+        entityType: 'PendingProblemStatementUpdate',
+        entityId: pendingUpdate.id,
+      },
     });
 
     await this.prisma.auditLog.create({
       data: {
         actorId: userId,
-        action: `Updated: ${dto.title ?? ps.title}`,
+        action: `Update submitted: ${dto.title ?? ps.title}`,
         entityType: 'ProblemStatement',
         entityId: ps.id,
         metadata: {
-          title: 'Problem Statement Updated',
-          description: `"${dto.title ?? ps.title}" was updated`,
+          title: 'Problem Statement Update Pending',
+          description: `An update for "${dto.title ?? ps.title}" was submitted for review`,
         },
       },
     });
 
-    return this.formatPs(updated, ngo.name);
+    return {
+      success: true,
+      message: 'Your changes are pending admin approval.',
+      data: pendingUpdate,
+    };
   }
 
   // ── 5. Delete a problem statement ────────────────────────────────────────
@@ -182,9 +218,10 @@ export class ProblemStatementService {
     if (!ps) throw new NotFoundException('Problem statement not found');
     if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
 
-    // Delete related applications first (FK constraint)
-    await this.prisma.application.deleteMany({ where: { problemStatementId: psId } });
-    await this.prisma.problemStatement.delete({ where: { id: psId } });
+    await this.prisma.problemStatement.update({ 
+      where: { id: psId },
+      data: { deletedAt: new Date(), deletedBy: userId }
+    });
 
     return { success: true, message: 'Problem statement deleted' };
   }
@@ -202,6 +239,8 @@ export class ProblemStatementService {
       facultyRequired: ps.facultyRequired,
       location: ps.location,
       status: ps.status,                                // OPEN | UNDER_REVIEW | ASSIGNED | COMPLETED
+      approvalStatus: ps.approvalStatus,
+      pendingUpdate: ps.pendingUpdate || null,
       datePosted: ps.createdAt?.toISOString?.() ?? ps.createdAt,
       applicationsCount: ps.applications?.length ?? 0,
       ngo: ngoName,

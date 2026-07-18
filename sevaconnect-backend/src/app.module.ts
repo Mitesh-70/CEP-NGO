@@ -12,6 +12,7 @@ import { ChatModule } from './chat.module';
 import { NotificationModule } from './notification/notification.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
 import { PublicModule } from './public/public.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { PublicModule } from './public/public.module';
     NotificationModule,
     AuditLogModule,
     PublicModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

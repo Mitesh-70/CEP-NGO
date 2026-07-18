@@ -11,6 +11,22 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   const ngoPasswordHash = await argon2.hash('ngo123');
   const collegePasswordHash = await argon2.hash('college123');
+  const adminPasswordHash = await argon2.hash('admin123');
+
+  // 0. Seed Admin User
+  await prisma.user.upsert({
+    where: { email: 'admin@sevasaarthi.org' },
+    update: {
+      passwordHash: adminPasswordHash,
+      status: 'ACTIVE',
+    },
+    create: {
+      email: 'admin@sevasaarthi.org',
+      passwordHash: adminPasswordHash,
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    },
+  });
 
   // 1. Seed NGO User & Profile
   const ngoUser = await prisma.user.upsert({
@@ -33,7 +49,7 @@ async function main() {
       name: 'Green Earth Foundation',
       registrationNumber: 'NGO-12345',
       domainCategory: 'Environment',
-      verificationStatus: 'ACTIVE',
+      approvalStatus: 'APPROVED',
       extraFields: {
         about: 'Working towards environmental sustainability and conservation of natural resources.',
         vision: 'A sustainable and greener tomorrow for every community.',
@@ -48,7 +64,7 @@ async function main() {
       name: 'Green Earth Foundation',
       registrationNumber: 'NGO-12345',
       domainCategory: 'Environment',
-      verificationStatus: 'ACTIVE',
+      approvalStatus: 'APPROVED',
       extraFields: {
         about: 'Working towards environmental sustainability and conservation of natural resources.',
         vision: 'A sustainable and greener tomorrow for every community.',
@@ -80,13 +96,13 @@ async function main() {
     update: {
       name: 'Symbiosis International University',
       affiliatedUniversity: 'Symbiosis International University',
-      verificationStatus: 'ACTIVE',
+      approvalStatus: 'APPROVED',
     },
     create: {
       repUserId: collegeUser.id,
       name: 'Symbiosis International University',
       affiliatedUniversity: 'Symbiosis International University',
-      verificationStatus: 'ACTIVE',
+      approvalStatus: 'APPROVED',
     },
   });
 
@@ -109,6 +125,7 @@ async function main() {
       facultyRequired: '1',
       location: 'Pune Rural',
       status: 'OPEN',
+      approvalStatus: 'APPROVED',
     },
   });
 
@@ -123,6 +140,7 @@ async function main() {
       facultyRequired: '2',
       location: 'Pune Hills',
       status: 'OPEN',
+      approvalStatus: 'APPROVED',
     },
   });
 
@@ -209,6 +227,24 @@ async function main() {
         createdAt: new Date(), // Just now
       },
     ],
+  });
+
+  // 9. Backfill existing NGOs -> APPROVED (for safety, though seed already creates them as APPROVED)
+  await prisma.ngo.updateMany({
+    where: { deletedAt: null },
+    data: { approvalStatus: 'APPROVED' },
+  });
+
+  // 10. Backfill existing Colleges -> APPROVED
+  await prisma.college.updateMany({
+    where: { deletedAt: null },
+    data: { approvalStatus: 'APPROVED' },
+  });
+
+  // 11. Backfill existing Problem Statements -> APPROVED
+  await prisma.problemStatement.updateMany({
+    where: { status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED', 'COMPLETED'] } },
+    data: { approvalStatus: 'APPROVED' },
   });
 
   console.log('Seed database completed successfully.');

@@ -22,7 +22,7 @@ export class AuthService {
     if (!user || !(await argon2.verify(user.passwordHash, password))) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.status !== 'ACTIVE') {
+    if (user.status !== 'ACTIVE' && user.role !== 'ADMIN') {
       throw new UnauthorizedException(
         'Account is pending verification. Please contact support.',
       );
@@ -67,12 +67,14 @@ export class AuthService {
         email: dto.email,
         passwordHash,
         role: dto.role,
-        status: 'ACTIVE', // Auto-activate; add admin approval flow later
+        status: 'PENDING_VERIFICATION',
       },
     });
 
+    let entityId = '';
+
     if (dto.role === 'NGO_REP') {
-      await this.prisma.ngo.create({
+      const ngo = await this.prisma.ngo.create({
         data: {
           repUserId: user.id,
           name: dto.ngoName?.trim() || 'Unnamed NGO',
@@ -80,15 +82,27 @@ export class AuthService {
           domainCategory: dto.domainCategory?.trim() || 'General',
         },
       });
+      entityId = ngo.id;
     } else {
-      await this.prisma.college.create({
+      const college = await this.prisma.college.create({
         data: {
           repUserId: user.id,
           name: dto.collegeName?.trim() || 'Unnamed College',
           affiliatedUniversity: dto.affiliatedUniversity?.trim() || '',
         },
       });
+      entityId = college.id;
     }
+
+    await this.prisma.adminNotification.create({
+      data: {
+        type: dto.role === 'NGO_REP' ? 'NGO_REGISTERED' : 'COLLEGE_REGISTERED',
+        title: `New ${dto.role === 'NGO_REP' ? 'NGO' : 'College'} Registration`,
+        message: `${dto.email} has registered and is awaiting approval.`,
+        entityType: dto.role === 'NGO_REP' ? 'Ngo' : 'College',
+        entityId: entityId,
+      }
+    });
 
     return {
       success: true,
