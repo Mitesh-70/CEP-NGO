@@ -57,9 +57,9 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
+                  <Link href="/about#contact" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
                     Contact Us
-                  </span>
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -70,19 +70,14 @@ export default function Footer() {
               <div className="h-[2px] w-6 bg-green-700 mt-1.5 mb-4" />
               <ul className="flex flex-col gap-2.5">
                 <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
+                  <Link href="/login" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
                     Register NGO
-                  </span>
+                  </Link>
                 </li>
                 <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
-                    NGOs
-                  </span>
-                </li>
-                <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
-                    Resources
-                  </span>
+                  <Link href="/colleges" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
+                    Colleges
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -93,19 +88,14 @@ export default function Footer() {
               <div className="h-[2px] w-6 bg-green-700 mt-1.5 mb-4" />
               <ul className="flex flex-col gap-2.5">
                 <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
+                  <Link href="/login" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
                     Register College
-                  </span>
+                  </Link>
                 </li>
                 <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
-                    Colleges
-                  </span>
-                </li>
-                <li>
-                  <span className="text-slate-400 cursor-not-allowed text-[14px] font-semibold select-none">
-                    Resources
-                  </span>
+                  <Link href="/ngos" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
+                    NGOs
+                  </Link>
                 </li>
               </ul>
             </div>

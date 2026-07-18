@@ -15,17 +15,19 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <>
-      <Header />
-      <main className="bg-white min-h-screen pb-20">
-        <HeroSection />
-        <OurValues />
-        <MissionVision />
-        <ImpactMetrics />
-        <FAQSection />
-        <ContactSection />
-      </main>
+    <div className="min-h-screen bg-white flex flex-col justify-between">
+      <div>
+        <Header />
+        <main className="bg-white pb-20">
+          <HeroSection />
+          <OurValues />
+          <MissionVision />
+          <ImpactMetrics />
+          <FAQSection />
+          <ContactSection />
+        </main>
+      </div>
       <Footer />
-    </>
+    </div>
   );
 }
