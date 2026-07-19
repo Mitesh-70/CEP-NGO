@@ -27,7 +27,14 @@ export class StorageService {
     return new Promise((resolve, reject) => {
       console.log(`[StorageService] Uploading image to Cloudinary (folder: ${folder}, size: ${fileBuffer.length} bytes)`);
       const uploadStream = cloudinary.uploader.upload_stream(
-        { folder, resource_type: 'image' },
+        { 
+          folder, 
+          resource_type: 'image',
+          use_filename: false,
+          unique_filename: true,
+          overwrite: true,
+          type: 'upload',
+        },
         (err, result) => {
           if (err) {
             console.error('[StorageService] Cloudinary upload error:', err);

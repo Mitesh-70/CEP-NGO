@@ -117,7 +117,7 @@ export default function CollegeDashboardPage() {
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-            <div className="w-14 h-14 bg-green-50 rounded-xl flex items-center justify-center text-green-700 shrink-0"><FileText className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-green-60 rounded-xl flex items-center justify-center text-green-700 shrink-0"><FileText className="h-7 w-7" /></div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">{appliedProblems.length}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Applied PS</p>
@@ -125,7 +125,9 @@ export default function CollegeDashboardPage() {
             </div>
           </div>
           <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-            <div className="w-14 h-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0"><Users className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-blue-60 rounded-xl flex items-center justify-center shrink-0">
+              <img src="/images-website/progress_icon.svg" alt="In Progress" className="h-8 w-8 object-contain" />
+            </div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">3</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">In Progress</p>
@@ -133,7 +135,9 @@ export default function CollegeDashboardPage() {
             </div>
           </div>
           <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
-            <div className="w-14 h-14 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0"><Award className="h-7 w-7" /></div>
+            <div className="w-14 h-18 bg-amber-60 rounded-xl flex justify-center shrink-0">
+              <img src="/images-website/completed_icon.svg" alt="Completed" className="h-14 w-14 object-contain" />
+            </div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">2</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Completed</p>
@@ -141,7 +145,7 @@ export default function CollegeDashboardPage() {
             </div>
           </div>
           <Link href="/college-portal/chat" className="bg-white border border-slate-100 hover:border-purple-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer">
-            <div className="w-14 h-14 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 shrink-0"><MessageSquare className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-purple-60 rounded-xl flex items-center justify-center text-purple-600 shrink-0"><MessageSquare className="h-7 w-7" /></div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">5</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Unread</p>

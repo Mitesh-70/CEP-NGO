@@ -159,7 +159,7 @@ export default function DashboardPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <a href="/ngo-portal/problem-statement" className="bg-white border border-slate-100 hover:border-green-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer">
-            <div className="w-14 h-14 bg-green-50 rounded-xl flex items-center justify-center text-green-700 shrink-0"><Users className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-green-60 rounded-xl flex items-center justify-center text-green-700 shrink-0"><Users className="h-7 w-7" /></div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.problemStatements ?? 0}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Problem Statements</p>
@@ -167,7 +167,7 @@ export default function DashboardPage() {
             </div>
           </a>
           <a href="/ngo-portal/gallery" className="bg-white border border-slate-100 hover:border-blue-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer">
-            <div className="w-14 h-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0"><ImageIcon className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-blue-60 rounded-xl flex items-center justify-center text-blue-600 shrink-0"><ImageIcon className="h-7 w-7" /></div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.galleryPosts ?? 0}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Gallery Posts</p>
@@ -175,7 +175,7 @@ export default function DashboardPage() {
             </div>
           </a>
           <a href="/ngo-portal/documents" className="bg-white border border-slate-100 hover:border-amber-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer">
-            <div className="w-14 h-14 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 shrink-0"><Folder className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-amber-60 rounded-xl flex items-center justify-center text-amber-600 shrink-0"><Folder className="h-7 w-7" /></div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.documents ?? 0}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Documents</p>
@@ -183,7 +183,7 @@ export default function DashboardPage() {
             </div>
           </a>
           <a href="/ngo-portal/chat" className="bg-white border border-slate-100 hover:border-purple-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer">
-            <div className="w-14 h-14 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 shrink-0"><MessageSquare className="h-7 w-7" /></div>
+            <div className="w-14 h-14 bg-purple-60 rounded-xl flex items-center justify-center text-purple-600 shrink-0"><MessageSquare className="h-7 w-7" /></div>
             <div>
               <h3 className="text-4xl font-extrabold text-gray-900">{dashboardData?.stats?.unreadMessages ?? 0}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Messages</p>

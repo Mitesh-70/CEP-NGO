@@ -19,6 +19,7 @@ export default function GalleryPage() {
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPosting, setIsPosting] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchGallery();
@@ -49,6 +50,7 @@ export default function GalleryPage() {
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGalleryTitle.trim()) return;
+    setPostError(null);
 
     if (editingPostId) {
       // Edit logic here if implemented in backend
@@ -68,9 +70,10 @@ export default function GalleryPage() {
         setNewGalleryTitle("");
         setSelectedImages([]);
         setSelectedImageUrls([]);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Failed to post gallery:", err);
-        alert("Failed to create post. Please try again.");
+        const msg = err?.message || "Failed to create post. Please try again.";
+        setPostError(msg);
       } finally {
         setIsPosting(false);
       }
@@ -141,10 +144,14 @@ export default function GalleryPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-700"></div>
             </div>
           ) : galleryPosts.length === 0 ? (
-            <div className="bg-white border border-slate-100 rounded-2xl p-8 text-center shadow-xs">
-              <ImageIcon className="h-12 w-12 text-slate-300 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-gray-900 mb-1">No posts yet</h3>
-              <p className="text-sm text-gray-500 font-medium">Create your first gallery post to share your impact.</p>
+            <div className="flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
+              <img 
+                src="/images-website/gallery_empty_1.svg" 
+                alt="No posts yet" 
+                className="w-130 max-w-full h-auto mb-8 object-contain"
+              />
+              <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">No Posts Yet</h3>
+              <p className="text-sm text-gray-500 font-medium max-w-sm">Create your first gallery post to share your impact stories and inspire others.</p>
             </div>
           ) : (
             [...galleryPosts]
@@ -237,6 +244,13 @@ export default function GalleryPage() {
             )}
 
             <input type="file" id="gallery-photo-upload" accept="image/*" multiple className="hidden" onChange={handlePhotoSelected} />
+
+            {postError && (
+              <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-xs font-semibold text-red-700">
+                <span className="shrink-0 mt-0.5">⚠</span>
+                <span>{postError}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 text-slate-400">

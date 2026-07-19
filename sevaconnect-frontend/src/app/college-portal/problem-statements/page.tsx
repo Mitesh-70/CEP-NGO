@@ -8,6 +8,7 @@ import {
   Bookmark, MapPin, Clock, Laptop, Recycle, UtensilsCrossed, Users, Sprout
 } from "lucide-react";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
+import { ProblemStatement } from "@/data/problemStatements";
 
 const categoryStyles: Record<string, string> = {
   Environment: "bg-green-50 text-green-700",
@@ -611,8 +612,14 @@ Phone: ${phone}`;
           )}
 
           {appliedProblemsList.length === 0 && (
-            <div className="text-center py-16 text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white">
-              No problem statements found.
+            <div className="flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
+              <img 
+                src="/images-website/no_applied.svg" 
+                alt="No applied problem statements" 
+                className="w-80 max-w-full h-auto mb-6 object-contain"
+              />
+              <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">Start Applying</h3>
+              <p className="text-sm text-gray-500 font-medium max-w-sm">You haven't applied to any problem statements yet.</p>
             </div>
           )}
         </div>

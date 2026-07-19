@@ -371,6 +371,43 @@ export default function ProblemStatementPage() {
             }
 
             if (filtered.length === 0) {
+              if (psFilter === "COMPLETED") {
+                return (
+                  <div className="col-span-full flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
+                    <img 
+                      src="/images-website/completed_ngo.svg" 
+                      alt="No completed problem statements" 
+                      className="w-80 max-w-full h-auto mb-6 object-contain"
+                    />
+                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">Start Your Success Story</h3>
+                    <p className="text-sm text-gray-500 font-medium max-w-sm">Every completed problem statement will be added here as you make an impact.</p>
+                  </div>
+                );
+              } else if (psFilter === "ASSIGNED") {
+                return (
+                  <div className="col-span-full flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
+                    <img 
+                      src="/images-website/assigned_ps_ngo.svg" 
+                      alt="No assigned problem statements" 
+                      className="w-80 max-w-full h-auto mb-6 object-contain"
+                    />
+                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">No Assigned Projects Yet</h3>
+                    <p className="text-sm text-gray-500 font-medium max-w-sm">Once you assign any problem statement to a team, it will appear here.</p>
+                  </div>
+                );
+              } else if (psFilter === "UNDER_REVIEW") {
+                return (
+                  <div className="col-span-full flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
+                    <img 
+                      src="/images-website/review_ngo_ps.svg" 
+                      alt="No problem statements under review" 
+                      className="w-80 max-w-full h-auto mb-6 object-contain"
+                    />
+                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">Awaiting Applications</h3>
+                    <p className="text-sm text-gray-500 font-medium max-w-sm">Once your problem statements receive applications from colleges, they'll appear here for your review.</p>
+                  </div>
+                );
+              }
               return (
                 <div className="col-span-full py-16 text-center text-gray-400 font-semibold bg-white border border-dashed border-slate-200 rounded-2xl">
                   No problem statements match your filters.

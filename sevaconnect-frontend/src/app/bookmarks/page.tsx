@@ -81,15 +81,15 @@ export default function BookmarksPage() {
         <>
           {/* Hero */}
           <section className="bg-white border-b border-gray-100">
-            <div className="mx-auto flex h-[240px] max-w-7xl items-center justify-between px-8">
+            <div className="mx-auto flex py-11 max-w-7xl items-center justify-between px-8">
               <div>
-                <h1 className="text-3xl font-extrabold text-gray-900 sm:text-4xl">Bookmarked Projects</h1>
+                <h1 className="text-2xl font-extrabold text-gray-900 sm:text-4xl">Bookmarked Projects</h1>
                 <p className="mt-2 max-w-xl text-gray-500">
                   Track and review the problem statements you have saved. Toggle bookmarks to add or remove items.
                 </p>
               </div>
               <div className="relative hidden w-96 shrink-0 md:flex items-center justify-center">
-                <div className="h-28 w-28 rounded-full bg-green-50 flex items-center justify-center">
+                <div className="h-10 w-28 rounded-full bg-green-40 flex items-center justify-center">
                   <FolderHeart className="h-14 w-14 text-green-700" />
                 </div>
               </div>
@@ -131,9 +131,8 @@ export default function BookmarksPage() {
                       <div className="p-4">
                         <div className="flex items-center justify-between">
                           <span
-                            className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                              categoryStyles[ps.category] ?? "bg-gray-50 text-gray-600"
-                            }`}
+                            className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${categoryStyles[ps.category] ?? "bg-gray-50 text-gray-600"
+                              }`}
                           >
                             {ps.category}
                           </span>
@@ -180,17 +179,28 @@ export default function BookmarksPage() {
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center text-center py-20 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
-                <Bookmark className="h-16 w-16 text-gray-300 mb-4 stroke-1" />
-                <h3 className="text-lg font-bold text-gray-700 mb-2">No bookmarks yet</h3>
-                <p className="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
-                  You haven't bookmarked any problem statements. Explore our directory and save projects you would like to track.
+              <div className="flex flex-col items-center justify-center text-center -mt-32">
+
+                <img
+                  src="/images-website/Empty_bookmark.svg"
+                  alt="No bookmarks"
+                  className="mb-8 w-112 max-w-full"
+                />
+
+                <h3 className="mb-3 text-2xl font-bold text-gray-800 uppercase tracking-wide">
+                  NO BOOKMARKS
+                </h3>
+
+                <p className="mb-8 max-w-md text-sm leading-relaxed text-gray-500">
+                  Save interesting problem statements to access them quickly later.
                 </p>
+
                 <Link
                   href="/problem-statements"
-                  className="inline-flex items-center gap-2 bg-[#15803D] hover:bg-[#116932] text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#116932]"
                 >
-                  Explore Problem Statements <ArrowRight className="h-4 w-4" />
+                  Explore Problem Statements
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             )}

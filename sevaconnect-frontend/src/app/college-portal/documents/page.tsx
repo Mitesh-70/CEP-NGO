@@ -4,11 +4,7 @@ import { useState } from "react";
 import { Folder, Upload } from "lucide-react";
 
 export default function CollegeDocumentsPage() {
-  const [documents, setDocuments] = useState([
-    { id: "doc-1", name: "SIU College Affiliation.pdf", size: "3.4 MB", status: "Verified" },
-    { id: "doc-2", name: "NAAC Accreditation.pdf", size: "5.1 MB", status: "Verified" },
-    { id: "doc-3", name: "NOC Certificate.pdf", size: "1.2 MB", status: "Verified" },
-  ]);
+  const [documents, setDocuments] = useState<{id: string, name: string, size: string, status: string}[]>([]);
 
   const handleDocumentUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -29,28 +25,40 @@ export default function CollegeDocumentsPage() {
       {/* Left Column: list of docs */}
       <div className="lg:col-span-8 space-y-4">
         <h3 className="text-xl font-bold text-gray-900">Uploaded Verification Documents</h3>
-        <div className="divide-y divide-slate-100 border border-slate-100 rounded-2xl bg-white shadow-xs overflow-hidden">
-          {documents.map(doc => (
-            <div key={doc.id} className="p-4 flex items-center justify-between hover:bg-slate-50/50 transition">
-              <div className="flex items-center gap-4">
-                <div className="w-11 h-11 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600">
-                  <Folder className="h-5 w-5" />
+        {documents.length === 0 ? (
+          <div className="flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
+            <img 
+              src="/images-website/empty_documents.svg" 
+              alt="No documents yet" 
+              className="w-90 max-w-full h-auto mb-6 object-contain"
+            />
+            <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">No Documents Uploaded</h3>
+            <p className="text-sm text-gray-500 font-medium max-w-sm">Upload your verification documents such as College Affiliation or Accreditation to get started.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 border border-slate-100 rounded-2xl bg-white shadow-xs overflow-hidden">
+            {documents.map(doc => (
+              <div key={doc.id} className="p-4 flex items-center justify-between hover:bg-slate-50/50 transition">
+                <div className="flex items-center gap-4">
+                  <div className="w-11 h-11 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600">
+                    <Folder className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-900 text-base">{doc.name}</h4>
+                    <p className="text-sm text-gray-400 mt-0.5 font-semibold">{doc.size}</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-bold text-gray-900 text-base">{doc.name}</h4>
-                  <p className="text-sm text-gray-400 mt-0.5 font-semibold">{doc.size}</p>
-                </div>
+                <span className={`text-sm font-bold px-2 py-0.5 rounded-md border ${
+                  doc.status === "Verified"
+                    ? "text-emerald-700 bg-emerald-50 border-emerald-100"
+                    : "text-amber-700 bg-amber-50 border-amber-100"
+                }`}>
+                  {doc.status}
+                </span>
               </div>
-              <span className={`text-sm font-bold px-2 py-0.5 rounded-md border ${
-                doc.status === "Verified"
-                  ? "text-emerald-700 bg-emerald-50 border-emerald-100"
-                  : "text-amber-700 bg-amber-50 border-amber-100"
-              }`}>
-                {doc.status}
-              </span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Right Column: Upload */}

@@ -217,8 +217,8 @@ export default function Home() {
               {/* Right Illustration */}
               <div className="hidden lg:block relative flex-1 h-[320px]">
                 <img
-                  src="/images-website/home.png"
-                  className="absolute right-0 top-[50%] -translate-y-1/2 w-[550px] h-auto object-contain"
+                  src="/images-website/home_environment_svg.svg"
+                  className="absolute right-0 top-[50%] -translate-y-1/2 w-[500px] h-auto object-contain"
                   alt="People planting trees"
                 />
               </div>

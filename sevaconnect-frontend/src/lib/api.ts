@@ -31,8 +31,8 @@ export async function apiFetch<T = unknown>(
   options?: RequestInit,
 ): Promise<T> {
   const doFetch = () => {
-    const headers: HeadersInit = {
-      ...(options?.headers ?? {}),
+    const headers: Record<string, string> = {
+      ...(options?.headers as Record<string, string> ?? {}),
     };
     if (!(options?.body instanceof FormData)) {
       headers['Content-Type'] = 'application/json';
@@ -89,6 +89,7 @@ export interface MeResponse {
   name: string;
   ngoId: string | null;
   collegeId: string | null;
+  profileImage?: string;
 }
 
 export interface LoginResponse {
@@ -367,6 +368,9 @@ export interface ProblemStatementBackend {
   applicationsCount: number;
   ngo: string;
   extraFields?: any;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  pendingUpdate?: any;
+  message?: string;
 }
 
 export const problemStatements = {

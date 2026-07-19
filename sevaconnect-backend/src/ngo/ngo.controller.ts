@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Post, Body, Req, UseGuards, Param, UseInterceptors, UploadedFiles } from '@nestjs/common';
+import { Controller, Get, Put, Post, Body, Req, UseGuards, Param, UseInterceptors, UploadedFiles, BadGatewayException } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -80,15 +80,30 @@ export class NgoController {
     @UploadedFiles() files: any[],
   ) {
     const user = req.user as { userId: string; role: string };
-    
-    // Upload files to cloudinary concurrently
-    const uploadPromises = files.map(file => 
-      this.storageService.uploadImage(file.buffer, 'ngo-gallery')
-    );
-    const results = await Promise.all(uploadPromises);
-    const imageUrls = results.map((res: any) => res.secure_url);
+    const safeFiles = files ?? [];
 
-    return this.ngoService.createGalleryPost(user.userId, caption, imageUrls);
+    try {
+      let imageUrls: string[] = [];
+
+      if (safeFiles.length > 0) {
+        // Upload files to cloudinary concurrently
+        const uploadPromises = safeFiles.map(file => 
+          this.storageService.uploadImage(file.buffer, 'ngo-gallery')
+        );
+        const results = await Promise.all(uploadPromises);
+        imageUrls = results.map((res: any) => res.secure_url);
+      }
+
+      return this.ngoService.createGalleryPost(user.userId, caption, imageUrls);
+    } catch (err) {
+      console.error('[Gallery] Error creating gallery post:', err?.message || err);
+      if (err?.http_code === 403 || err?.message?.includes('403')) {
+        throw new BadGatewayException(
+          'Image upload failed: Cloudinary account does not allow uploads. Please enable unsigned uploads in your Cloudinary dashboard, or contact support.'
+        );
+      }
+      throw err;
+    }
   }
 }
 

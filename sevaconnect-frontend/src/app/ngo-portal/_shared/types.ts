@@ -19,6 +19,8 @@ export interface ProblemStatement {
     budget?: string;
     projectReach?: string;
   };
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  pendingUpdate?: any;
 }
 
 export interface GalleryPost {
