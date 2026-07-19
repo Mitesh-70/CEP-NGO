@@ -93,27 +93,19 @@ export class CollegeService {
       extraFields: updatedExtra,
     };
 
-    const pendingUpdate = await this.prisma.pendingCollegeUpdate.upsert({
-      where: { collegeId: college.id },
-      create: {
-        collegeId: college.id,
-        proposedData,
-        status: 'PENDING',
-      },
-      update: {
-        proposedData,
-        status: 'PENDING',
-        reviewNote: null,
-      },
+    // Auto-approve profile updates: Update directly
+    const updatedCollege = await this.prisma.college.update({
+      where: { id: college.id },
+      data: proposedData,
     });
 
     await this.prisma.adminNotification.create({
       data: {
         type: 'COLLEGE_UPDATE',
-        title: 'College Profile Update Request',
-        message: `${college.name} has submitted profile updates for review.`,
-        entityType: 'PendingCollegeUpdate',
-        entityId: pendingUpdate.id,
+        title: 'College Profile Updated',
+        message: `${college.name} has updated their profile details.`,
+        entityType: 'College',
+        entityId: college.id,
       },
     });
 
@@ -121,7 +113,7 @@ export class CollegeService {
     await this.prisma.auditLog.create({
       data: {
         actorId: userId,
-        action: 'Submitted college profile details for review',
+        action: 'Updated college profile details',
         entityType: 'College',
         entityId: college.id,
         metadata: {
@@ -131,10 +123,15 @@ export class CollegeService {
       },
     });
 
+    // Clean up any existing pending updates for this College since it's auto-approved
+    await this.prisma.pendingCollegeUpdate.deleteMany({
+      where: { collegeId: college.id },
+    });
+
     return {
       success: true,
-      message: 'Your changes are pending admin approval.',
-      data: pendingUpdate,
+      message: 'Your profile changes have been applied successfully.',
+      data: updatedCollege,
     };
   }
 }

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { problemStatements, ProblemStatement } from "@/data/problemStatements";
+import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
 const categoryStyles: Record<string, string> = {
@@ -25,7 +25,7 @@ const categoryStyles: Record<string, string> = {
 };
 
 export default function BookmarksPage() {
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [bookmarks, setBookmarks] = useState<ProblemStatement[]>([]);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProblemStatement | null>(null);
 
@@ -45,9 +45,10 @@ export default function BookmarksPage() {
     }
   }, []);
 
-  const toggleBookmark = (id: string) => {
+  const toggleBookmark = (ps: ProblemStatement) => {
     setBookmarks((prev) => {
-      const updated = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      const exists = prev.some((x) => x.id === ps.id);
+      const updated = exists ? prev.filter((x) => x.id !== ps.id) : [...prev, ps];
       localStorage.setItem("bookmarkedStatements", JSON.stringify(updated));
       return updated;
     });
@@ -64,7 +65,7 @@ export default function BookmarksPage() {
   };
 
   // Find problem statements matching bookmarked IDs
-  const bookmarkedProjects = problemStatements.filter((ps) => bookmarks.includes(ps.id));
+  const bookmarkedProjects = bookmarks;
 
   return (
     <div className="min-h-screen bg-white">
@@ -106,15 +107,21 @@ export default function BookmarksPage() {
                   >
                     <div>
                       <div className="relative h-36 w-full overflow-hidden bg-gray-50">
-                        <img
-                          src={ps.image}
-                          alt={ps.title}
-                          className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-                        />
+                        {ps.image ? (
+                          <img
+                            src={ps.image}
+                            alt={ps.title}
+                            className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                          />
+                        ) : (
+                          <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-green-400 to-green-600 transition-transform duration-300 hover:scale-105">
+                            <BookOpen className="h-12 w-12 text-white/90" />
+                          </div>
+                        )}
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            toggleBookmark(ps.id);
+                            toggleBookmark(ps);
                           }}
                           className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer"
                         >

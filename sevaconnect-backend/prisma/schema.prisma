@@ -45,6 +45,7 @@ model User {
   passwordHash String
   role         Role
   status       VerificationStatus @default(PENDING_VERIFICATION)
+  profileImage String?
   ngo          Ngo?
   college      College?
   createdAt    DateTime @default(now())

@@ -30,15 +30,19 @@ export async function apiFetch<T = unknown>(
   path: string,
   options?: RequestInit,
 ): Promise<T> {
-  const doFetch = () =>
-    fetch(`${BASE_URL}${path}`, {
+  const doFetch = () => {
+    const headers: HeadersInit = {
+      ...(options?.headers ?? {}),
+    };
+    if (!(options?.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return fetch(`${BASE_URL}${path}`, {
       ...options,
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options?.headers ?? {}),
-      },
+      headers,
     });
+  };
 
   let res = await doFetch();
 
@@ -142,6 +146,15 @@ export const auth = {
     apiFetch<{ success: boolean }>('/api/auth/logout', { method: 'POST' }),
 
   me: () => apiFetch<MeResponse>('/api/auth/me'),
+
+  uploadProfileImage: (file: File) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return apiFetch<{ success: boolean; profileImage: string }>('/api/auth/profile-image', {
+      method: 'POST',
+      body: formData,
+    });
+  },
 };
 
 export interface NgoProfileData {

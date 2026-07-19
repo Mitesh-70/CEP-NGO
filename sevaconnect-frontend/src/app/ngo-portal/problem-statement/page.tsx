@@ -8,8 +8,13 @@ import {
 } from "lucide-react";
 import type { ProblemStatement } from "../_shared/types";
 
+type ProblemStatementWithStatus = ProblemStatement & {
+  approvalStatus?: string;
+  pendingUpdate?: any;
+};
+
 export default function ProblemStatementPage() {
-  const [problems, setProblems] = useState<ProblemStatement[]>([]);
+  const [problems, setProblems] = useState<ProblemStatementWithStatus[]>([]);
   const [psLoading, setPsLoading] = useState(false);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -50,7 +55,7 @@ export default function ProblemStatementPage() {
   const [editStatus, setEditStatus] = useState<ProblemStatement["status"]>("OPEN");
 
   const [psSearchQuery, setPsSearchQuery] = useState("");
-  const [psFilter, setPsFilter] = useState<"ALL" | "OPEN" | "UNDER_REVIEW" | "ASSIGNED">("ALL");
+  const [psFilter, setPsFilter] = useState<"ALL" | "OPEN" | "UNDER_REVIEW" | "ASSIGNED" | "COMPLETED">("ALL");
   const [psFilterOpen, setPsFilterOpen] = useState(false);
   const [psSort, setPsSort] = useState("LATEST");
   const [psSortOpen, setPsSortOpen] = useState(false);
@@ -71,6 +76,8 @@ export default function ProblemStatementPage() {
           studentsRequired: ps.studentsRequired,
           facultyRequired: ps.facultyRequired,
           status: ps.status as ProblemStatement["status"],
+          approvalStatus: ps.approvalStatus,
+          pendingUpdate: ps.pendingUpdate,
           description: ps.description,
           datePosted: new Date(ps.datePosted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
           applicationsCount: ps.applicationsCount,
@@ -160,39 +167,13 @@ export default function ProblemStatementPage() {
         },
       });
 
-      setProblems(prev =>
-        prev.map(p =>
-          p.id === editId ? {
-            ...p,
-            title: updated.title,
-            category: updated.category,
-            location: updated.location,
-            duration: updated.duration,
-            studentsRequired: updated.studentsRequired,
-            facultyRequired: updated.facultyRequired,
-            description: updated.description,
-            status: updated.status as ProblemStatement["status"],
-            extraFields: updated.extraFields || {},
-          } : p
-        )
-      );
+      // The backend returns { success, message, data (pendingUpdate) } because edits require admin approval.
+      // So we don't apply the changes directly to the local state.
       setShowEditModal(false);
-      if (selectedProblem?.id === editId) {
-        setSelectedProblem({
-          id: editId,
-          title: updated.title,
-          category: updated.category,
-          location: updated.location,
-          duration: updated.duration,
-          studentsRequired: updated.studentsRequired,
-          facultyRequired: updated.facultyRequired,
-          description: updated.description,
-          status: updated.status as ProblemStatement["status"],
-          datePosted: selectedProblem.datePosted,
-          applicationsCount: selectedProblem.applicationsCount,
-          extraFields: updated.extraFields || {},
-        });
-      }
+      alert(updated.message || 'Your changes are pending admin approval.');
+      // Refresh the list to get any status updates (e.g., if there's a pending flag we can display)
+      loadProblems();
+      // We do not update selectedProblem immediately because changes require admin approval.
     } catch (err) {
       alert("Failed to update problem statement. Please try again.");
     }
@@ -266,7 +247,7 @@ export default function ProblemStatementPage() {
         </div>
 
         <div
-          onClick={() => { setPsFilter("ASSIGNED"); }}
+          onClick={() => { setPsFilter("COMPLETED"); }}
           className="bg-gradient-to-br from-amber-50/50 via-white to-amber-50/20 hover:from-amber-50/70 hover:to-amber-50/30 transition-all duration-300 border border-slate-100 p-6 rounded-2xl flex items-center justify-between shadow-xs cursor-pointer group"
         >
           <div className="flex items-center gap-5">
@@ -287,7 +268,8 @@ export default function ProblemStatementPage() {
           <div className="border-b-2 border-green-700 pb-3 -mb-0.5 shrink-0 flex items-center gap-3">
             <span className="font-extrabold text-gray-900 text-[16px] tracking-tight">
               {psFilter === "ALL" ? "All Problem Statements" :
-               psFilter === "ASSIGNED" ? "Completed Problem Statements" :
+               psFilter === "COMPLETED" ? "Completed Problem Statements" :
+               psFilter === "ASSIGNED" ? "Assigned Problem Statements" :
                psFilter === "OPEN" ? "Open Problem Statements" :
                "Under Review Statements"}
             </span>
@@ -430,6 +412,11 @@ export default function ProblemStatementPage() {
                           }`}>
                             {ps.status === "UNDER_REVIEW" ? "Under Review" : ps.status.toLowerCase()}
                           </span>
+                          {(ps.approvalStatus === 'REJECTED' || ps.pendingUpdate?.status === 'REJECTED') && (
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide bg-red-50 text-red-700 border border-red-100">
+                              Rejected Update
+                            </span>
+                          )}
                           <span className="text-[11px] text-gray-400 font-bold flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5" />
                             {ps.datePosted}
@@ -582,6 +569,11 @@ export default function ProblemStatementPage() {
               }`}>
                 {selectedProblem.status === "UNDER_REVIEW" ? "Under Review" : selectedProblem.status.toLowerCase()}
               </span>
+              {(selectedProblem.approvalStatus === 'REJECTED' || selectedProblem.pendingUpdate?.status === 'REJECTED') && (
+                <span className="px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wide inline-block mb-3 ml-2 bg-red-50 text-red-700 border border-red-100">
+                  Rejected Update
+                </span>
+              )}
               <h3 className="text-2xl font-bold text-gray-900 leading-snug">{selectedProblem.title}</h3>
               <p className="text-xs text-gray-400 font-bold mt-1">Posted on {selectedProblem.datePosted}</p>
             </div>

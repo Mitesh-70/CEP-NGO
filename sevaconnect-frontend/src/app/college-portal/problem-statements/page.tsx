@@ -102,7 +102,7 @@ export default function CollegeProblemStatementsPage() {
   const [studentOpen, setStudentOpen] = useState(true);
   const [selectedStudentRanges, setSelectedStudentRanges] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("Newest First");
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [bookmarks, setBookmarks] = useState<ProblemStatement[]>([]);
 
   // Selected State
   const [selectedProject, setSelectedProject] = useState<any>(null);
@@ -174,9 +174,10 @@ export default function CollegeProblemStatementsPage() {
     }
   }, []);
 
-  const toggleBookmark = (id: string) => {
+  const toggleBookmark = (ps: ProblemStatement) => {
     setBookmarks(prev => {
-      const updated = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      const exists = prev.some((x) => x.id === ps.id);
+      const updated = exists ? prev.filter((x) => x.id !== ps.id) : [...prev, ps];
       localStorage.setItem("bookmarkedStatements", JSON.stringify(updated));
       return updated;
     });
@@ -467,8 +468,8 @@ Phone: ${phone}`;
                     <div>
                       <div className="relative h-36 w-full overflow-hidden bg-gray-50">
                         <CardImage src={ps.image} alt={ps.title} icon={categoryIcons[ps.category] || BookOpen} fallbackBg={categoryBgs[ps.category] || "from-blue-400 to-blue-600"} />
-                        <button onClick={(e) => { e.stopPropagation(); toggleBookmark(ps.id); }} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer">
-                          <Bookmark className={`h-4 w-4 ${bookmarks.includes(ps.id) ? "fill-[#1e40af] text-[#1e40af]" : "text-gray-600"}`} />
+                        <button onClick={(e) => { e.stopPropagation(); toggleBookmark(ps); }} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer">
+                          <Bookmark className={`h-4 w-4 ${bookmarks.some(b => b.id === ps.id) ? "fill-[#1e40af] text-[#1e40af]" : "text-gray-600"}`} />
                         </button>
                       </div>
                       <div className="p-4">

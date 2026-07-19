@@ -53,7 +53,7 @@ const categoryBgs: Record<string, string> = {
 export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProblemStatement | null>(null);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [bookmarks, setBookmarks] = useState<ProblemStatement[]>([]);
   
   const [latestProblemStatements, setLatestProblemStatements] = useState<ProblemStatement[]>([]);
   const [stats, setStats] = useState([
@@ -151,9 +151,10 @@ export default function Home() {
     }
   }, []);
 
-  const toggleBookmark = (id: string) => {
+  const toggleBookmark = (ps: ProblemStatement) => {
     setBookmarks((prev) => {
-      const updated = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      const exists = prev.some((x) => x.id === ps.id);
+      const updated = exists ? prev.filter((x) => x.id !== ps.id) : [...prev, ps];
       localStorage.setItem("bookmarkedStatements", JSON.stringify(updated));
       return updated;
     });
@@ -279,11 +280,11 @@ export default function Home() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleBookmark(ps.id);
+                        toggleBookmark(ps);
                       }}
                       className="absolute top-3 right-3 h-8 w-8 bg-white rounded-lg shadow-sm flex items-center justify-center hover:bg-gray-50 transition-colors cursor-pointer"
                     >
-                      <Bookmark className={`h-4 w-4 ${bookmarks.includes(ps.id) ? "fill-[#15803D] text-[#15803D]" : "text-gray-600"}`} />
+                      <Bookmark className={`h-4 w-4 ${bookmarks.some(b => b.id === ps.id) ? "fill-[#15803D] text-[#15803D]" : "text-gray-600"}`} />
                     </button>
                   </div>
 

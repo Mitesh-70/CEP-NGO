@@ -9,7 +9,7 @@ import { formatRelativeTime, eraseCookie } from "./_shared/utils";
 import {
   LayoutDashboard, User, Image as ImageIcon, FileText, Folder,
   MessageSquare, ChevronDown, ChevronRight, LogOut, Home, Menu, Bell,
-  Plus, Leaf, Heart, PanelLeftClose, PanelLeftOpen,
+  Plus, Leaf, Heart, PanelLeftClose, PanelLeftOpen, Settings
 } from "lucide-react";
 
 const menuItems = [
@@ -26,6 +26,8 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [authorized, setAuthorized] = useState(false);
   const [myUserId, setMyUserId] = useState("");
+  const [myName, setMyName] = useState("");
+  const [myProfileImage, setMyProfileImage] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notificationsDropdownOpen, setNotificationsDropdownOpen] = useState(false);
   const [sidebarRetracted, setSidebarRetracted] = useState(false);
@@ -67,6 +69,8 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
             localStorage.setItem("myUserId", me.userId);
             setAuthorized(true);
             setMyUserId(me.userId);
+            setMyName(me.name || "NGO Account");
+            setMyProfileImage(me.profileImage || "");
           }
         })
         .catch(() => {
@@ -117,7 +121,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
         eraseCookie("isLoggedIn");
         eraseCookie("userRole");
         setShowLogoutConfirm(false);
-        window.location.href = "/login";
+        window.location.href = "/";
       });
     });
   };
@@ -137,19 +141,18 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
 
   return (
     <PortalContext.Provider value={{ authorized, myUserId }}>
-      <div className="h-screen flex bg-[#f9fafb] font-sans overflow-hidden">
-
+      <div className="flex h-screen bg-[#f9fafb] font-sans">
         {/* Sidebar */}
-        <aside className={`${sidebarRetracted ? "w-[85px] px-3.5 py-6" : "w-[280px] p-6"} h-screen bg-white border-r border-slate-200/80 text-slate-800 shrink-0 flex flex-col justify-between transition-all duration-300 sticky top-0`}>
-          <div className="flex flex-col">
+        <aside
+          className={`${sidebarRetracted ? "w-[80px]" : "w-[260px]"} bg-[#F2FBF1] flex flex-col justify-between p-5 transition-all duration-300 ease-in-out shrink-0 relative`}
+        >
+          <div className="flex flex-col relative z-10">
             {sidebarRetracted ? (
-              <div className="flex flex-col items-center gap-4 w-full select-none">
-                <Link href="/">
-                  <div className="flex h-11 w-11 items-center justify-center overflow-hidden shrink-0 select-none">
-                    <img src="/images-website/short logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
-                  </div>
+              <div className="flex flex-col items-center select-none space-y-4">
+                <Link href="/" className="h-10 w-10 flex items-center justify-center overflow-hidden shrink-0">
+                  <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
                 </Link>
-                <button onClick={() => setSidebarRetracted(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition cursor-pointer" title="Expand sidebar">
+                <button onClick={() => setSidebarRetracted(false)} className="p-1.5 rounded-lg text-[#15803D] hover:bg-[#E2F5E1] transition cursor-pointer" title="Expand sidebar">
                   <PanelLeftOpen className="h-5.5 w-5.5" />
                 </button>
               </div>
@@ -160,18 +163,17 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
                     <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
                   </div>
                   <div className="leading-tight">
-                    <span className="text-2xl font-bold tracking-tight block text-gray-900">Seva<span className="text-[#15803D]">Saarthi</span></span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5 font-semibold">Collaborate. Create Impact.</span>
+                    <span className="text-2xl font-bold tracking-tight block text-[#15803D]">Seva<span className="text-gray-900">Saarthi</span></span>
                   </div>
                 </Link>
-                <button onClick={() => setSidebarRetracted(true)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition cursor-pointer" title="Collapse sidebar">
+                <button onClick={() => setSidebarRetracted(true)} className="p-1.5 rounded-lg text-[#15803D] hover:bg-[#E2F5E1] transition cursor-pointer" title="Collapse sidebar">
                   <PanelLeftClose className="h-5.5 w-5.5" />
                 </button>
               </div>
             )}
 
             {!sidebarRetracted && (
-              <div className="text-[11px] font-bold text-slate-400 tracking-widest uppercase mt-12 mb-4 select-none">
+              <div className="text-[11px] font-bold text-[#15803D]/60 tracking-widest uppercase mt-8 mb-4 select-none">
                 NGO Dashboard
               </div>
             )}
@@ -180,16 +182,23 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
               {menuItems.map(item => {
                 const Icon = item.icon;
                 const isActive = pathname === item.href;
+                const hasNotification = item.href === "/ngo-portal/chat" && totalUnreadCount > 0;
+                
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     title={sidebarRetracted ? item.label : undefined}
-                    className={`flex items-center rounded-xl text-[15px] font-semibold transition-all duration-150 cursor-pointer ${
-                      sidebarRetracted ? "w-11 h-11 justify-center mx-auto" : "w-full py-3.5 px-4 gap-3.5"
-                    } ${isActive ? "bg-[#E8F5E9] text-[#15803D] shadow-2xs" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
+                    className={`relative flex items-center rounded-xl text-[15px] font-semibold transition-all duration-150 cursor-pointer ${
+                      sidebarRetracted ? "w-11 h-11 justify-center mx-auto" : "w-full py-3 px-4 gap-3.5"
+                    } ${isActive ? "bg-[#E2F5E1] text-[#15803D]" : "text-gray-600 hover:bg-[#E8F5E9] hover:text-[#15803D]"}`}
                   >
-                    <Icon className="h-5.5 w-5.5 shrink-0" strokeWidth={2.2} />
+                    <div className="relative flex shrink-0">
+                      <Icon className="h-5 w-5" strokeWidth={2.2} />
+                      {hasNotification && (
+                        <span className="absolute rounded-full bg-red-500 border-2 border-white h-2.5 w-2.5 -top-0.5 -right-0.5"></span>
+                      )}
+                    </div>
                     {!sidebarRetracted && item.label}
                   </Link>
                 );
@@ -197,120 +206,50 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
             </nav>
           </div>
 
-          <div className={`flex flex-col gap-1.5 border-t border-slate-100 pt-4 ${sidebarRetracted ? "items-center" : ""}`}>
+          <div className="relative mt-auto pt-4" ref={profileRef}>
             {sidebarRetracted ? (
-              <button onClick={handleLogout} className="flex items-center justify-center w-11 h-11 rounded-xl text-red-500 hover:bg-red-50 transition cursor-pointer" title="Logout">
-                <LogOut className="h-5.5 w-5.5 shrink-0" />
-              </button>
+              <div className="flex flex-col gap-2 items-center">
+                <button onClick={() => setProfileDropdownOpen(!profileDropdownOpen)} className="flex items-center justify-center w-11 h-11 rounded-xl text-gray-500 hover:bg-[#E2F5E1] hover:text-[#15803D] transition cursor-pointer">
+                  <Settings className="h-5 w-5 shrink-0" />
+                </button>
+              </div>
             ) : (
-              <div className="mt-2 bg-slate-50 border border-slate-100 rounded-2xl p-4 relative overflow-hidden select-none">
-                <div className="h-8 w-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center mb-3">
-                  <Leaf className="h-4.5 w-4.5 text-[#15803D]" />
+              <button 
+                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)} 
+                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[#E2F5E1] transition cursor-pointer group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-full bg-green-200 border border-green-300 flex items-center justify-center text-sm font-bold text-green-800 overflow-hidden">
+                    {myProfileImage ? (
+                      <img src={myProfileImage} alt={myName} className="w-full h-full object-cover" />
+                    ) : (
+                      myName.charAt(0).toUpperCase()
+                    )}
+                  </div>
+                  <div className="text-left">
+                    <p className="text-sm font-bold text-gray-900 leading-tight group-hover:text-[#15803D] transition-colors">Settings</p>
+                    <p className="text-xs text-gray-500 font-semibold mt-0.5 truncate max-w-[120px]">{myName}</p>
+                  </div>
                 </div>
-                <h4 className="text-xs font-bold text-gray-800 leading-tight">Every small step creates a big impact.</h4>
-                <p className="text-[10px] text-slate-400 font-semibold mt-1">Thank you for being a changemaker!</p>
-                <div className="absolute right-3.5 bottom-3.5">
-                  <Heart className="h-4 w-4 text-[#15803D]/40 fill-transparent" />
-                </div>
+                <ChevronDown className="h-4 w-4 text-gray-400 group-hover:text-[#15803D]" />
+              </button>
+            )}
+
+            {profileDropdownOpen && (
+              <div className={`absolute bottom-full mb-2 bg-white border border-slate-150 rounded-xl shadow-xl py-2 z-50 overflow-hidden min-w-[180px] ${sidebarRetracted ? "left-12 bottom-0 mb-0" : "left-0 w-full"}`}>
+                <Link href="/" onClick={() => setProfileDropdownOpen(false)} className="flex items-center gap-2 w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-slate-50 transition-colors">
+                  <Home className="h-4 w-4 text-gray-400" /> Back to Home
+                </Link>
+                <button onClick={handleLogout} className="flex items-center gap-2 w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
+                  <LogOut className="h-4 w-4 text-red-500" /> Logout
+                </button>
               </div>
             )}
           </div>
         </aside>
 
         {/* Main panel */}
-        <div className="flex-grow flex flex-col bg-[#f9fafb] relative min-w-0 overflow-hidden" style={{height: '100vh'}}>
-          <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-8 z-30 shadow-xs shrink-0">
-            <button className="text-gray-500 hover:text-gray-800 p-2 hover:bg-slate-50 rounded-lg cursor-pointer">
-              <Menu className="h-6 w-6" />
-            </button>
-
-            <div className="flex items-center gap-5">
-              <div className="relative" ref={notificationsRef}>
-                <button
-                  onClick={() => setNotificationsDropdownOpen(!notificationsDropdownOpen)}
-                  className="h-11 w-11 border border-slate-100 hover:bg-slate-50 flex items-center justify-center rounded-xl text-gray-500 hover:text-gray-800 transition relative cursor-pointer"
-                >
-                  <Bell className="h-5.5 w-5.5" />
-                  {totalUnreadCount > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-red-600 text-[10px] font-extrabold text-white flex items-center justify-center border-2 border-white select-none">
-                      {totalUnreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {notificationsDropdownOpen && (
-                  <div className="absolute right-0 mt-2.5 w-[350px] bg-white border border-slate-150 rounded-2xl shadow-xl py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="px-4.5 pb-2.5 border-b border-slate-100 flex items-center justify-between">
-                      <span className="font-extrabold text-gray-950 text-[15px]">Recent Messages</span>
-                      {totalUnreadCount > 0 && (
-                        <span className="text-[11px] font-extrabold text-red-600 bg-red-50 border border-red-100 px-2 py-0.5 rounded-md uppercase tracking-wider">
-                          {totalUnreadCount} New
-                        </span>
-                      )}
-                    </div>
-                    <div className="max-h-[290px] overflow-y-auto divide-y divide-slate-50 mt-1">
-                      {totalUnreadCount === 0 ? (
-                        <div className="p-6 text-center text-gray-400 text-sm font-semibold leading-relaxed">
-                          No new message notifications.
-                        </div>
-                      ) : (
-                        (dashboardData?.pendingMessages || []).map((msg: any) => (
-                          <Link
-                            key={msg.id}
-                            href="/ngo-portal/chat"
-                            onClick={() => setNotificationsDropdownOpen(false)}
-                            className="p-3.5 hover:bg-slate-50 cursor-pointer flex gap-3 transition text-left"
-                          >
-                            <div className="h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm bg-green-50 text-green-700 border border-green-200 shrink-0 select-none">
-                              {msg.senderName.charAt(0)}
-                            </div>
-                            <div className="leading-tight min-w-0 flex-grow">
-                              <div className="flex justify-between items-baseline mb-0.5">
-                                <span className="block font-extrabold text-gray-950 text-sm truncate max-w-[140px]">{msg.senderName}</span>
-                                <span className="text-[11px] text-gray-400 font-bold">{formatRelativeTime(msg.createdAt)}</span>
-                              </div>
-                              <p className="text-xs text-slate-500 font-semibold truncate mt-0.5">{msg.content}</p>
-                            </div>
-                            <span className="h-2 w-2 rounded-full bg-red-600 shrink-0 self-center"></span>
-                          </Link>
-                        ))
-                      )}
-                    </div>
-                    {totalUnreadCount > 0 && (
-                      <div className="px-4.5 pt-2.5 border-t border-slate-100">
-                        <Link
-                          href="/ngo-portal/chat"
-                          onClick={() => setNotificationsDropdownOpen(false)}
-                          className="w-full block text-center text-sm font-bold text-[#15803D] hover:underline cursor-pointer"
-                        >
-                          Open Message Center
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="relative" ref={profileRef}>
-                <button onClick={() => setProfileDropdownOpen(!profileDropdownOpen)} className="flex items-center gap-3.5 hover:bg-slate-50 p-2 rounded-xl border border-slate-100/30 transition cursor-pointer">
-                  <div className="h-9 w-9 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-sm font-bold text-green-700">GE</div>
-                  <div className="text-left hidden sm:block">
-                    <p className="text-sm font-bold text-gray-900 leading-tight">Green Earth Foundation</p>
-                    <p className="text-xs text-gray-400 font-semibold mt-0.5">NGO Account</p>
-                  </div>
-                  <ChevronDown className="h-4 w-4 text-gray-500" />
-                </button>
-
-                {profileDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white border border-slate-100 rounded-xl shadow-lg py-2.5 z-50">
-                    <Link href="/" onClick={() => setProfileDropdownOpen(false)} className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-slate-50">Back to Home</Link>
-                    <button onClick={handleLogout} className="w-full text-left px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50">Logout</button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </header>
-
+        <div className="flex-grow flex flex-col bg-white relative min-w-0 overflow-hidden rounded-tl-3xl shadow-[-10px_0_15px_-3px_rgba(0,0,0,0.05)] border-l border-slate-100" style={{height: '100vh'}}>
           <div className={`flex-grow min-h-0 ${pathname === "/ngo-portal/chat" ? "p-0 overflow-hidden flex" : "overflow-y-auto p-6 md:p-8 flex flex-col justify-between"}`}>
             {children}
           </div>

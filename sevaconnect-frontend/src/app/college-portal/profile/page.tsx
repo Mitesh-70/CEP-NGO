@@ -118,11 +118,16 @@ export default function CollegeProfilePage() {
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        handleSaveField("logoUrl", reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      import("@/lib/api").then(({ auth }) => {
+        auth.uploadProfileImage(file).then((res) => {
+          if (res.success && res.profileImage) {
+            setProfileLogoUrl(res.profileImage);
+            handleSaveField("logoUrl", res.profileImage);
+          }
+        }).catch((err) => {
+          alert("Failed to upload image: " + err.message);
+        });
+      });
     }
   };
 

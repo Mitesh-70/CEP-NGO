@@ -126,6 +126,7 @@ export class AuthService {
       name: user.ngo?.name ?? user.college?.name ?? user.email,
       ngoId: user.ngo?.id ?? null,
       collegeId: user.college?.id ?? null,
+      profileImage: user.profileImage,
     };
   }
 
@@ -156,5 +157,13 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
+  }
+
+  async updateProfileImage(userId: string, profileImageUrl: string) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { profileImage: profileImageUrl },
+      select: { profileImage: true },
+    });
   }
 }

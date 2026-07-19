@@ -8,6 +8,9 @@ import {
   Req,
   Res,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -15,11 +18,16 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './guards/jwt-auth-guards';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { StorageService } from '../storage/storage.service';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly storageService: StorageService,
+  ) {}
 
   // ── POST /auth/register ───────────────────────────────────────────────
   @Post('register')
@@ -100,6 +108,35 @@ export class AuthController {
     });
 
     return { success: true };
+  }
+
+  // ── POST /auth/profile-image ───────────────────────────────────────────
+  @Post('profile-image')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiOperation({ summary: 'Upload profile image' })
+  async uploadProfileImage(
+    @Req() req: Request,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('No image file provided');
+    }
+
+    const user = req.user as { userId: string; role: string };
+    
+    // Upload to Cloudinary
+    const result = await this.storageService.uploadImage(
+      file.buffer,
+      'profile-images',
+    );
+
+    const imageUrl = (result as any).secure_url;
+
+    // Save URL to user record
+    await this.authService.updateProfileImage(user.userId, imageUrl);
+
+    return { success: true, profileImage: imageUrl };
   }
 
   // ── GET /auth/me ──────────────────────────────────────────────────────

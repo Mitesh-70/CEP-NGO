@@ -107,7 +107,7 @@ export default function ProblemStatementsPage() {
   const [sortBy, setSortBy] = useState("Newest First");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProblemStatement | null>(null);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [bookmarks, setBookmarks] = useState<ProblemStatement[]>([]);
 
   // Load problem statements from public backend API
   const fetchStatements = async () => {
@@ -180,9 +180,10 @@ export default function ProblemStatementsPage() {
     }
   }, []);
 
-  const toggleBookmark = (id: string) => {
+  const toggleBookmark = (ps: ProblemStatement) => {
     setBookmarks((prev) => {
-      const updated = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      const exists = prev.some((x) => x.id === ps.id);
+      const updated = exists ? prev.filter((x) => x.id !== ps.id) : [...prev, ps];
       localStorage.setItem("bookmarkedStatements", JSON.stringify(updated));
       return updated;
     });
@@ -461,14 +462,8 @@ export default function ProblemStatementsPage() {
                           icon={categoryIcons[ps.category] || BookOpen}
                           fallbackBg={categoryBgs[ps.category] || "from-green-400 to-green-600"}
                         />
-                         <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleBookmark(ps.id);
-                          }}
-                          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer"
-                        >
-                          <Bookmark className={`h-4 w-4 ${bookmarks.includes(ps.id) ? "fill-[#15803D] text-[#15803D]" : "text-gray-600"}`} />
+                         <button onClick={(e) => { e.stopPropagation(); toggleBookmark(ps); }} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer">
+                          <Bookmark className={`h-4 w-4 ${bookmarks.some(b => b.id === ps.id) ? "fill-[#15803D] text-[#15803D]" : "text-gray-600"}`} />
                         </button>
                       </div>
                       <div className="p-4">

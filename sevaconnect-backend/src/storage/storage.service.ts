@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as streamifier from 'streamifier';
 import { v2 as cloudinary } from 'cloudinary';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl, } from '@aws-sdk/s3-request-presigner';
@@ -22,14 +23,22 @@ export class StorageService {
     });
   }
 
-  /** Public images: NGO photos, Problem Statement covers, gallery. */
   async uploadImage(fileBuffer: Buffer, folder: string) {
     return new Promise((resolve, reject) => {
-      cloudinary.uploader
-        .upload_stream({ folder, resource_type: 'image' }, (err, result) =>
-          err ? reject(err) : resolve(result),
-        )
-        .end(fileBuffer);
+      console.log(`[StorageService] Uploading image to Cloudinary (folder: ${folder}, size: ${fileBuffer.length} bytes)`);
+      const uploadStream = cloudinary.uploader.upload_stream(
+        { folder, resource_type: 'image' },
+        (err, result) => {
+          if (err) {
+            console.error('[StorageService] Cloudinary upload error:', err);
+            return reject(err);
+          }
+          console.log('[StorageService] Cloudinary upload success:', result?.secure_url);
+          resolve(result);
+        }
+      );
+      
+      streamifier.createReadStream(fileBuffer).pipe(uploadStream);
     });
   }
 

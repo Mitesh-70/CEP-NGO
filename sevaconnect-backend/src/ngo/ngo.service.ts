@@ -232,27 +232,19 @@ export class NgoService {
       extraFields: updatedExtra,
     };
 
-    const pendingUpdate = await this.prisma.pendingNgoUpdate.upsert({
-      where: { ngoId: ngo.id },
-      create: {
-        ngoId: ngo.id,
-        proposedData,
-        status: 'PENDING',
-      },
-      update: {
-        proposedData,
-        status: 'PENDING',
-        reviewNote: null,
-      },
+    // Auto-approve profile updates: Update directly
+    const updatedNgo = await this.prisma.ngo.update({
+      where: { id: ngo.id },
+      data: proposedData,
     });
 
     await this.prisma.adminNotification.create({
       data: {
         type: 'NGO_UPDATE',
-        title: 'NGO Profile Update Request',
-        message: `${ngo.name} has submitted profile updates for review.`,
-        entityType: 'PendingNgoUpdate',
-        entityId: pendingUpdate.id,
+        title: 'NGO Profile Updated',
+        message: `${ngo.name} has updated their profile details.`,
+        entityType: 'Ngo',
+        entityId: ngo.id,
       },
     });
 
@@ -260,7 +252,7 @@ export class NgoService {
     await this.prisma.auditLog.create({
       data: {
         actorId: userId,
-        action: 'Submitted profile details for review',
+        action: 'Updated profile details',
         entityType: 'Ngo',
         entityId: ngo.id,
         metadata: {
@@ -270,10 +262,15 @@ export class NgoService {
       },
     });
 
+    // Clean up any existing pending updates for this NGO since it's auto-approved
+    await this.prisma.pendingNgoUpdate.deleteMany({
+      where: { ngoId: ngo.id },
+    });
+
     return {
       success: true,
-      message: 'Your changes are pending admin approval.',
-      data: pendingUpdate,
+      message: 'Your profile changes have been applied successfully.',
+      data: updatedNgo,
     };
   }
 

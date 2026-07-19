@@ -8,6 +8,58 @@ export default function AdminPendingUpdatesPage() {
   const [updates, setUpdates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState("");
+  const [selectedUpdate, setSelectedUpdate] = useState<any>(null);
+
+  const renderDiff = (oldData: any, newData: any) => {
+    if (!newData) return null;
+    const keys = Object.keys(newData);
+    
+    const diffs = keys.map(key => {
+      const newVal = newData[key];
+      const oldVal = oldData?.[key];
+      
+      // Treat undefined/null and empty string as equivalent when checking if something changed
+      const normOld = (oldVal === undefined || oldVal === null) ? "" : oldVal;
+      const normNew = (newVal === undefined || newVal === null) ? "" : newVal;
+      
+      if (typeof newVal === 'object' && newVal !== null && !Array.isArray(newVal)) {
+        const childDiffs = renderDiff(oldVal || {}, newVal);
+        if (!childDiffs) return null; // Skip if no children have changes
+        
+        return (
+          <div key={key} className="border border-slate-100 rounded-lg p-3 bg-white">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{key}</span>
+            <div className="mt-2 pl-2 border-l-2 border-slate-200">
+              {childDiffs}
+            </div>
+          </div>
+        );
+      }
+      
+      // Skip if no change
+      if (JSON.stringify(normOld) === JSON.stringify(normNew)) return null;
+      
+      return (
+        <div key={key} className="grid grid-cols-2 gap-4 text-sm bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+          <div>
+            <span className="block text-[10px] font-bold text-slate-400 uppercase mb-1">{key} (Current)</span>
+            <div className="text-red-600 bg-red-50 p-2 rounded line-through decoration-red-300 break-words">
+              {normOld !== "" ? JSON.stringify(oldVal).replace(/"/g, '') : 'None'}
+            </div>
+          </div>
+          <div>
+            <span className="block text-[10px] font-bold text-slate-400 uppercase mb-1">{key} (Proposed)</span>
+            <div className="text-green-700 bg-green-50 p-2 rounded font-medium break-words">
+              {normNew !== "" ? JSON.stringify(newVal).replace(/"/g, '') : 'None'}
+            </div>
+          </div>
+        </div>
+      );
+    }).filter(Boolean);
+
+    if (diffs.length === 0) return null;
+    return <div className="space-y-3">{diffs}</div>;
+  };
 
   const fetchUpdates = () => {
     setLoading(true);
@@ -97,7 +149,7 @@ export default function AdminPendingUpdatesPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-bold text-gray-900">{update.entityName}</div>
-                      <button className="text-xs text-purple-600 font-bold hover:underline mt-1">View Proposed Changes</button>
+                      <button onClick={() => setSelectedUpdate(update)} className="text-xs text-purple-600 font-bold hover:underline mt-1">View Proposed Changes</button>
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-500">{new Date(update.createdAt).toLocaleDateString()}</td>
                     <td className="px-6 py-4 text-right">
@@ -117,6 +169,50 @@ export default function AdminPendingUpdatesPage() {
           </table>
         </div>
       </div>
+
+      {selectedUpdate && (
+        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 rounded-t-2xl">
+              <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                <CheckSquare className="h-5 w-5 text-purple-600" /> Proposed Changes
+              </h2>
+              <button onClick={() => setSelectedUpdate(null)} className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition">
+                <XCircle className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto flex-1 bg-slate-50/30">
+              {renderDiff(
+                selectedUpdate.updateType === 'NGO' ? selectedUpdate.ngo :
+                selectedUpdate.updateType === 'COLLEGE' ? selectedUpdate.college :
+                selectedUpdate.problemStatement,
+                selectedUpdate.proposedData
+              )}
+            </div>
+            <div className="p-6 border-t border-slate-100 bg-slate-50/80 flex justify-end gap-3 rounded-b-2xl">
+              <button onClick={() => setSelectedUpdate(null)} className="px-4 py-2 font-bold text-slate-500 hover:text-slate-800 transition">Close</button>
+              <button 
+                onClick={() => { 
+                  handleReject(selectedUpdate.updateType, selectedUpdate.id); 
+                  setSelectedUpdate(null); 
+                }} 
+                className="px-5 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-bold transition"
+              >
+                Reject
+              </button>
+              <button 
+                onClick={() => { 
+                  handleApprove(selectedUpdate.updateType, selectedUpdate.id); 
+                  setSelectedUpdate(null); 
+                }} 
+                className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold shadow-md shadow-green-200 transition"
+              >
+                Approve Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

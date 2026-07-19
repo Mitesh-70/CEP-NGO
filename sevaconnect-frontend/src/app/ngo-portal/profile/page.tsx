@@ -107,12 +107,17 @@ export default function ProfilePage() {
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result as string;
-        handleSaveField("logoUrl", base64);
-      };
-      reader.readAsDataURL(file);
+      import("@/lib/api").then(({ auth }) => {
+        auth.uploadProfileImage(file).then((res) => {
+          if (res.success && res.profileImage) {
+            setProfileLogoUrl(res.profileImage);
+            // Also save to NGO profile for backward compatibility
+            handleSaveField("logoUrl", res.profileImage);
+          }
+        }).catch((err) => {
+          alert("Failed to upload image: " + err.message);
+        });
+      });
     }
   };
 
