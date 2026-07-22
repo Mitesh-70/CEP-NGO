@@ -40,15 +40,16 @@ enum ApplicationStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  role         Role
-  status       VerificationStatus @default(PENDING_VERIFICATION)
-  profileImage String?
-  ngo          Ngo?
-  college      College?
-  createdAt    DateTime @default(now())
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  passwordHash       String
+  role               Role
+  status             VerificationStatus @default(PENDING_VERIFICATION)
+  mustChangePassword Boolean            @default(true)
+  profileImage       String?
+  ngo                Ngo?
+  college            College?
+  createdAt          DateTime           @default(now())
 }
 
 model Ngo {
@@ -237,4 +238,114 @@ model AdminNotification {
   entityId   String
   read       Boolean  @default(false)
   createdAt  DateTime @default(now())
+}
+
+// ── Pending Registration Staging Tables ─────────────────────────────────────
+
+model PendingNgoRegistration {
+  id              String         @id @default(cuid())
+  status          ApprovalStatus @default(PENDING)
+  rejectionReason String?
+  reviewedAt      DateTime?
+  reviewedByAdminId String?
+
+  // Auth reference (used to create User on approval)
+  submittedEmail        String         @unique
+  passwordHash          String
+  encryptedTempPassword String?
+
+  // Email Audit Tracking
+  approvalEmailSent          Boolean   @default(false)
+  approvalEmailSentAt        DateTime?
+  approvalEmailFailureReason String?
+
+  // Step 1 — Organisation Information
+  ngoName             String
+  registrationNumber  String
+  estYear             String
+  orgType             String
+  areasOfWork         String[]
+  otherAreaOfWork     String?
+  officialEmail       String
+  panNumber           String?
+  website             String?
+  socialLinks         String?
+  logoUrl             String?
+
+  // Step 2 — Representative Information
+  repName         String
+  designation     String
+  repEmail        String
+  mobileNumber    String
+  officeAddress   String
+  city            String
+  state           String
+  pinCode         String
+
+  // Step 3 — Collaboration Preferences
+  communicationPreferences String[]
+  simultaneousCollab       String
+
+  // Step 4 — Consent & Declaration
+  consentTruth    Boolean
+  consentDisplay  Boolean
+  consentContact  Boolean
+  consentPrivacy  Boolean
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PendingCollegeRegistration {
+  id              String         @id @default(cuid())
+  status          ApprovalStatus @default(PENDING)
+  rejectionReason String?
+  reviewedAt      DateTime?
+  reviewedByAdminId String?
+
+  // Auth reference (used to create User on approval)
+  submittedEmail        String         @unique
+  passwordHash          String
+  encryptedTempPassword String?
+
+  // Email Audit Tracking
+  approvalEmailSent          Boolean   @default(false)
+  approvalEmailSentAt        DateTime?
+  approvalEmailFailureReason String?
+
+  // Step 1 — Institution Information
+  collegeName          String
+  institutionType      String
+  affiliatedUniversity String
+  estYear              String
+  departments          String[]
+  otherDepartment      String?
+  naacGrade            String?
+  nirfRanking          Int?
+  website              String
+  logoUrl              String?
+
+  // Step 2 — Representative Information
+  repName         String
+  designation     String
+  repEmail        String
+  mobileNumber    String
+  officeAddress   String
+  city            String
+  state           String
+  pinCode         String
+
+  // Step 3 — Collaboration Preferences
+  communicationPreferences String[]
+  simultaneousCollab       String
+  interdisciplinaryCollab  String
+
+  // Step 4 — Consent & Declaration
+  consentTruth    Boolean
+  consentDisplay  Boolean
+  consentContact  Boolean
+  consentPrivacy  Boolean
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

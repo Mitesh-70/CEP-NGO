@@ -17,6 +17,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth-guards';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { StorageService } from '../storage/storage.service';
@@ -70,6 +71,7 @@ export class AuthController {
     return {
       role: user.role,
       userId: user.id,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 
@@ -110,6 +112,25 @@ export class AuthController {
     return { success: true };
   }
 
+  // ── POST /auth/register-logo ──────────────────────────────────────────
+  @Post('register-logo')
+  @UseInterceptors(FileInterceptor('image'))
+  @ApiOperation({ summary: 'Upload logo for registration (unauthenticated)' })
+  async uploadRegisterLogo(
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('No image file provided');
+    }
+    
+    const result = await this.storageService.uploadImage(
+      file.buffer,
+      'ngo-logos',
+    );
+    
+    return { success: true, logoUrl: (result as any).secure_url };
+  }
+
   // ── POST /auth/profile-image ───────────────────────────────────────────
   @Post('profile-image')
   @UseGuards(JwtAuthGuard)
@@ -146,5 +167,17 @@ export class AuthController {
   me(@Req() req: Request) {
     const user = req.user as { userId: string; role: string };
     return this.authService.getMe(user.userId);
+  }
+
+  // ── POST /auth/change-password ─────────────────────────────────────────
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Update/change temporary password' })
+  changePassword(
+    @Req() req: Request,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    const user = req.user as { userId: string; role: string };
+    return this.authService.changePassword(user.userId, dto.newPassword);
   }
 }

@@ -24,6 +24,11 @@ export class StorageService {
   }
 
   async uploadImage(fileBuffer: Buffer, folder: string) {
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      throw new Error(
+        'Cloudinary credentials are not configured on the server. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in the backend .env file.',
+      );
+    }
     return new Promise((resolve, reject) => {
       console.log(`[StorageService] Uploading image to Cloudinary (folder: ${folder}, size: ${fileBuffer.length} bytes)`);
       const uploadStream = cloudinary.uploader.upload_stream(

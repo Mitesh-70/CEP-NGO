@@ -1,11 +1,19 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as ExcelJS from 'exceljs';
 import { ApprovalStatus } from '@prisma/client';
+import { EmailService } from '../email/email.service';
+import { EncryptionService } from '../auth/encryption.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(AdminService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private emailService: EmailService,
+    private encryptionService: EncryptionService,
+  ) {}
 
   // ── Stats & Dashboard ────────────────────────────────────────────────
   async getStats() {
@@ -27,12 +35,21 @@ export class AdminService {
     today.setHours(0, 0, 0, 0);
     const todaysRegistrations = await this.prisma.user.count({ where: { createdAt: { gte: today } } });
 
+    // Pending registration applications (staging tables)
+    const pendingNgoRegistrations = await this.prisma.pendingNgoRegistration.count({ where: { status: 'PENDING' } });
+    const pendingCollegeRegistrations = await this.prisma.pendingCollegeRegistration.count({ where: { status: 'PENDING' } });
+
     return {
       ngos: { total: totalNgos, pending: pendingNgos, approved: approvedNgos },
       colleges: { total: totalColleges, pending: pendingColleges, approved: approvedColleges },
       problemStatements: { total: totalPs, pending: pendingPs, approved: approvedPs },
       users: { total: totalUsers },
       todaysRegistrations,
+      pendingRegistrations: {
+        ngo: pendingNgoRegistrations,
+        college: pendingCollegeRegistrations,
+        total: pendingNgoRegistrations + pendingCollegeRegistrations,
+      },
     };
   }
 
@@ -402,4 +419,373 @@ export class AdminService {
   }
 
   // Same logic can be applied to exportColleges, exportProblemStatements...
+
+  // ── Pending NGO Registrations ─────────────────────────────────────────
+  async listPendingNgoRegistrations(status?: ApprovalStatus, search?: string, page = 1, limit = 20) {
+    const where: any = {};
+    if (status) where.status = status;
+    if (search) where.ngoName = { contains: search, mode: 'insensitive' };
+
+    const [data, total] = await Promise.all([
+      this.prisma.pendingNgoRegistration.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.pendingNgoRegistration.count({ where }),
+    ]);
+    return { data, total, page, limit };
+  }
+
+  async getPendingNgoRegistration(id: string) {
+    const record = await this.prisma.pendingNgoRegistration.findUnique({ where: { id } });
+    if (!record) throw new NotFoundException('Pending NGO registration not found');
+    return record;
+  }
+
+  async approvePendingNgoRegistration(id: string, adminId: string) {
+    // ── Step 1: Fetch pending record & verify status BEFORE transaction ──────
+    const pending = await this.getPendingNgoRegistration(id);
+    if (pending.status !== 'PENDING') {
+      throw new BadRequestException('This registration has already been reviewed');
+    }
+
+    // ── Step 2: Capture all data needed for email BEFORE deletion ────────────
+    const emailAddress = pending.submittedEmail;
+    const orgName = pending.ngoName;
+    const encryptedPwd = pending.encryptedTempPassword;
+
+    // ── Step 3: Prisma transaction — create User + Ngo + audit + notify + DELETE pending ──
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Re-verify status inside transaction to prevent concurrent approvals
+      const fresh = await tx.pendingNgoRegistration.findUnique({ where: { id } });
+      if (!fresh || fresh.status !== 'PENDING') {
+        throw new BadRequestException('This registration has already been reviewed by another admin');
+      }
+
+      // 1. Create live User record
+      const user = await tx.user.create({
+        data: {
+          email: fresh.submittedEmail,
+          passwordHash: fresh.passwordHash,
+          role: 'NGO_REP',
+          status: 'ACTIVE',
+          mustChangePassword: true,
+        },
+      });
+
+      // 2. Create live Ngo record with all submitted fields
+      const ngo = await tx.ngo.create({
+        data: {
+          repUserId: user.id,
+          name: fresh.ngoName,
+          registrationNumber: fresh.registrationNumber,
+          domainCategory: fresh.orgType || 'General',
+          approvalStatus: 'APPROVED',
+          extraFields: {
+            logoUrl: fresh.logoUrl,
+            estYear: fresh.estYear,
+            orgType: fresh.orgType,
+            areasOfWork: fresh.areasOfWork,
+            otherAreaOfWork: fresh.otherAreaOfWork,
+            officialEmail: fresh.officialEmail,
+            panNumber: fresh.panNumber,
+            website: fresh.website,
+            socialLinks: fresh.socialLinks,
+            repName: fresh.repName,
+            designation: fresh.designation,
+            repEmail: fresh.repEmail,
+            mobileNumber: fresh.mobileNumber,
+            officeAddress: fresh.officeAddress,
+            city: fresh.city,
+            state: fresh.state,
+            pinCode: fresh.pinCode,
+            communicationPreferences: fresh.communicationPreferences,
+            simultaneousCollab: fresh.simultaneousCollab,
+          } as any,
+        },
+      });
+
+      // 3. Audit log
+      await tx.adminAuditLog.create({
+        data: {
+          adminId,
+          action: 'APPROVE_PENDING_NGO_REGISTRATION',
+          entityType: 'PendingNgoRegistration',
+          entityId: id,
+          newVal: { ngoId: ngo.id, userId: user.id, ngoName: fresh.ngoName, email: fresh.submittedEmail } as any,
+        },
+      });
+
+      // 4. In-app notification for the new user
+      await tx.notification.create({
+        data: {
+          userId: user.id,
+          type: 'NGO_REGISTRATION_APPROVED',
+          title: 'Registration Approved!',
+          message: `Your NGO "${fresh.ngoName}" has been approved. You can now log in to SevaSaarthi.`,
+        },
+      });
+
+      // 5. DELETE the pending record — staging table is now clean
+      await tx.pendingNgoRegistration.delete({ where: { id } });
+
+      return { success: true, ngoId: ngo.id, userId: user.id };
+    });
+
+    this.logger.log(`NGO registration approved — pendingId=${id}, ngoId=${result.ngoId}, email=${emailAddress}`);
+
+    // ── Step 4: Send approval email using pre-captured data ─────────────────
+    let emailSent = false;
+    let emailError: string | undefined;
+
+    try {
+      const tempPassword = encryptedPwd
+        ? this.encryptionService.decryptPassword(encryptedPwd)
+        : '';
+
+      const emailResult = await this.emailService.sendApprovalEmail({
+        to: emailAddress,
+        orgName,
+        tempPassword,
+        role: 'NGO',
+      });
+
+      emailSent = emailResult.success;
+      emailError = emailResult.error;
+
+      if (emailResult.success) {
+        this.logger.log(`Approval email successfully sent to ${emailAddress}`);
+      } else {
+        this.logger.warn(`Approval email failed for ${emailAddress}: ${emailResult.error}`);
+      }
+    } catch (err: any) {
+      emailError = err.message;
+      this.logger.error(`Unexpected error sending approval email to ${emailAddress}: ${err.message}`, err.stack);
+    }
+
+    return {
+      ...result,
+      emailSent,
+      ...(emailError && { warning: `Registration approved successfully, but approval email could not be delivered: ${emailError}` }),
+    };
+  }
+
+  async rejectPendingNgoRegistration(id: string, adminId: string, reason: string) {
+    const pending = await this.getPendingNgoRegistration(id);
+    if (pending.status !== 'PENDING') {
+      throw new BadRequestException('This registration has already been reviewed');
+    }
+
+    // Keep rejected records for audit — only update status, do NOT delete
+    await this.prisma.pendingNgoRegistration.update({
+      where: { id },
+      data: {
+        status: 'REJECTED',
+        rejectionReason: reason,
+        reviewedAt: new Date(),
+        reviewedByAdminId: adminId,
+        // Clear sensitive encrypted password on rejection too
+        encryptedTempPassword: null,
+      },
+    });
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        adminId,
+        action: 'REJECT_PENDING_NGO_REGISTRATION',
+        entityType: 'PendingNgoRegistration',
+        entityId: id,
+        note: reason,
+      },
+    });
+
+    this.logger.log(`NGO registration rejected — pendingId=${id}, reason=${reason}`);
+    return { success: true, message: 'Registration rejected', reason };
+  }
+
+  // ── Pending College Registrations ─────────────────────────────────────
+  async listPendingCollegeRegistrations(status?: ApprovalStatus, search?: string, page = 1, limit = 20) {
+    const where: any = {};
+    if (status) where.status = status;
+    if (search) where.collegeName = { contains: search, mode: 'insensitive' };
+
+    const [data, total] = await Promise.all([
+      this.prisma.pendingCollegeRegistration.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.pendingCollegeRegistration.count({ where }),
+    ]);
+    return { data, total, page, limit };
+  }
+
+  async getPendingCollegeRegistration(id: string) {
+    const record = await this.prisma.pendingCollegeRegistration.findUnique({ where: { id } });
+    if (!record) throw new NotFoundException('Pending College registration not found');
+    return record;
+  }
+
+  async approvePendingCollegeRegistration(id: string, adminId: string) {
+    // ── Step 1: Fetch pending record & verify status BEFORE transaction ──────
+    const pending = await this.getPendingCollegeRegistration(id);
+    if (pending.status !== 'PENDING') {
+      throw new BadRequestException('This registration has already been reviewed');
+    }
+
+    // ── Step 2: Capture all data needed for email BEFORE deletion ────────────
+    const emailAddress = pending.submittedEmail;
+    const orgName = pending.collegeName;
+    const encryptedPwd = pending.encryptedTempPassword;
+
+    // ── Step 3: Prisma transaction — create User + College + audit + notify + DELETE pending ──
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Re-verify status inside transaction to prevent concurrent approvals
+      const fresh = await tx.pendingCollegeRegistration.findUnique({ where: { id } });
+      if (!fresh || fresh.status !== 'PENDING') {
+        throw new BadRequestException('This registration has already been reviewed by another admin');
+      }
+
+      // 1. Create live User record
+      const user = await tx.user.create({
+        data: {
+          email: fresh.submittedEmail,
+          passwordHash: fresh.passwordHash,
+          role: 'COLLEGE_REP',
+          status: 'ACTIVE',
+          mustChangePassword: true,
+        },
+      });
+
+      // 2. Create live College record with all submitted fields
+      const college = await tx.college.create({
+        data: {
+          repUserId: user.id,
+          name: fresh.collegeName,
+          affiliatedUniversity: fresh.affiliatedUniversity,
+          approvalStatus: 'APPROVED',
+          extraFields: {
+            logoUrl: fresh.logoUrl,
+            institutionType: fresh.institutionType,
+            estYear: fresh.estYear,
+            departments: fresh.departments,
+            otherDepartment: fresh.otherDepartment,
+            naacGrade: fresh.naacGrade,
+            nirfRanking: fresh.nirfRanking,
+            website: fresh.website,
+            repName: fresh.repName,
+            designation: fresh.designation,
+            repEmail: fresh.repEmail,
+            mobileNumber: fresh.mobileNumber,
+            officeAddress: fresh.officeAddress,
+            city: fresh.city,
+            state: fresh.state,
+            pinCode: fresh.pinCode,
+            communicationPreferences: fresh.communicationPreferences,
+            simultaneousCollab: fresh.simultaneousCollab,
+            interdisciplinaryCollab: fresh.interdisciplinaryCollab,
+          } as any,
+        },
+      });
+
+      // 3. Audit log
+      await tx.adminAuditLog.create({
+        data: {
+          adminId,
+          action: 'APPROVE_PENDING_COLLEGE_REGISTRATION',
+          entityType: 'PendingCollegeRegistration',
+          entityId: id,
+          newVal: { collegeId: college.id, userId: user.id, collegeName: fresh.collegeName, email: fresh.submittedEmail } as any,
+        },
+      });
+
+      // 4. In-app notification for the new user
+      await tx.notification.create({
+        data: {
+          userId: user.id,
+          type: 'COLLEGE_REGISTRATION_APPROVED',
+          title: 'Registration Approved!',
+          message: `Your institution "${fresh.collegeName}" has been approved. You can now log in to SevaSaarthi.`,
+        },
+      });
+
+      // 5. DELETE the pending record — staging table is now clean
+      await tx.pendingCollegeRegistration.delete({ where: { id } });
+
+      return { success: true, collegeId: college.id, userId: user.id };
+    });
+
+    this.logger.log(`College registration approved — pendingId=${id}, collegeId=${result.collegeId}, email=${emailAddress}`);
+
+    // ── Step 4: Send approval email using pre-captured data ─────────────────
+    let emailSent = false;
+    let emailError: string | undefined;
+
+    try {
+      const tempPassword = encryptedPwd
+        ? this.encryptionService.decryptPassword(encryptedPwd)
+        : '';
+
+      const emailResult = await this.emailService.sendApprovalEmail({
+        to: emailAddress,
+        orgName,
+        tempPassword,
+        role: 'COLLEGE',
+      });
+
+      emailSent = emailResult.success;
+      emailError = emailResult.error;
+
+      if (emailResult.success) {
+        this.logger.log(`Approval email successfully sent to ${emailAddress}`);
+      } else {
+        this.logger.warn(`Approval email failed for ${emailAddress}: ${emailResult.error}`);
+      }
+    } catch (err: any) {
+      emailError = err.message;
+      this.logger.error(`Unexpected error sending approval email to ${emailAddress}: ${err.message}`, err.stack);
+    }
+
+    return {
+      ...result,
+      emailSent,
+      ...(emailError && { warning: `Registration approved successfully, but approval email could not be delivered: ${emailError}` }),
+    };
+  }
+
+  async rejectPendingCollegeRegistration(id: string, adminId: string, reason: string) {
+    const pending = await this.getPendingCollegeRegistration(id);
+    if (pending.status !== 'PENDING') {
+      throw new BadRequestException('This registration has already been reviewed');
+    }
+
+    // Keep rejected records for audit — only update status, do NOT delete
+    await this.prisma.pendingCollegeRegistration.update({
+      where: { id },
+      data: {
+        status: 'REJECTED',
+        rejectionReason: reason,
+        reviewedAt: new Date(),
+        reviewedByAdminId: adminId,
+        // Clear sensitive encrypted password on rejection too
+        encryptedTempPassword: null,
+      },
+    });
+
+    await this.prisma.adminAuditLog.create({
+      data: {
+        adminId,
+        action: 'REJECT_PENDING_COLLEGE_REGISTRATION',
+        entityType: 'PendingCollegeRegistration',
+        entityId: id,
+        note: reason,
+      },
+    });
+
+    this.logger.log(`College registration rejected — pendingId=${id}, reason=${reason}`);
+    return { success: true, message: 'Registration rejected', reason };
+  }
 }

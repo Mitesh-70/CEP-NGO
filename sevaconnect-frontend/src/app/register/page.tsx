@@ -1,394 +1,160 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  Building2,
-  Leaf,
-  ChevronRight,
-} from "lucide-react";
-import { auth } from "@/lib/api";
+import { ChevronRight } from "lucide-react";
 
-type Role = "NGO_REP" | "COLLEGE_REP";
-
-export default function RegisterPage() {
-  const router = useRouter();
-
-  const [role, setRole] = useState<Role>("NGO_REP");
-  const [step, setStep] = useState<1 | 2>(1);
-
-  // Step 1 — account fields
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
-  // Step 2 — profile fields (NGO)
-  const [ngoName, setNgoName] = useState("");
-  const [registrationNumber, setRegistrationNumber] = useState("");
-  const [domainCategory, setDomainCategory] = useState("Environment");
-
-  // Step 2 — profile fields (College)
-  const [collegeName, setCollegeName] = useState("");
-  const [affiliatedUniversity, setAffiliatedUniversity] = useState("");
-
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-
-  const ngoDomains = [
-    "Environment",
-    "Education",
-    "Health",
-    "Women Empowerment",
-    "Rural Development",
-    "Child Welfare",
-    "Livelihood",
-    "Others",
-  ];
-
-  // ── Step 1 validation & advance ────────────────────────────────────────
-  const handleStep1 = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    setStep(2);
-  };
-
-  // ── Final submit ────────────────────────────────────────────────────────
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-
-    try {
-      await auth.register({
-        email: email.trim(),
-        password,
-        role,
-        ...(role === "NGO_REP"
-          ? { ngoName, registrationNumber, domainCategory }
-          : { collegeName, affiliatedUniversity }),
-      });
-      setSuccess(true);
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Registration failed. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ── Success screen ──────────────────────────────────────────────────────
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4faf4] p-6 font-sans">
-        <div className="bg-white rounded-3xl shadow-xl border border-slate-100 max-w-md w-full p-10 text-center">
-          <div className="h-16 w-16 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-5">
-            <Leaf className="h-8 w-8 text-green-600" />
-          </div>
-          <h2 className="text-2xl font-extrabold text-gray-900">You&apos;re registered!</h2>
-          <p className="text-sm text-gray-500 mt-2 mb-6 leading-relaxed">
-            Your {role === "NGO_REP" ? "NGO" : "College"} account has been created
-            successfully. You can now log in.
-          </p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full py-3.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl transition-all cursor-pointer"
-          >
-            Go to Login
-          </button>
-        </div>
-      </div>
-    );
-  }
-
+export default function RegisterSelectionPage() {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 md:p-8 bg-[#f4faf4] font-sans">
-      <div className="w-full max-w-[1000px] min-h-[600px] bg-white rounded-[32px] overflow-hidden shadow-[0_20px_50px_-15px_rgba(0,0,0,0.06)] flex flex-col md:flex-row border border-slate-100">
+    <div className="min-h-screen w-full flex flex-col bg-[#f4faf4] font-sans relative overflow-hidden">
+      {/* Decorative leaf SVGs in corners */}
+      <div className="absolute top-0 right-0 w-80 h-80 opacity-25 pointer-events-none select-none z-0">
+        <svg viewBox="0 0 100 100" fill="currentColor" className="text-green-800 w-full h-full transform translate-x-12 -translate-y-12">
+          {/* Leaf 1 */}
+          <path d="M10,90 Q40,60 80,10 Q50,45 10,90 Z" />
+          {/* Leaf 2 */}
+          <path d="M25,75 Q55,50 85,25 Q55,40 25,75 Z" />
+          {/* Leaf 3 */}
+          <path d="M40,60 Q70,40 90,35 Q65,45 40,60 Z" />
+        </svg>
+      </div>
+      <div className="absolute bottom-0 left-0 w-80 h-80 opacity-25 pointer-events-none select-none z-0">
+        <svg viewBox="0 0 100 100" fill="currentColor" className="text-green-800 w-full h-full transform -translate-x-12 translate-y-12 rotate-180">
+          {/* Leaf 1 */}
+          <path d="M10,90 Q40,60 80,10 Q50,45 10,90 Z" />
+          {/* Leaf 2 */}
+          <path d="M25,75 Q55,50 85,25 Q55,40 25,75 Z" />
+          {/* Leaf 3 */}
+          <path d="M40,60 Q70,40 90,35 Q65,45 40,60 Z" />
+        </svg>
+      </div>
 
-        {/* ── Left Panel ──────────────────────────────────────────────── */}
-        <div className="hidden md:flex md:w-1/2 bg-[#f4faf4] flex-col justify-between p-10 md:p-12 relative overflow-hidden border-r border-slate-100/50">
-          <div>
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="h-10 w-10 overflow-hidden shrink-0">
-                <img
-                  src="/images-website/logo.png"
-                  alt="SevaSaarthi"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <span className="text-xl font-bold text-gray-900 tracking-tight">
-                Seva<span className="text-green-700">Saarthi</span>
-              </span>
-            </Link>
-
-            <div className="mt-14">
-              <h1 className="text-[36px] font-extrabold text-gray-900 leading-tight">
-                Join as an NGO or College
-              </h1>
-              <p className="text-[15px] text-gray-500 mt-3 leading-relaxed max-w-[320px]">
-                Create your account and start collaborating on community
-                problem statements.
-              </p>
-            </div>
-
-            {/* Role picker (left panel visual) */}
-            <div className="mt-10 space-y-3">
-              {(["NGO_REP", "COLLEGE_REP"] as const).map((r) => (
-                <button
-                  key={r}
-                  onClick={() => { setRole(r); setStep(1); setError(null); }}
-                  className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                    role === r
-                      ? "border-green-600 bg-green-50"
-                      : "border-slate-200 bg-white hover:border-green-300"
-                  }`}
-                >
-                  <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    role === r ? "bg-green-600 text-white" : "bg-slate-100 text-slate-500"
-                  }`}>
-                    {r === "NGO_REP" ? (
-                      <Leaf className="h-5 w-5" />
-                    ) : (
-                      <Building2 className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="text-left">
-                    <p className={`text-sm font-bold ${role === r ? "text-green-800" : "text-gray-700"}`}>
-                      {r === "NGO_REP" ? "NGO Representative" : "College Representative"}
-                    </p>
-                    <p className="text-xs text-gray-400 font-medium mt-0.5">
-                      {r === "NGO_REP"
-                        ? "Post problem statements, manage applications"
-                        : "Browse & apply for NGO problem statements"}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-auto h-[200px] w-full relative overflow-hidden origin-bottom translate-y-[20px] scale-[1.08]">
+      {/* Header with Logo */}
+      <header className="p-6 md:p-8 z-10 w-full max-w-7xl mx-auto flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+          <div className="h-10 w-10 overflow-hidden shrink-0">
             <img
-              src="/images-website/home.png"
-              alt="Illustration"
-              className="absolute bottom-0 left-0 w-full h-full object-contain object-bottom pointer-events-none select-none"
+              src="/images-website/logo.png"
+              alt="SevaSaarthi"
+              className="w-full h-full object-contain"
             />
           </div>
-        </div>
+          <span className="text-xl font-bold text-gray-900 tracking-tight">
+            Seva<span className="text-green-700">Saarthi</span>
+          </span>
+        </Link>
+      </header>
 
-        {/* ── Right Panel: Form ────────────────────────────────────────── */}
-        <div className="w-full md:w-1/2 flex flex-col justify-center px-6 py-12 md:px-14 bg-white">
-          <div className="w-full max-w-[400px] mx-auto">
-
-            {/* Step indicator */}
-            <div className="flex items-center gap-2 mb-7">
-              <div className={`h-2 flex-1 rounded-full transition-all ${step >= 1 ? "bg-green-600" : "bg-slate-200"}`} />
-              <div className={`h-2 flex-1 rounded-full transition-all ${step >= 2 ? "bg-green-600" : "bg-slate-200"}`} />
-            </div>
-
-            <h2 className="text-2xl font-extrabold text-gray-900 leading-tight">
-              {step === 1 ? "Create your account" : `Your ${role === "NGO_REP" ? "NGO" : "College"} details`}
-            </h2>
-            <p className="text-sm text-gray-500 mt-1.5 mb-7">
-              {step === 1
-                ? "Step 1 of 2 — Account credentials"
-                : "Step 2 of 2 — Organisation information"}
-            </p>
-
-            {/* ── STEP 1 FORM ─────────────────────────────────────────── */}
-            {step === 1 && (
-              <form onSubmit={handleStep1} className="space-y-4">
-                {/* Mobile role picker */}
-                <div className="flex md:hidden gap-2 mb-2">
-                  {(["NGO_REP", "COLLEGE_REP"] as const).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRole(r)}
-                      className={`flex-1 py-2 rounded-xl text-xs font-bold border-2 transition cursor-pointer ${
-                        role === r
-                          ? "border-green-600 bg-green-50 text-green-700"
-                          : "border-slate-200 text-gray-500"
-                      }`}
-                    >
-                      {r === "NGO_REP" ? "NGO Rep" : "College Rep"}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Email */}
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
-                    <Mail className="h-5 w-5" />
-                  </span>
-                  <input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address"
-                    className="w-full text-sm py-3.5 pl-12 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                  />
-                </div>
-
-                {/* Password */}
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
-                    <Lock className="h-5 w-5" />
-                  </span>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password (min 6 characters)"
-                    className="w-full text-sm py-3.5 pl-12 pr-12 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-gray-600 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
-
-                {/* Confirm Password */}
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
-                    <Lock className="h-5 w-5" />
-                  </span>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm password"
-                    className="w-full text-sm py-3.5 pl-12 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                  />
-                </div>
-
-                {error && (
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-[13px] text-red-600 font-medium animate-in fade-in duration-200">
-                    {error}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full py-3.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  Continue <ChevronRight className="h-4 w-4" />
-                </button>
-              </form>
-            )}
-
-            {/* ── STEP 2 FORM ─────────────────────────────────────────── */}
-            {step === 2 && (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {role === "NGO_REP" ? (
-                  <>
-                    <input
-                      type="text"
-                      required
-                      value={ngoName}
-                      onChange={(e) => setNgoName(e.target.value)}
-                      placeholder="NGO Name *"
-                      className="w-full text-sm py-3.5 px-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                    />
-                    <input
-                      type="text"
-                      value={registrationNumber}
-                      onChange={(e) => setRegistrationNumber(e.target.value)}
-                      placeholder="Registration Number (optional)"
-                      className="w-full text-sm py-3.5 px-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                    />
-                    <select
-                      value={domainCategory}
-                      onChange={(e) => setDomainCategory(e.target.value)}
-                      className="w-full text-sm py-3.5 px-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] transition-all text-slate-700 bg-white"
-                    >
-                      {ngoDomains.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
-                  </>
-                ) : (
-                  <>
-                    <input
-                      type="text"
-                      required
-                      value={collegeName}
-                      onChange={(e) => setCollegeName(e.target.value)}
-                      placeholder="College / University Name *"
-                      className="w-full text-sm py-3.5 px-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                    />
-                    <input
-                      type="text"
-                      value={affiliatedUniversity}
-                      onChange={(e) => setAffiliatedUniversity(e.target.value)}
-                      placeholder="Affiliated University (optional)"
-                      className="w-full text-sm py-3.5 px-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#15803D] focus:ring-4 focus:ring-green-700/5 transition-all text-slate-800 bg-white placeholder-slate-400"
-                    />
-                  </>
-                )}
-
-                {error && (
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-[13px] text-red-600 font-medium animate-in fade-in duration-200">
-                    {error}
-                  </div>
-                )}
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => { setStep(1); setError(null); }}
-                    className="flex-1 py-3.5 border border-slate-200 text-gray-700 font-semibold rounded-xl hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 py-3.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-                  >
-                    {loading ? (
-                      <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    ) : (
-                      "Create Account"
-                    )}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <p className="text-[14px] text-gray-600 text-center font-medium mt-6">
-              Already have an account?{" "}
-              <Link href="/login" className="text-[#15803D] font-bold hover:underline">
-                Login here
-              </Link>
-            </p>
+      {/* Main Selection Area */}
+      <main className="flex-1 flex flex-col items-center justify-center px-4 md:px-8 py-10 z-10 max-w-5xl mx-auto w-full">
+        {/* Main Headings */}
+        <div className="text-center mb-10 max-w-2xl">
+          <h1 className="text-4xl md:text-5xl font-black text-gray-900 tracking-tight leading-tight">
+            Join <span className="text-green-700">SevaSaarthi</span>
+          </h1>
+          <p className="text-sm md:text-base text-gray-500 font-medium mt-4 leading-relaxed">
+            Register as an NGO or College/Institute to connect, collaborate and create meaningful impact together.
+          </p>
+          
+          <div className="mt-8 flex flex-col items-center">
+            <span className="text-sm md:text-base font-bold text-gray-800 tracking-wide">
+              Who would you like to register as?
+            </span>
+            <div className="w-12 h-1 bg-green-600 rounded-full mt-2.5" />
           </div>
         </div>
-      </div>
+
+        {/* Selection Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl mb-10">
+          {/* NGO Representative Card */}
+          <Link
+            href="/register/ngo"
+            className="bg-white rounded-[32px] border border-slate-100 p-8 md:p-10 flex flex-col items-center text-center shadow-[0_15px_45px_-10px_rgba(0,0,0,0.03)] hover:shadow-[0_25px_55px_-10px_rgba(0,0,0,0.07)] hover:border-green-600/30 transition-all duration-300 hover:scale-[1.02] active:scale-[0.99] focus:outline-none focus:ring-4 focus:ring-green-700/10 group cursor-pointer"
+          >
+            {/* Custom NGO SVG (house + flag + leaf) */}
+            <div className="h-24 w-24 rounded-full bg-[#EAF7EC] flex items-center justify-center mb-6 group-hover:scale-105 transition-transform duration-300">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* House body */}
+                <path d="M12 22V38C12 39.1046 12.8954 40 14 40H30C30.6 40 31.5 39.5 31.8 39L33.5 36.5C34.2 35.5 35.5 35 36.8 35H38C39.1046 35 40 34.1046 40 33V22L26 12L12 22Z" fill="#15803D" />
+                {/* Windows */}
+                <rect x="16" y="24" width="4" height="4" rx="1" fill="#EAF7EC" />
+                <rect x="24" y="24" width="4" height="4" rx="1" fill="#EAF7EC" />
+                <rect x="16" y="32" width="4" height="4" rx="1" fill="#EAF7EC" />
+                {/* Flag */}
+                <path d="M25.5 12V4H34L31 8L34 12H25.5Z" fill="#15803D" />
+                <path d="M25.5 12V4" stroke="#15803D" strokeWidth="2" strokeLinecap="round" />
+                {/* Leaf (drawn over bottom right) */}
+                <path d="M30 40C30 31 38 27 41 27C41 27 42 35 34 40C32.5 40.9 31.2 40.5 30 40Z" fill="#22C55E" stroke="#EAF7EC" strokeWidth="2" />
+                <path d="M32 38C35 35 37 32 39.5 29" stroke="#EAF7EC" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </div>
+
+            <h2 className="text-xl md:text-2xl font-black text-gray-900 mb-3 group-hover:text-green-800 transition-colors">
+              NGO Representative
+            </h2>
+            
+            <p className="text-[13px] md:text-sm text-gray-400 font-medium leading-relaxed max-w-[280px] mb-8 flex-grow">
+              Register your organization, share problem statements and collaborate with academia.
+            </p>
+
+            <div className="w-full py-3.5 bg-[#15803D] group-hover:bg-[#116932] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm">
+              Register as NGO <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </Link>
+
+          {/* College / Institute Representative Card */}
+          <Link
+            href="/register/college"
+            className="bg-white rounded-[32px] border border-slate-100 p-8 md:p-10 flex flex-col items-center text-center shadow-[0_15px_45px_-10px_rgba(0,0,0,0.03)] hover:shadow-[0_25px_55px_-10px_rgba(0,0,0,0.07)] hover:border-green-600/30 transition-all duration-300 hover:scale-[1.02] active:scale-[0.99] focus:outline-none focus:ring-4 focus:ring-green-700/10 group cursor-pointer"
+          >
+            {/* Custom College SVG (temple/building + graduation cap) */}
+            <div className="h-24 w-24 rounded-full bg-[#EAF7EC] flex items-center justify-center mb-6 group-hover:scale-105 transition-transform duration-300">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Temple roof */}
+                <path d="M8 18L24 10L40 18H8Z" fill="#15803D" />
+                {/* Columns */}
+                <rect x="12" y="22" width="4" height="12" rx="1" fill="#15803D" />
+                <rect x="22" y="22" width="4" height="12" rx="1" fill="#15803D" />
+                <rect x="32" y="22" width="4" height="12" rx="1" fill="#15803D" />
+                {/* Base */}
+                <path d="M6 34H42C43.1046 34 44 34.8954 44 36V37C44 37.5523 43.5523 38 43 38H5C4.44772 38 4 37.5523 4 37V36C4 34.8954 4.89543 34 6 34Z" fill="#15803D" />
+                {/* Graduation cap */}
+                <path d="M32 23L40 19L48 23L40 27L32 23Z" fill="#22C55E" stroke="#EAF7EC" strokeWidth="1.5" />
+                <path d="M35 24.5V28C35 30 38 31 40 31C42 31 45 30 45 28V24.5" fill="#22C55E" stroke="#EAF7EC" strokeWidth="1.5" />
+                <path d="M44 21V26" stroke="#22C55E" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </div>
+
+            <h2 className="text-xl md:text-2xl font-black text-gray-900 mb-3 group-hover:text-green-800 transition-colors">
+              College / Institute Representative
+            </h2>
+            
+            <p className="text-[13px] md:text-sm text-gray-400 font-medium leading-relaxed max-w-[280px] mb-8 flex-grow">
+              Register your college or institute, explore opportunities and work with NGOs.
+            </p>
+
+            <div className="w-full py-3.5 bg-[#15803D] group-hover:bg-[#116932] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-sm">
+              Register as College / Institute <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </Link>
+        </div>
+
+        {/* Bottom Illustration */}
+        <div className="w-full max-w-[500px] mb-8 select-none pointer-events-none">
+          <img
+            src="/images-website/home.png"
+            alt="Illustration of community team work"
+            className="w-full h-auto object-contain"
+          />
+        </div>
+
+        {/* Already have an account */}
+        <p className="text-[14px] text-gray-500 text-center font-bold tracking-wide">
+          Already have an account?{" "}
+          <Link href="/login" className="text-green-700 hover:text-green-800 hover:underline transition-colors ml-1">
+            Login here
+          </Link>
+        </p>
+      </main>
     </div>
   );
 }

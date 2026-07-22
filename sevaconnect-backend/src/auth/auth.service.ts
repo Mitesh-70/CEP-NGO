@@ -8,12 +8,14 @@ import * as argon2 from 'argon2';
 import ms, { StringValue } from 'ms';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
+import { EncryptionService } from './encryption.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
+    private encryptionService: EncryptionService,
   ) {}
 
   // ── Validate credentials ──────────────────────────────────────────────
@@ -53,60 +55,135 @@ export class AuthService {
 
   // ── Register ──────────────────────────────────────────────────────────
   async register(dto: RegisterDto) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-    if (existing) {
-      throw new ConflictException('An account with this email already exists');
+    // Check for duplicate email across all tables
+    const [existingUser, existingNgoPending, existingCollegePending] =
+      await Promise.all([
+        this.prisma.user.findUnique({ where: { email: dto.email } }),
+        this.prisma.pendingNgoRegistration.findUnique({ where: { submittedEmail: dto.email } }),
+        this.prisma.pendingCollegeRegistration.findUnique({ where: { submittedEmail: dto.email } }),
+      ]);
+
+    if (existingUser || existingNgoPending || existingCollegePending) {
+      throw new ConflictException('An account with this email already exists or is pending review');
     }
 
     const passwordHash = await argon2.hash(dto.password);
+    const encryptedTempPassword = this.encryptionService.encryptPassword(dto.password);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        passwordHash,
-        role: dto.role,
-        status: 'PENDING_VERIFICATION',
-      },
-    });
-
-    let entityId = '';
+    let pendingId: string;
 
     if (dto.role === 'NGO_REP') {
-      const ngo = await this.prisma.ngo.create({
+      const pending = await this.prisma.pendingNgoRegistration.create({
         data: {
-          repUserId: user.id,
-          name: dto.ngoName?.trim() || 'Unnamed NGO',
+          submittedEmail: dto.email,
+          passwordHash,
+          encryptedTempPassword,
+
+          // Step 1 — Organisation Information
+          ngoName: dto.ngoName?.trim() || '',
           registrationNumber: dto.registrationNumber?.trim() || '',
-          domainCategory: dto.domainCategory?.trim() || 'General',
+          estYear: dto.estYear?.trim() || '',
+          orgType: dto.orgType?.trim() || '',
+          areasOfWork: dto.areasOfWork ?? [],
+          otherAreaOfWork: dto.otherAreaOfWork?.trim() || null,
+          officialEmail: dto.officialEmail?.trim() || dto.email,
+          panNumber: dto.panNumber?.trim() || null,
+          website: dto.website?.trim() || null,
+          socialLinks: dto.socialLinks?.trim() || null,
+          logoUrl: dto.logoUrl?.trim() || null,
+
+          // Step 2 — Representative Information
+          repName: dto.repName?.trim() || '',
+          designation: dto.designation?.trim() || '',
+          repEmail: dto.repEmail?.trim() || dto.email,
+          mobileNumber: dto.mobileNumber?.trim() || '',
+          officeAddress: dto.officeAddress?.trim() || '',
+          city: dto.city?.trim() || '',
+          state: dto.state?.trim() || '',
+          pinCode: dto.pinCode?.trim() || '',
+
+          // Step 3 — Collaboration Preferences
+          communicationPreferences: dto.communicationPreferences ?? [],
+          simultaneousCollab: dto.simultaneousCollab?.trim() || '',
+
+          // Step 4 — Consents
+          consentTruth: dto.consentTruth ?? false,
+          consentDisplay: dto.consentDisplay ?? false,
+          consentContact: dto.consentContact ?? false,
+          consentPrivacy: dto.consentPrivacy ?? false,
         },
       });
-      entityId = ngo.id;
-    } else {
-      const college = await this.prisma.college.create({
+      pendingId = pending.id;
+
+      await this.prisma.adminNotification.create({
         data: {
-          repUserId: user.id,
-          name: dto.collegeName?.trim() || 'Unnamed College',
-          affiliatedUniversity: dto.affiliatedUniversity?.trim() || '',
+          type: 'NGO_REGISTRATION_PENDING',
+          title: 'New NGO Registration Awaiting Review',
+          message: `${dto.ngoName ?? dto.email} has submitted a registration application.`,
+          entityType: 'PendingNgoRegistration',
+          entityId: pendingId,
         },
       });
-      entityId = college.id;
+    } else {
+      const pending = await this.prisma.pendingCollegeRegistration.create({
+        data: {
+          submittedEmail: dto.email,
+          passwordHash,
+          encryptedTempPassword,
+
+          // Step 1 — Institution Information
+          collegeName: dto.collegeName?.trim() || '',
+          institutionType: dto.institutionType?.trim() || '',
+          affiliatedUniversity: dto.affiliatedUniversity?.trim() || '',
+          estYear: dto.estYear?.trim() || '',
+          departments: dto.departments ?? [],
+          otherDepartment: dto.otherDepartment?.trim() || null,
+          naacGrade: dto.naacGrade?.trim() || null,
+          nirfRanking: dto.nirfRanking ?? null,
+          website: dto.website?.trim() || '',
+          logoUrl: dto.logoUrl?.trim() || null,
+
+          // Step 2 — Representative Information
+          repName: dto.repName?.trim() || '',
+          designation: dto.designation?.trim() || '',
+          repEmail: dto.repEmail?.trim() || dto.email,
+          mobileNumber: dto.mobileNumber?.trim() || '',
+          officeAddress: dto.officeAddress?.trim() || '',
+          city: dto.city?.trim() || '',
+          state: dto.state?.trim() || '',
+          pinCode: dto.pinCode?.trim() || '',
+
+          // Step 3 — Collaboration Preferences
+          communicationPreferences: dto.communicationPreferences ?? [],
+          simultaneousCollab: dto.simultaneousCollab?.trim() || '',
+          interdisciplinaryCollab: dto.interdisciplinaryCollab?.trim() || '',
+
+          // Step 4 — Consents
+          consentTruth: dto.consentTruth ?? false,
+          consentDisplay: dto.consentDisplay ?? false,
+          consentContact: dto.consentContact ?? false,
+          consentPrivacy: dto.consentPrivacy ?? false,
+        },
+      });
+      pendingId = pending.id;
+
+      await this.prisma.adminNotification.create({
+        data: {
+          type: 'COLLEGE_REGISTRATION_PENDING',
+          title: 'New College Registration Awaiting Review',
+          message: `${dto.collegeName ?? dto.email} has submitted a registration application.`,
+          entityType: 'PendingCollegeRegistration',
+          entityId: pendingId,
+        },
+      });
     }
 
-    await this.prisma.adminNotification.create({
-      data: {
-        type: dto.role === 'NGO_REP' ? 'NGO_REGISTERED' : 'COLLEGE_REGISTERED',
-        title: `New ${dto.role === 'NGO_REP' ? 'NGO' : 'College'} Registration`,
-        message: `${dto.email} has registered and is awaiting approval.`,
-        entityType: dto.role === 'NGO_REP' ? 'Ngo' : 'College',
-        entityId: entityId,
-      }
-    });
+    console.log(`[AuthService] Registration submitted — type=${dto.role}, pendingId=${pendingId}`);
 
     return {
       success: true,
-      message: 'Registration successful. You can now log in.',
+      message:
+        'Registration submitted successfully. Your application is now under admin review. You will be notified via email once approved.',
     };
   }
 
@@ -127,6 +204,7 @@ export class AuthService {
       ngoId: user.ngo?.id ?? null,
       collegeId: user.college?.id ?? null,
       profileImage: user.profileImage,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 
@@ -165,5 +243,17 @@ export class AuthService {
       data: { profileImage: profileImageUrl },
       select: { profileImage: true },
     });
+  }
+
+  async changePassword(userId: string, newPassword: string) {
+    const passwordHash = await argon2.hash(newPassword);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        mustChangePassword: false,
+      },
+    });
+    return { success: true, message: 'Password updated successfully.' };
   }
 }

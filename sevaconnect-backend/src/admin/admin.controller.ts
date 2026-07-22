@@ -156,4 +156,55 @@ export class AdminController {
   rejectPendingUpdate(@Param('type') type: 'NGO' | 'COLLEGE' | 'PS', @Param('id') id: string, @Body('reason') reason: string, @Req() req: any) {
     return this.adminService.rejectPendingUpdate(type, id, req.user.userId, reason);
   }
+
+  // ── Pending Registration Endpoints ─────────────────────────────────────
+  @Get('pending-registrations/ngo')
+  listPendingNgoRegistrations(
+    @Query('status') status?: ApprovalStatus,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listPendingNgoRegistrations(status, search, Number(page || 1), Number(limit || 20));
+  }
+
+  @Get('pending-registrations/ngo/:id')
+  getPendingNgoRegistration(@Param('id') id: string) {
+    return this.adminService.getPendingNgoRegistration(id);
+  }
+
+  @Patch('pending-registrations/ngo/:id/approve')
+  approvePendingNgoRegistration(@Param('id') id: string, @Req() req: any) {
+    return this.adminService.approvePendingNgoRegistration(id, req.user.userId);
+  }
+
+  @Patch('pending-registrations/ngo/:id/reject')
+  rejectPendingNgoRegistration(@Param('id') id: string, @Body('reason') reason: string, @Req() req: any) {
+    return this.adminService.rejectPendingNgoRegistration(id, req.user.userId, reason);
+  }
+
+  @Get('pending-registrations/college')
+  listPendingCollegeRegistrations(
+    @Query('status') status?: ApprovalStatus,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listPendingCollegeRegistrations(status, search, Number(page || 1), Number(limit || 20));
+  }
+
+  @Get('pending-registrations/college/:id')
+  getPendingCollegeRegistration(@Param('id') id: string) {
+    return this.adminService.getPendingCollegeRegistration(id);
+  }
+
+  @Patch('pending-registrations/college/:id/approve')
+  approvePendingCollegeRegistration(@Param('id') id: string, @Req() req: any) {
+    return this.adminService.approvePendingCollegeRegistration(id, req.user.userId);
+  }
+
+  @Patch('pending-registrations/college/:id/reject')
+  rejectPendingCollegeRegistration(@Param('id') id: string, @Body('reason') reason: string, @Req() req: any) {
+    return this.adminService.rejectPendingCollegeRegistration(id, req.user.userId, reason);
+  }
 }

@@ -128,16 +128,7 @@ export const auth = {
       body: JSON.stringify({ email, password }),
     }),
 
-  register: (payload: {
-    email: string;
-    password: string;
-    role: 'NGO_REP' | 'COLLEGE_REP';
-    ngoName?: string;
-    registrationNumber?: string;
-    domainCategory?: string;
-    collegeName?: string;
-    affiliatedUniversity?: string;
-  }) =>
+  register: (payload: Record<string, any>) =>
     apiFetch<{ success: boolean; message: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -152,6 +143,15 @@ export const auth = {
     const formData = new FormData();
     formData.append('image', file);
     return apiFetch<{ success: boolean; profileImage: string }>('/api/auth/profile-image', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  uploadRegisterLogo: (file: File) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return apiFetch<{ success: boolean; logoUrl: string }>('/api/auth/register-logo', {
       method: 'POST',
       body: formData,
     });
@@ -484,5 +484,22 @@ export const admin = {
   },
   approvePendingUpdate: (type: string, id: string) => apiFetch<any>(`/api/admin/pending-updates/${type}/${id}/approve`, { method: 'PATCH' }),
   rejectPendingUpdate: (type: string, id: string, reason: string) => apiFetch<any>(`/api/admin/pending-updates/${type}/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+
+  // Pending Registration Applications
+  getPendingNgoRegistrations: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/pending-registrations/ngo?${q}`);
+  },
+  getPendingNgoRegistration: (id: string) => apiFetch<any>(`/api/admin/pending-registrations/ngo/${id}`),
+  approvePendingNgoRegistration: (id: string) => apiFetch<any>(`/api/admin/pending-registrations/ngo/${id}/approve`, { method: 'PATCH' }),
+  rejectPendingNgoRegistration: (id: string, reason: string) => apiFetch<any>(`/api/admin/pending-registrations/ngo/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+
+  getPendingCollegeRegistrations: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/pending-registrations/college?${q}`);
+  },
+  getPendingCollegeRegistration: (id: string) => apiFetch<any>(`/api/admin/pending-registrations/college/${id}`),
+  approvePendingCollegeRegistration: (id: string) => apiFetch<any>(`/api/admin/pending-registrations/college/${id}/approve`, { method: 'PATCH' }),
+  rejectPendingCollegeRegistration: (id: string, reason: string) => apiFetch<any>(`/api/admin/pending-registrations/college/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
 };
 

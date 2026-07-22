@@ -70,7 +70,7 @@ export default function Footer() {
               <div className="h-[2px] w-6 bg-green-700 mt-1.5 mb-4" />
               <ul className="flex flex-col gap-2.5">
                 <li>
-                  <Link href="/login" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
+                  <Link href="/register/ngo" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
                     Register NGO
                   </Link>
                 </li>
@@ -88,7 +88,7 @@ export default function Footer() {
               <div className="h-[2px] w-6 bg-green-700 mt-1.5 mb-4" />
               <ul className="flex flex-col gap-2.5">
                 <li>
-                  <Link href="/login" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
+                  <Link href="/register/college" className="text-slate-600 hover:text-green-700 text-[14px] font-semibold transition">
                     Register College
                   </Link>
                 </li>
