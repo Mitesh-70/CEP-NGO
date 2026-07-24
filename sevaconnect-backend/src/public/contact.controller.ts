@@ -13,49 +13,104 @@ class ContactDto {
 export class ContactController {
   @Post()
   async submit(@Body() dto: ContactDto) {
-    const apiKey = process.env.RESEND_API_KEY;
-    const receiver = process.env.CONTACT_RECEIVER_EMAIL || 'admin@sevasaarthi.org';
+    const brevoApiKey = process.env.BREVO_API_KEY;
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const receiver = process.env.CONTACT_RECEIVER_EMAIL;
 
-    if (!apiKey) {
-      console.warn('RESEND_API_KEY is not configured.');
-      return { received: true, emailed: false, message: 'Email API key not configured.' };
+    if (!receiver) {
+      console.warn('CONTACT_RECEIVER_EMAIL is not configured.');
+      return { received: false, emailed: false, message: 'Receiver email is not configured.' };
     }
 
-    const resend = new Resend(apiKey);
-    try {
-      const { data, error } = await resend.emails.send({
-        from: 'SevaConnect <onboarding@resend.dev>',
-        to: [receiver],
-        subject: `Contact Form: ${dto.subject}`,
-        html: `
-          <h3>New Message from SevaConnect Portal</h3>
-          <p><strong>Name:</strong> ${dto.name}</p>
-          <p><strong>Email:</strong> ${dto.email}</p>
-          <p><strong>Subject:</strong> ${dto.subject}</p>
-          <p><strong>Message:</strong></p>
-          <p>${dto.message}</p>
-        `,
-      });
+    if (!brevoApiKey && !resendApiKey) {
+      console.warn('Neither BREVO_API_KEY nor RESEND_API_KEY is configured.');
+      return { received: true, emailed: false, message: 'Email API keys not configured.' };
+    }
 
-      if (error) {
-        console.error('Resend error:', error);
+    let brevoError: any = null;
+
+    // Try Brevo first if available
+    if (brevoApiKey) {
+      try {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': brevoApiKey,
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            sender: { 
+              name: "SevaConnect Platform", 
+              email: "support@sevasaarthi.org" 
+            },
+            to: [
+              { email: receiver }
+            ],
+            subject: `Contact Form: ${dto.subject}`,
+            htmlContent: `
+              <h3>New Message from SevaConnect Portal</h3>
+              <p><strong>Name:</strong> ${dto.name}</p>
+              <p><strong>Email:</strong> ${dto.email}</p>
+              <p><strong>Subject:</strong> ${dto.subject}</p>
+              <p><strong>Message:</strong></p>
+              <p>${dto.message}</p>
+            `
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Unknown Brevo error');
+        }
+
+        console.log('Email sent via Brevo:', data);
+        return { received: true, emailed: true, provider: 'brevo', data };
+      } catch (err) {
+        console.warn('Failed to send email via Brevo, falling back to Resend:', err);
+        brevoError = err;
+      }
+    }
+
+    // Fallback to Resend
+    if (resendApiKey) {
+      console.log('Attempting to send email via Resend fallback...');
+      const resend = new Resend(resendApiKey);
+      try {
+        const { data, error } = await resend.emails.send({
+          from: 'SevaConnect <onboarding@resend.dev>',
+          to: [receiver],
+          subject: `Contact Form: ${dto.subject}`,
+          html: `
+            <h3>New Message from SevaConnect Portal</h3>
+            <p><strong>Name:</strong> ${dto.name}</p>
+            <p><strong>Email:</strong> ${dto.email}</p>
+            <p><strong>Subject:</strong> ${dto.subject}</p>
+            <p><strong>Message:</strong></p>
+            <p>${dto.message}</p>
+          `,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        console.log('Email sent via Resend:', data);
+        return { received: true, emailed: true, provider: 'resend', data };
+      } catch (err) {
+        console.error('Failed to send email via Resend fallback:', err);
         throw new HttpException(
-          'Could not send email: ' + error.message,
+          'Could not send email via any provider. ' + (err instanceof Error ? err.message : String(err)),
           HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
-
-      console.log('Email sent:', data);
-      return { received: true, emailed: true, data };
-    } catch (err) {
-      console.error('Failed to send email via Resend:', err);
-      if (err instanceof HttpException) {
-        throw err;
-      }
+    } else {
+      // If we failed Brevo and don't have a Resend key
       throw new HttpException(
-        'Could not send email: ' + (err instanceof Error ? err.message : String(err)),
+        'Could not send email via Brevo and no Resend fallback key configured. Error: ' + (brevoError instanceof Error ? brevoError.message : String(brevoError)),
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
-}
+}

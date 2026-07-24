@@ -1,9 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 
 @Injectable()
 export class NgoService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storageService: StorageService,
+  ) {}
 
   /** Public listing — no auth required */
   async getPublicList() {
@@ -25,9 +29,12 @@ export class NgoService {
         phone: extra.phone || '',
         email: extra.email || '',
         logoUrl: extra.logoUrl || '',
+        coverUrl: extra.coverUrl || '',
         estYear: extra.estYear || '',
         ngoType: extra.ngoType || '',
         focusAreas: extra.focusAreas || [],
+        vision: extra.vision || '',
+        mission: extra.mission || '',
         beneficiaries: extra.beneficiaries || '',
         approvalStatus: ngo.approvalStatus,
         createdAt: ngo.createdAt,
@@ -223,6 +230,9 @@ export class NgoService {
       focusAreas: dto.focusAreas,
       beneficiaries: dto.beneficiaries,
       logoUrl: dto.logoUrl,
+      coverUrl: dto.coverUrl,
+      vision: dto.vision,
+      mission: dto.mission,
     };
 
     const proposedData = {
@@ -307,5 +317,101 @@ export class NgoService {
       success: true,
       data: post,
     };
+  }
+
+  async updateGalleryPost(userId: string, postId: string, caption: string, images: string[]) {
+    const ngo = await this.prisma.ngo.findUnique({
+      where: { repUserId: userId },
+    });
+
+    if (!ngo) {
+      throw new NotFoundException('NGO profile not found');
+    }
+
+    const existingPost = await this.prisma.galleryPost.findUnique({
+      where: { id: postId },
+    });
+
+    if (!existingPost || existingPost.ngoId !== ngo.id) {
+      throw new NotFoundException('Gallery post not found or unauthorized');
+    }
+
+    if (existingPost.images && existingPost.images.length > 0) {
+      const deletedImages = existingPost.images.filter(img => !images.includes(img));
+      for (const img of deletedImages) {
+        await this.storageService.deleteImage(img).catch(err => {
+          console.error('[NgoService] Failed to delete image during post update:', err);
+        });
+      }
+    }
+
+    const post = await this.prisma.galleryPost.update({
+      where: { id: postId },
+      data: {
+        caption,
+        images,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        action: 'Updated gallery post',
+        entityType: 'GalleryPost',
+        entityId: post.id,
+        metadata: {
+          title: caption.substring(0, 35),
+        },
+      },
+    });
+
+    return {
+      success: true,
+      data: post,
+    };
+  }
+
+  async deleteGalleryPost(userId: string, postId: string) {
+    const ngo = await this.prisma.ngo.findUnique({
+      where: { repUserId: userId },
+    });
+
+    if (!ngo) {
+      throw new NotFoundException('NGO profile not found');
+    }
+
+    const post = await this.prisma.galleryPost.findUnique({
+      where: { id: postId },
+    });
+
+    if (!post || post.ngoId !== ngo.id) {
+      throw new NotFoundException('Gallery post not found or unauthorized');
+    }
+
+    if (post.images && post.images.length > 0) {
+      for (const img of post.images) {
+        await this.storageService.deleteImage(img).catch(err => {
+          console.error('[NgoService] Failed to delete image during post deletion:', err);
+        });
+      }
+    }
+
+    await this.prisma.galleryPost.delete({
+      where: { id: postId },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        action: 'Deleted gallery post',
+        entityType: 'GalleryPost',
+        entityId: postId,
+        metadata: {
+          title: post.caption.substring(0, 35),
+        },
+      },
+    });
+
+    return { success: true, message: 'Gallery post deleted' };
   }
 }

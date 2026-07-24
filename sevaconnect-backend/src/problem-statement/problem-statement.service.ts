@@ -86,7 +86,7 @@ export class ProblemStatementService {
   }
 
   // ── 3. List all problem statements visible to colleges (OPEN + UNDER_REVIEW) ──
-  async getAllForCollege() {
+  async getAllForCollege(isAuthenticated = true) {
     const list = await this.prisma.problemStatement.findMany({
       where: {
         status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] },
@@ -100,7 +100,7 @@ export class ProblemStatementService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return list.map((ps) => this.formatPs(ps, ps.ngo.name));
+    return list.map((ps) => this.formatPs(ps, isAuthenticated ? ps.ngo.name : 'Log in to view NGO details'));
   }
 
   // ── 4. Reopen an ASSIGNED problem statement ──────────────────────────────

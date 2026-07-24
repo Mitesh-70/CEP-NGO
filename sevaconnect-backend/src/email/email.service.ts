@@ -1,18 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private transporter: nodemailer.Transporter | null = null;
+  private resendClient: Resend | null = null;
 
   constructor() {
     const host = process.env.SMTP_HOST;
     const port = parseInt(process.env.SMTP_PORT || '587', 10);
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
+    const resendKey = process.env.RESEND_API_KEY;
 
-    if (host && user && pass) {
+    if (resendKey) {
+      this.logger.log('[EmailService] Initializing Resend client as primary email provider.');
+      this.resendClient = new Resend(resendKey);
+    } else if (host && user && pass) {
       this.logger.log(`[EmailService] Initializing SMTP transporter: host=${host}, port=${port}, user=${user}`);
       this.transporter = nodemailer.createTransport({
         host,
@@ -25,7 +31,7 @@ export class EmailService {
       });
     } else {
       this.logger.warn(
-        '[EmailService] SMTP credentials not fully configured in environment. Falling back to log-only mock transporter.',
+        '[EmailService] Neither Resend API key nor SMTP credentials are fully configured. Falling back to log-only mock transporter.',
       );
     }
   }
@@ -198,20 +204,37 @@ export class EmailService {
       </html>
     `;
 
-    if (!this.transporter) {
-      this.logger.log(`[EmailService MOCK] Sending email to: ${params.to}\nSubject: ${subject}\nPassword: ${params.tempPassword}`);
-      return { success: true };
-    }
+    const sender = process.env.SMTP_FROM || 'SevaConnect <onboarding@resend.dev>';
+    this.logger.log(`[EmailService] Attempting to send approval email to: ${params.to}`);
 
     try {
-      await this.transporter.sendMail({
-        from,
-        to: params.to,
-        subject,
-        html,
-      });
-      this.logger.log(`[EmailService] Approval email successfully sent to ${params.to}`);
-      return { success: true };
+      if (this.resendClient) {
+        const { data, error } = await this.resendClient.emails.send({
+          from: sender,
+          to: params.to,
+          subject,
+          html,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        this.logger.log(`[EmailService] Email successfully sent via Resend API to ${params.to}`);
+        return { success: true };
+      } else if (this.transporter) {
+        await this.transporter.sendMail({
+          from: sender,
+          to: params.to,
+          subject,
+          html,
+        });
+        this.logger.log(`[EmailService] Approval email successfully sent via SMTP to ${params.to}`);
+        return { success: true };
+      } else {
+        this.logger.log(`[EmailService MOCK] Sending email to: ${params.to}\nSubject: ${subject}\nPassword: ${params.tempPassword}`);
+        return { success: true };
+      }
     } catch (err: any) {
       this.logger.error(`[EmailService] Failed to send email to ${params.to}: ${err.message}`, err.stack);
       return { success: false, error: err.message };

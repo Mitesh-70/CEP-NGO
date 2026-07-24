@@ -14,6 +14,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  console.log("Rendering login page...");
+
   // If already logged in (via stored role), redirect straight to portal
   useEffect(() => {
     const role = localStorage.getItem("userRole");

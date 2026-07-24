@@ -788,4 +788,52 @@ export class AdminService {
     this.logger.log(`College registration rejected — pendingId=${id}, reason=${reason}`);
     return { success: true, message: 'Registration rejected', reason };
   }
+  // ── Document Management ─────────────────────────────────────────────
+  async listDocuments(status?: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED', page = 1, limit = 10) {
+    const where: any = {};
+    if (status) where.verificationStatus = status;
+
+    const [data, total] = await Promise.all([
+      this.prisma.document.findMany({
+        where,
+        include: { ngo: true, college: true },
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.document.count({ where }),
+    ]);
+
+    return { data, total, page, limit };
+  }
+
+  async approveDocument(id: string, adminId: string) {
+    const doc = await this.prisma.document.findUnique({ where: { id }, include: { ngo: true, college: true } });
+    if (!doc) throw new NotFoundException('Document not found');
+
+    const updated = await this.prisma.document.update({
+      where: { id },
+      data: { verificationStatus: 'ACTIVE' },
+    });
+
+    const targetUserId = doc.ngo?.repUserId || doc.college?.repUserId;
+    await this.logAndNotify(adminId, 'APPROVE_DOCUMENT', 'Document', id, null, null, undefined, 'DOCUMENT_APPROVED', 'Document Approved', `Your document "${doc.name}" has been approved.`, targetUserId || '');
+
+    return updated;
+  }
+
+  async rejectDocument(id: string, adminId: string, reason: string) {
+    const doc = await this.prisma.document.findUnique({ where: { id }, include: { ngo: true, college: true } });
+    if (!doc) throw new NotFoundException('Document not found');
+
+    const updated = await this.prisma.document.update({
+      where: { id },
+      data: { verificationStatus: 'SUSPENDED' },
+    });
+
+    const targetUserId = doc.ngo?.repUserId || doc.college?.repUserId;
+    await this.logAndNotify(adminId, 'REJECT_DOCUMENT', 'Document', id, null, null, undefined, 'DOCUMENT_REJECTED', 'Document Rejected', `Your document "${doc.name}" was rejected. Reason: ${reason}`, targetUserId || '');
+
+    return updated;
+  }
 }

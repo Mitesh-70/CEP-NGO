@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   BadgeCheck,
+  Building2,
   Calendar,
+  CheckCircle2,
   MapPin,
   Mail,
   Phone,
@@ -20,6 +22,7 @@ import {
   PawPrint,
   MoreHorizontal,
   Target,
+  ShieldCheck,
   Lightbulb,
   X,
   type LucideIcon,
@@ -55,17 +58,15 @@ const IMPACT_ICONS = [
 interface GalleryPost {
   id: string;
   caption: string;
-  imageUrl: string;
+  images: string[];
   createdAt: string;
 }
 
 function GallerySection({
   ngoId,
-  ngoName,
   setZoomedImage,
 }: {
   ngoId: string;
-  ngoName: string;
   setZoomedImage: (src: string) => void;
 }) {
   const [posts, setPosts] = useState<GalleryPost[]>([]);
@@ -88,70 +89,49 @@ function GallerySection({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5 flex items-center justify-center h-24">
-        <div className="h-5 w-5 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+      <div className="flex items-center justify-center h-40">
+        <div className="h-6 w-6 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  if (posts.length === 0) return null;
+  // Flatten images from all posts, associating them with their captions
+  const allImages = posts.flatMap((post) => 
+    (post.images || []).map((imgUrl) => ({
+      id: post.id,
+      caption: post.caption,
+      url: imgUrl,
+    }))
+  );
 
-  const initials = ngoName
-    .split(" ")
-    .filter((w) => w.length > 2)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase() || ngoName.slice(0, 2).toUpperCase();
+  if (allImages.length === 0) {
+    return (
+      <div className="py-12 text-center text-gray-500">
+        <p>No gallery images uploaded yet.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5">
-      <h3 className="text-base font-extrabold text-gray-900 mb-5">Gallery &amp; Updates</h3>
-      <div className="space-y-5">
-        {posts.map((post) => (
-          <div
-            key={post.id}
-            className="flex flex-col gap-3 rounded-2xl border border-slate-100 bg-slate-50/30 p-5"
-          >
-            {/* ── Header row ── */}
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 shrink-0 rounded-full bg-green-50 border border-green-200 flex items-center justify-center text-[#15803D] font-extrabold text-xs">
-                {initials}
-              </div>
-              <div className="min-w-0">
-                <p className="font-bold text-gray-900 text-sm truncate">{ngoName}</p>
-                <p className="text-xs text-gray-400 font-semibold mt-0.5">
-                  {new Date(post.createdAt).toLocaleDateString("en-US", {
-                    month: "long",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </p>
-              </div>
+    <div className="grid grid-cols-3 md:grid-cols-8 gap-2 pb-8">
+      {allImages.map((img, idx) => (
+        <div
+          key={`${img.id}-${idx}`}
+          className="relative aspect-square overflow-hidden rounded-xl border border-gray-100 group cursor-zoom-in bg-gray-50"
+          onClick={() => setZoomedImage(img.url)}
+        >
+          <img
+            src={img.url}
+            alt={img.caption || "Gallery image"}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+          {img.caption && (
+            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-4">
+              <p className="text-white text-sm font-medium line-clamp-3">{img.caption}</p>
             </div>
-
-            {/* ── Caption text — always above images ── */}
-            {post.caption && (
-              <p className="text-sm text-gray-700 leading-relaxed font-medium">{post.caption}</p>
-            )}
-
-            {/* ── Image — below text, never overlapping ── */}
-            {post.imageUrl && (
-              <div
-                className="w-full overflow-hidden rounded-xl border border-gray-100 cursor-zoom-in"
-                onClick={() => setZoomedImage(post.imageUrl)}
-              >
-                <img
-                  src={post.imageUrl}
-                  alt={post.caption || "Gallery image"}
-                  className="w-full object-cover hover:opacity-95 transition-opacity duration-200"
-                  style={{ maxHeight: "420px", display: "block" }}
-                />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -173,13 +153,14 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
   const style = CATEGORY_STYLES[ngo.category] ?? CATEGORY_STYLES.Others;
   const Icon = style.icon;
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"about" | "gallery">("about");
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
   return (
-    <div className="w-full bg-[#f8f9fa] min-h-screen pb-12">
+    <div className="w-full bg-[#f8f9fa] min-h-screen pb-12 animate-in fade-in duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
 
         {/* Breadcrumbs */}
@@ -194,196 +175,213 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
           <span className="text-green-700 truncate max-w-[240px]">{ngo.name}</span>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-
-          {/* ── Left / Main column ── */}
-          <div className="flex-1 min-w-0">
-
+        <div className="flex flex-col gap-6 items-start">
+          
+          <div className="w-full">
             {/* Profile Card */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
 
               {/* Cover Banner */}
-              <div className="relative h-[200px] w-full bg-gray-100">
+              <div className="relative h-[240px] w-full bg-gray-100">
                 <CoverImage src={ngo.coverImage} alt={`${ngo.name} cover`} />
-                <div className="absolute inset-0 bg-black/10" />
+                <div className="absolute inset-0 bg-black/5" />
               </div>
 
               {/* Logo + Name row */}
-              <div className="px-6 pb-5">
+              <div className="px-8 pb-0">
                 {/* Row 1: Logo circle (overlaps banner) */}
-                <div className="relative -mt-9 mb-4">
-                  <div className={`h-[72px] w-[72px] rounded-full border-[3px] border-white shadow-md flex items-center justify-center ${style.iconBg} shrink-0`}>
-                    <Icon className={`h-8 w-8 ${style.iconColor}`} />
+                <div className="relative -mt-12 mb-4">
+                  <div className={`h-[100px] w-[100px] rounded-full border-[4px] border-white shadow-md flex items-center justify-center ${style.iconBg} shrink-0 bg-white overflow-hidden`}>
+                     {ngo.logoUrl ? (
+                        <img src={ngo.logoUrl} alt={ngo.name} className="h-full w-full object-cover" />
+                     ) : (
+                        <Icon className={`h-10 w-10 ${style.iconColor}`} />
+                     )}
                   </div>
                 </div>
 
                 {/* Row 2: NGO name + verified badge + action buttons */}
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <h1 className="text-xl font-extrabold text-gray-900">{ngo.name}</h1>
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                  <div className="flex-1 max-w-3xl">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">{ngo.name}</h1>
                       {ngo.verified && (
-                        <BadgeCheck className="h-5 w-5 text-green-600 shrink-0" />
+                        <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-green-50 text-green-700 border border-green-200 shrink-0">
+                          <CheckCircle2 className="h-3 w-3" /> Verified NGO
+                        </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className={`px-3 py-0.5 rounded-full text-xs font-bold ${style.badgeBg} ${style.badgeText}`}>
-                        {ngo.category}
-                      </span>
-                      {ngo.established && (
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                          <Calendar className="h-3.5 w-3.5 shrink-0" />
-                          Est. {ngo.established}
-                        </div>
-                      )}
-                    </div>
+                    {(ngo.description || ngo.longDescription) && (
+                      <div className="text-[14px] text-gray-500 font-medium italic mb-3">{ngo.description || ngo.longDescription}</div>
+                    )}
                   </div>
 
                   {/* Action buttons */}
                   <div className="flex items-center gap-3 shrink-0">
                     {ngo.website && (
                       <a
-                        href={ngo.website}
+                        href={ngo.website.startsWith('http') ? ngo.website : `https://${ngo.website}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-5 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                        className="px-5 py-2.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
                       >
                         Visit Website
                       </a>
                     )}
-                    <button className="px-5 py-2 rounded-lg bg-green-700 hover:bg-green-800 text-white text-sm font-semibold transition-colors shadow-sm cursor-pointer">
+                    <button className="px-5 py-2.5 rounded-lg bg-[#008A4B] hover:bg-[#00703C] text-white text-sm font-semibold transition-colors shadow-sm cursor-pointer">
                       Contact NGO
                     </button>
                   </div>
                 </div>
+                
+                {/* Tabs */}
+                <div className="flex gap-6 mt-6">
+                  <button 
+                    className={`pb-4 text-[15px] font-bold border-b-2 transition-colors ${activeTab === 'about' ? 'border-[#008A4B] text-[#008A4B]' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+                    onClick={() => setActiveTab('about')}
+                  >
+                    About
+                  </button>
+                  <button 
+                    className={`pb-4 text-[15px] font-bold border-b-2 transition-colors ${activeTab === 'gallery' ? 'border-[#008A4B] text-[#008A4B]' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+                    onClick={() => setActiveTab('gallery')}
+                  >
+                    Gallery
+                  </button>
+                </div>
               </div>
 
               {/* Main Content Info */}
-              <div className="p-6 border-t border-gray-100">
-                <div className="flex flex-col lg:flex-row gap-8">
-                  {/* Left — About text */}
-                  <div className="flex-1 space-y-6">
-                    <div>
-                      <h4 className="text-sm font-extrabold text-gray-900 mb-2">About NGO</h4>
-                      <p className="text-sm text-gray-600 leading-relaxed">
-                        {ngo.longDescription || ngo.description}
-                      </p>
+              <div className="p-8 border-t border-gray-100 bg-white">
+                {activeTab === 'about' && (
+             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+               <div className="lg:col-span-7 flex flex-col gap-8">
+                 <div>
+                   <div className="flex items-center gap-2 mb-3">
+                     <Building2 className="h-5 w-5 text-[#008A4B]" />
+                     <h3 className="text-[16px] font-extrabold text-gray-900">About Us</h3>
+                   </div>
+                   <div className="space-y-4 pl-7">
+                     {ngo.longDescription || ngo.description ? <div className="text-[14px] font-medium text-gray-600 leading-relaxed">{ngo.longDescription || ngo.description}</div> : null}
+                   </div>
+                 </div>
+
+                 {ngo.vision && (
+                 <div>
+                    <div className="flex items-center gap-2 mb-2">
+                       <span className="flex items-center justify-center h-6 w-6 rounded-full bg-green-50 text-green-600">
+                          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                       </span>
+                       <h3 className="text-[16px] font-extrabold text-gray-900">Vision</h3>
                     </div>
-
-                    {ngo.vision && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <Lightbulb className="h-4 w-4 text-green-600 shrink-0" />
-                          <h4 className="text-sm font-extrabold text-gray-900">Vision</h4>
-                        </div>
-                        <p className="text-sm text-gray-600 leading-relaxed pl-6">{ngo.vision}</p>
-                      </div>
-                    )}
-
-                    {ngo.mission && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <Target className="h-4 w-4 text-green-600 shrink-0" />
-                          <h4 className="text-sm font-extrabold text-gray-900">Mission</h4>
-                        </div>
-                        <p className="text-sm text-gray-600 leading-relaxed pl-6">{ngo.mission}</p>
-                      </div>
-                    )}
-
-                    {ngo.focusAreas && ngo.focusAreas.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-2">
-                          <Globe className="h-4 w-4 text-green-600 shrink-0" />
-                          <h4 className="text-sm font-extrabold text-gray-900">Focus Areas</h4>
-                        </div>
-                        <div className="flex flex-wrap gap-2 pl-6">
-                          {ngo.focusAreas.map((area) => (
-                            <span key={area} className="px-3 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-100">
-                              {area}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right — Organization Details */}
-                  <div className="lg:w-[300px] shrink-0 bg-gray-50/50 p-5 rounded-2xl border border-gray-100">
-                    <h4 className="text-sm font-extrabold text-gray-900 mb-4">Organization Details</h4>
-                    <div className="space-y-4">
-                      {[
-                        { icon: Calendar, label: "Established", value: ngo.established },
-                        { icon: FileText, label: "Registration No.", value: ngo.registrationNo },
-                        { icon: MapPin, label: "Address", value: ngo.address },
-                        { icon: Mail, label: "Email", value: ngo.email },
-                        { icon: Phone, label: "Phone", value: ngo.phone },
-                      ].map(({ icon: FieldIcon, label, value }) =>
-                        value ? (
-                          <div key={label} className="flex gap-3 text-xs">
-                            <FieldIcon className="h-4 w-4 text-gray-400 mt-0.5 shrink-0" />
-                            <div className="flex flex-col">
-                              <span className="text-xs text-gray-400 font-semibold">{label}</span>
-                              <span className="text-gray-800 font-bold mt-0.5 leading-normal">{value}</span>
-                            </div>
-                          </div>
-                        ) : null
-                      )}
-
-                      {/* Social Links */}
-                      {ngo.socialLinks && (
-                        <div className="pt-2 border-t border-gray-200/60">
-                          <span className="text-xs text-gray-400 font-semibold block mb-2.5">Social Links</span>
-                          <div className="flex items-center gap-3">
-                            {ngo.socialLinks.facebook && (
-                              <a href={ngo.socialLinks.facebook} className="h-8 w-8 rounded-full bg-blue-50 flex items-center justify-center hover:bg-blue-100 transition-colors">
-                                <svg className="h-4 w-4 text-blue-600" fill="currentColor" viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
-                              </a>
-                            )}
-                            {ngo.socialLinks.twitter && (
-                              <a href={ngo.socialLinks.twitter} className="h-8 w-8 rounded-full bg-sky-50 flex items-center justify-center hover:bg-sky-100 transition-colors">
-                                <svg className="h-4 w-4 text-sky-500" fill="currentColor" viewBox="0 0 24 24"><path d="M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z"/></svg>
-                              </a>
-                            )}
-                            {ngo.socialLinks.linkedin && (
-                              <a href={ngo.socialLinks.linkedin} className="h-8 w-8 rounded-full bg-blue-50 flex items-center justify-center hover:bg-blue-100 transition-colors">
-                                <svg className="h-4 w-4 text-blue-700" fill="currentColor" viewBox="0 0 24 24"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/><circle cx="4" cy="4" r="2"/></svg>
-                              </a>
-                            )}
-                            {ngo.socialLinks.instagram && (
-                              <a href={ngo.socialLinks.instagram} className="h-8 w-8 rounded-full bg-pink-50 flex items-center justify-center hover:bg-pink-100 transition-colors">
-                                <svg className="h-4 w-4 text-pink-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      )}
+                    <div className="pl-8 text-[14px] font-medium text-gray-600 leading-relaxed">
+                       {ngo.vision}
                     </div>
-                  </div>
-                </div>
+                 </div>
+                 )}
+
+                 {ngo.mission && (
+                 <div>
+                    <div className="flex items-center gap-2 mb-2">
+                       <span className="flex items-center justify-center h-6 w-6 rounded-full bg-green-50 text-green-600">
+                          <Target className="h-4 w-4" />
+                       </span>
+                       <h3 className="text-[16px] font-extrabold text-gray-900">Mission</h3>
+                    </div>
+                    <div className="pl-8 text-[14px] font-medium text-gray-600 leading-relaxed">
+                       {ngo.mission}
+                    </div>
+                 </div>
+                 )}
+
+                 {ngo.focusAreas && ngo.focusAreas.length > 0 && (
+                 <div>
+                    <div className="flex items-center gap-2 mb-3">
+                       <Globe className="h-5 w-5 text-[#008A4B]" />
+                       <h3 className="text-[16px] font-extrabold text-gray-900">Focus Areas</h3>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pl-7 mt-1">
+                      {ngo.focusAreas.map((area, idx) => (
+                        <span key={idx} className="px-4 py-1 bg-green-50 border border-green-100 text-green-700 rounded-full text-xs font-bold">
+                          {area}
+                        </span>
+                      ))}
+                    </div>
+                 </div>
+                 )}
+               </div>
+
+               <div className="lg:col-span-5">
+                 <div className="flex items-center gap-2 pb-4">
+                   <Phone className="h-5 w-5 text-[#008A4B]" />
+                   <h3 className="text-[16px] font-extrabold text-gray-900">Contact Information</h3>
+                 </div>
+                 <div className="flex flex-col gap-4">
+                   {ngo.phone && (
+                   <div className="flex items-center gap-3">
+                     <Phone className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                     <span className="text-[14px] font-semibold text-gray-800">{ngo.phone}</span>
+                   </div>
+                   )}
+                   {ngo.email && (
+                   <div className="flex items-center gap-3">
+                     <Mail className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                     <span className="text-[14px] font-semibold text-gray-800">{ngo.email}</span>
+                   </div>
+                   )}
+                   {ngo.website && (
+                   <div className="flex items-center gap-3">
+                     <Globe className="h-4.5 w-4.5 text-gray-400 shrink-0" />
+                     <span className="text-[14px] font-bold text-gray-800">{ngo.website}</span>
+                   </div>
+                   )}
+                   {ngo.address && (
+                   <div className="flex items-start gap-3">
+                     <MapPin className="h-4.5 w-4.5 text-gray-400 mt-0.5 shrink-0" />
+                     <span className="text-[14px] font-semibold text-gray-800 leading-snug">{ngo.address}</span>
+                   </div>
+                   )}
+                 </div>
+
+                 <div className="grid grid-cols-2 gap-4 mt-8">
+                    <div className="bg-[#f8fcf9] p-4 rounded-xl border border-gray-100/60">
+                       <div className="flex items-center gap-2 mb-2">
+                          <MapPin className="h-3.5 w-3.5 text-green-600" />
+                          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Location</span>
+                       </div>
+                       <span className="text-[13px] font-extrabold text-gray-900">{ngo.location || "-"}</span>
+                    </div>
+                    <div className="bg-[#f8fcf9] p-4 rounded-xl border border-gray-100/60">
+                       <div className="flex items-center gap-2 mb-2">
+                          <Calendar className="h-3.5 w-3.5 text-green-600" />
+                          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Est. Year</span>
+                       </div>
+                       <span className="text-[13px] font-extrabold text-gray-900">{ngo.established || "-"}</span>
+                    </div>
+                    <div className="bg-[#f8fcf9] p-4 rounded-xl border border-gray-100/60">
+                       <div className="flex items-center gap-2 mb-2">
+                          <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
+                          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Reg No.</span>
+                       </div>
+                       <span className="text-[13px] font-extrabold text-gray-900">{ngo.registrationNo || "-"}</span>
+                    </div>
+                    <div className="bg-[#f8fcf9] p-4 rounded-xl border border-gray-100/60">
+                       <div className="flex items-center gap-2 mb-2">
+                          <Users className="h-3.5 w-3.5 text-green-600" />
+                          <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">NGO Type</span>
+                       </div>
+                       <span className="text-[13px] font-extrabold text-gray-900">{ngo.category || "-"}</span>
+                    </div>
+                 </div>
+               </div>
+             </div>
+                )}
+                
+                {activeTab === 'gallery' && (
+                  <GallerySection ngoId={ngo.id} setZoomedImage={setZoomedImage} />
+                )}
               </div>
             </div>
-
-            {/* Our Impact */}
-            {ngo.impactStats && ngo.impactStats.length > 0 && (
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mt-5">
-                <h3 className="text-base font-extrabold text-gray-900 mb-5">Our Impact</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-                  {ngo.impactStats.map((stat, i) => (
-                    <div key={stat.label} className="flex items-center gap-3">
-                      {IMPACT_ICONS[i % IMPACT_ICONS.length]}
-                      <div>
-                        <p className="text-lg font-extrabold text-gray-900 leading-tight">{stat.value}</p>
-                        <p className="text-xs text-gray-500 font-medium mt-0.5">{stat.label}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* NGO Gallery & Updates Section — loaded dynamically */}
-            <GallerySection ngoId={ngo.id} setZoomedImage={setZoomedImage} ngoName={ngo.name} />
-
           </div>
         </div>
       </div>

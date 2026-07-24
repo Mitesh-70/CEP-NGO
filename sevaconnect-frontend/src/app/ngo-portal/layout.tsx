@@ -32,6 +32,15 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
   const [notificationsDropdownOpen, setNotificationsDropdownOpen] = useState(false);
   const [sidebarRetracted, setSidebarRetracted] = useState(false);
   const [dashboardData, setDashboardData] = useState<any>(null);
+  const [backgroundUploads, setBackgroundUploads] = useState<any[]>([]);
+
+  const addBackgroundUpload = (upload: any) => {
+    setBackgroundUploads((prev) => [upload, ...prev]);
+  };
+
+  const removeBackgroundUpload = (id: string) => {
+    setBackgroundUploads((prev) => prev.filter((u) => u.id !== id));
+  };
 
   const notificationsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -140,7 +149,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
   const totalUnreadCount = dashboardData?.stats?.unreadMessages ?? 0;
 
   return (
-    <PortalContext.Provider value={{ authorized, myUserId }}>
+    <PortalContext.Provider value={{ authorized, myUserId, backgroundUploads, addBackgroundUpload, removeBackgroundUpload }}>
       <div className="flex h-screen bg-[#f9fafb] font-sans">
         {/* Sidebar */}
         <aside
@@ -264,7 +273,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
             <div className="flex justify-end gap-3 mt-6">
               <button
                 onClick={() => setShowLogoutConfirm(false)}
-                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-gray-900 hover:bg-slate-50 transition cursor-pointer"
               >
                 Cancel
               </button>

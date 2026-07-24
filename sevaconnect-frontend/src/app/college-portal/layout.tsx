@@ -266,7 +266,7 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
             <div className="flex justify-end gap-3 mt-6">
               <button
                 onClick={() => setShowLogoutConfirm(false)}
-                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-gray-900 hover:bg-slate-50 transition cursor-pointer"
               >
                 Cancel
               </button>

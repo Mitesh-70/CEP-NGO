@@ -78,4 +78,16 @@ export class UpdateNgoProfileDto {
   @IsOptional()
   @IsString()
   logoUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  coverUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  vision?: string;
+
+  @IsOptional()
+  @IsString()
+  mission?: string;
 }

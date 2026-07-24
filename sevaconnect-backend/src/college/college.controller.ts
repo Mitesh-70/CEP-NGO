@@ -20,6 +20,15 @@ export class CollegeController {
     return this.collegeService.getPublicList();
   }
 
+  @Get('dashboard')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('COLLEGE_REP')
+  @ApiOperation({ summary: 'Get college dashboard metrics and activities' })
+  async getDashboard(@Req() req: Request) {
+    const user = req.user as { userId: string; role: string };
+    return this.collegeService.getDashboard(user.userId);
+  }
+
   @Get('profile')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('COLLEGE_REP')

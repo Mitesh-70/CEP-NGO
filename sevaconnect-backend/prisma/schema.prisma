@@ -167,6 +167,10 @@ model Message {
   senderId    String
   recipientId String
   content     String
+  attachmentUrl   String?
+  attachmentName  String?
+  attachmentSize  Int?
+  attachmentType  String?
   read        Boolean  @default(false)
   createdAt   DateTime @default(now())
 }

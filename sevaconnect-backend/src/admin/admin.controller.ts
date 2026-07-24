@@ -207,4 +207,24 @@ export class AdminController {
   rejectPendingCollegeRegistration(@Param('id') id: string, @Body('reason') reason: string, @Req() req: any) {
     return this.adminService.rejectPendingCollegeRegistration(id, req.user.userId, reason);
   }
+
+  // ── Document Management ─────────────────────────────────────────────
+  @Get('document')
+  listDocuments(
+    @Query('status') status?: 'PENDING_VERIFICATION' | 'ACTIVE' | 'SUSPENDED',
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listDocuments(status, Number(page || 1), Number(limit || 10));
+  }
+
+  @Patch('document/:id/approve')
+  approveDocument(@Param('id') id: string, @Req() req: any) {
+    return this.adminService.approveDocument(id, req.user.userId);
+  }
+
+  @Patch('document/:id/reject')
+  rejectDocument(@Param('id') id: string, @Body('reason') reason: string, @Req() req: any) {
+    return this.adminService.rejectDocument(id, req.user.userId, reason);
+  }
 }

@@ -210,9 +210,21 @@ export const ngo = {
       if (res.status === 204) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'API request failed');
-      return data;
     });
   },
+  updateGalleryPost: (id: string, formData: FormData) => {
+    const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+    return fetch(`${BASE}/api/ngo/gallery/${id}`, {
+      method: 'PUT',
+      credentials: 'include',
+      body: formData,
+    }).then(async (res) => {
+      if (res.status === 204) return;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'API request failed');
+    });
+  },
+  deleteGalleryPost: (id: string) => apiFetch<{ success: boolean; message: string }>(`/api/ngo/gallery/${id}`, { method: 'DELETE' }),
 };
 
 // ── Public NGO directory ───────────────────────────────────────────────────
@@ -228,9 +240,12 @@ export interface NgoPublic {
   phone: string;
   email: string;
   logoUrl: string;
+  coverUrl?: string;
   estYear: string;
   ngoType: string;
   focusAreas: string[];
+  vision?: string;
+  mission?: string;
   beneficiaries: string;
   verificationStatus: string;
   createdAt: string;
@@ -294,6 +309,7 @@ export const colleges = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+  getDashboard: () => apiFetch('/api/college/dashboard'),
 };
 
 export interface ChatPartner {
@@ -319,6 +335,10 @@ export interface ChatMessageBackend {
   content: string;
   read: boolean;
   createdAt: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentSize?: number;
+  attachmentType?: string;
 }
 
 export const chat = {
@@ -326,11 +346,19 @@ export const chat = {
   getConversations: () => apiFetch<ChatConversation[]>('/api/chat/conversations'),
   getMessages: (partnerId: string) =>
     apiFetch<ChatMessageBackend[]>(`/api/chat/messages/${partnerId}`),
-  sendMessage: (recipientId: string, content: string) =>
+  sendMessage: (recipientId: string, content: string, attachmentUrl?: string, attachmentName?: string, attachmentSize?: number, attachmentType?: string) =>
     apiFetch<ChatMessageBackend>('/api/chat/messages', {
       method: 'POST',
-      body: JSON.stringify({ recipientId, content }),
+      body: JSON.stringify({ recipientId, content, attachmentUrl, attachmentName, attachmentSize, attachmentType }),
     }),
+  uploadAttachment: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch<{ success: boolean; data: { url: string; name: string; size: number; type: string; } }>('/api/chat/upload-attachment', {
+      method: 'POST',
+      body: formData,
+    });
+  }
 };
 
 // ── Problem Statements ─────────────────────────────────────────────────────
@@ -435,6 +463,7 @@ export const publicApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getStats: () => apiFetch<{ success: boolean; data: { problemStatementsCount: number; ngosCount: number; collegesCount: number; studentsImpactedCount: number } }>('/api/public/stats'),
 };
 
 // ── Admin ──────────────────────────────────────────────────────────────────
@@ -501,5 +530,25 @@ export const admin = {
   getPendingCollegeRegistration: (id: string) => apiFetch<any>(`/api/admin/pending-registrations/college/${id}`),
   approvePendingCollegeRegistration: (id: string) => apiFetch<any>(`/api/admin/pending-registrations/college/${id}/approve`, { method: 'PATCH' }),
   rejectPendingCollegeRegistration: (id: string, reason: string) => apiFetch<any>(`/api/admin/pending-registrations/college/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+
+  // Document Management
+  getDocuments: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/document?${q}`);
+  },
+  approveDocument: (id: string) => apiFetch<any>(`/api/admin/document/${id}/approve`, { method: 'PATCH' }),
+  rejectDocument: (id: string, reason: string) => apiFetch<any>(`/api/admin/document/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
 };
 
+export const documentApi = {
+  upload: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch<any>('/api/document/upload', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+  getMyDocuments: () => apiFetch<any>('/api/document'),
+  getDocumentViewUrl: (id: string, download = false) => apiFetch<{url: string}>(`/api/document/${id}/view${download ? '?download=true' : ''}`),
+};

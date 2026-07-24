@@ -7,11 +7,12 @@ import { getSignedUrl, } from '@aws-sdk/s3-request-presigner';
 @Injectable()
 export class StorageService {
   private s3 = new S3Client({
-    endpoint: process.env.STORAGE_ENDPOINT,
+    endpoint: process.env.STORAGE_ENDPOINT || process.env.R2_ENDPOINT,
     region: 'auto',
+    forcePathStyle: true,
     credentials: {
-      accessKeyId: process.env.STORAGE_ACCESS_KEY_ID!,
-      secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY!,
+      accessKeyId: (process.env.STORAGE_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY_ID) as string,
+      secretAccessKey: (process.env.STORAGE_SECRET_ACCESS_KEY || process.env.R2_SECRET_ACCESS_KEY) as string,
     },
   });
 
@@ -33,12 +34,12 @@ export class StorageService {
       console.log(`[StorageService] Uploading image to Cloudinary (folder: ${folder}, size: ${fileBuffer.length} bytes)`);
       const uploadStream = cloudinary.uploader.upload_stream(
         { 
-          folder, 
-          resource_type: 'image',
+          folder,
           use_filename: false,
           unique_filename: true,
           overwrite: true,
           type: 'upload',
+          resource_type: 'auto',
         },
         (err, result) => {
           if (err) {
@@ -54,20 +55,66 @@ export class StorageService {
     });
   }
 
+  async deleteImage(url: string) {
+    return new Promise((resolve, reject) => {
+      try {
+        if (!url.includes('cloudinary.com/')) {
+          console.log(`[StorageService] URL is not Cloudinary, skipping deletion: ${url}`);
+          return resolve({ result: 'skipped' });
+        }
+        
+        // Extract public_id from URL
+        // e.g. https://res.cloudinary.com/.../upload/v1234/folder/filename.jpg -> folder/filename
+        const uploadIndex = url.indexOf('/upload/');
+        if (uploadIndex === -1) return resolve({ result: 'skipped' });
+        
+        const pathAfterUpload = url.substring(uploadIndex + 8);
+        const parts = pathAfterUpload.split('/');
+        
+        // Remove version if present (e.g. v123456)
+        if (parts.length > 0 && parts[0].startsWith('v') && !isNaN(parseInt(parts[0].substring(1)))) {
+          parts.shift();
+        }
+        
+        const publicIdWithExt = parts.join('/');
+        const lastDotIndex = publicIdWithExt.lastIndexOf('.');
+        const publicId = lastDotIndex !== -1 ? publicIdWithExt.substring(0, lastDotIndex) : publicIdWithExt;
+        
+        console.log(`[StorageService] Deleting image from Cloudinary (publicId: ${publicId})`);
+        cloudinary.uploader.destroy(publicId, (err, result) => {
+          if (err) {
+            console.error('[StorageService] Cloudinary delete error:', err);
+            return reject(err);
+          }
+          console.log('[StorageService] Cloudinary delete success:', result);
+          resolve(result);
+        });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
   /** Private documents: verification certs, trust deeds. Never public. */
-  async uploadDocument(fileBuffer: Buffer, key: string) {
+  async uploadDocument(fileBuffer: Buffer, key: string, contentType?: string) {
     await this.s3.send(
       new PutObjectCommand({
-        Bucket: process.env.STORAGE_BUCKET,
+        Bucket: process.env.STORAGE_BUCKET || process.env.R2_BUCKET,
         Key: key,
         Body: fileBuffer,
+        ContentType: contentType || 'application/octet-stream',
+        ContentDisposition: 'inline',
       }),
     );
     return key;
   }
 
-  async getSignedDocumentUrl(key: string, expiresInSeconds = 300) {
-    const command = new GetObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: key });
+  async getSignedDocumentUrl(key: string, expiresInSeconds = 300, download = false) {
+    const command = new GetObjectCommand({ 
+      Bucket: process.env.STORAGE_BUCKET || process.env.R2_BUCKET, 
+      Key: key,
+      ResponseContentDisposition: download ? 'attachment' : 'inline',
+    });
     return getSignedUrl(this.s3, command, { expiresIn: expiresInSeconds });
   }
 }

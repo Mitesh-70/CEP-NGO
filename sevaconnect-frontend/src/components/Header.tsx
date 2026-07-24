@@ -133,14 +133,14 @@ export default function Header() {
         {isLoggedIn ? (
           <>
             <Link
-              href={userRole === "NGO" ? "/ngo-portal" : userRole === "COLLEGE" ? "/college-portal" : "/"}
+              href={userRole === "NGO" ? "/ngo-portal" : userRole === "COLLEGE" ? "/college-portal" : userRole === "ADMIN" ? "/admin/dashboard" : "/"}
               className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-50 border border-green-200 hover:bg-green-100 transition-colors"
             >
               <div className="h-6 w-6 rounded-full bg-green-700 flex items-center justify-center text-white text-[11px] font-bold">
-                {userRole === "NGO" ? "NG" : userRole === "COLLEGE" ? "CO" : "ST"}
+                {userRole === "NGO" ? "NG" : userRole === "COLLEGE" ? "CO" : userRole === "ADMIN" ? "AD" : "ST"}
               </div>
               <span className="text-xs font-semibold text-green-800">
-                {userRole === "NGO" ? "NGO Portal" : userRole === "COLLEGE" ? "College Portal" : "Student Portal"}
+                {userRole === "NGO" ? "NGO Portal" : userRole === "COLLEGE" ? "College Portal" : userRole === "ADMIN" ? "Admin Portal" : "Student Portal"}
               </span>
             </Link>
             <button
@@ -173,7 +173,7 @@ export default function Header() {
             <div className="flex justify-end gap-3 mt-6">
               <button
                 onClick={() => setShowLogoutConfirm(false)}
-                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                className="px-4 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-gray-900 hover:bg-slate-50 transition cursor-pointer"
               >
                 Cancel
               </button>

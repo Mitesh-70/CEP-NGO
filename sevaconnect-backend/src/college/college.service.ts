@@ -52,6 +52,100 @@ export class CollegeService {
     };
   }
 
+  async getDashboard(userId: string) {
+    const college = await this.prisma.college.findUnique({
+      where: { repUserId: userId },
+    });
+
+    if (!college) {
+      throw new NotFoundException('College profile not found');
+    }
+
+    // 1. Fetch all applications made by this college to problem statements
+    const applications = await this.prisma.application.findMany({
+      where: { collegeId: college.id },
+      include: {
+        problemStatement: {
+          include: { ngo: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const appliedProblems = applications.map(app => {
+      let status = 'Applied';
+      if (app.status === 'RESERVED') status = 'Under Review';
+      if (app.status === 'ASSIGNED') status = 'Assigned';
+      
+      return {
+        id: app.problemStatement.id,
+        title: app.problemStatement.title,
+        ngo: app.problemStatement.ngo.name,
+        status,
+        appliedAt: app.createdAt,
+      };
+    });
+
+    const appliedCount = applications.length;
+    const inProgressCount = applications.filter(a => a.status === 'ASSIGNED' || a.status === 'RESERVED').length;
+    const completedCount = applications.filter(a => a.status === 'COMPLETED').length; // Assuming there is a completed status, otherwise 0
+
+    // 2. Fetch unread messages for the repUserId
+    const unreadMessagesCount = await this.prisma.message.count({
+      where: {
+        recipientId: userId,
+        read: false,
+      }
+    });
+
+    // 3. Generate recent activities based on actual events
+    const activities: any[] = [];
+    
+    applications.slice(0, 3).forEach((app, index) => {
+      activities.push({
+        id: `act-app-${index}`,
+        text: `You applied for a new problem statement`,
+        target: app.problemStatement.title,
+        time: app.createdAt.toISOString(),
+        type: 'apply'
+      });
+    });
+
+    const recentMessages = await this.prisma.message.findMany({
+      where: { recipientId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 2
+    });
+
+    recentMessages.forEach((msg, index) => {
+      activities.push({
+        id: `act-msg-${index}`,
+        text: `New message received`,
+        target: msg.content.substring(0, 30) + '...',
+        time: msg.createdAt.toISOString(),
+        type: 'message'
+      });
+    });
+
+    // Sort combined activities
+    activities.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+
+    return {
+      success: true,
+      data: {
+        college,
+        metrics: {
+          appliedCount,
+          inProgressCount,
+          completedCount,
+          unreadMessagesCount,
+        },
+        appliedProblems: appliedProblems.slice(0, 5),
+        activities: activities.slice(0, 5),
+      }
+    };
+  }
+
   async updateProfile(userId: string, dto: any) {
     const college = await this.prisma.college.findUnique({
       where: { repUserId: userId },

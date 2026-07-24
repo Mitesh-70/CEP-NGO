@@ -15,6 +15,7 @@ import {
   Users,
   Sprout,
   Stethoscope,
+  Lock,
 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -131,7 +132,7 @@ export default function ProblemStatementsPage() {
           ngo: ps.ngo,
           location: ps.location,
           duration: ps.duration,
-          image: "",
+          image: ps.extraFields?.image || "",
           description: ps.description,
           studentsRequired: ps.studentsRequired,
           studentsRequiredCount: parseInt(ps.studentsRequired) || 5,
@@ -454,8 +455,7 @@ export default function ProblemStatementsPage() {
                     onClick={() => handleSelectProject(ps)}
                     className="overflow-hidden rounded-xl border border-gray-100 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 duration-200 cursor-pointer flex flex-col justify-between"
                   >
-                    <div>
-                      <div className="relative h-32 w-full overflow-hidden bg-gray-50">
+                    <div className="relative h-32 w-full overflow-hidden bg-gray-50">
                         <CardImage
                           src={ps.image}
                           alt={ps.title}
@@ -466,8 +466,8 @@ export default function ProblemStatementsPage() {
                           <Bookmark className={`h-4 w-4 ${bookmarks.some(b => b.id === ps.id) ? "fill-[#15803D] text-[#15803D]" : "text-gray-600"}`} />
                         </button>
                       </div>
-                      <div className="p-4">
-                        <div className="flex items-center justify-between">
+                      <div className="p-4 flex flex-col flex-1">
+                        <div className="flex items-center justify-between mb-2">
                           <span
                             className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               categoryStyles[ps.category] ??
@@ -476,46 +476,41 @@ export default function ProblemStatementsPage() {
                           >
                             {ps.category}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${ps.statusColor}`}>
-                            {ps.status}
-                          </span>
                         </div>
-                        <h3 className="mt-2 text-[14px] font-bold leading-snug text-gray-900 min-h-[40px] line-clamp-2">
+                        <h3 className="text-[14px] font-bold leading-snug text-gray-900 min-h-[40px] line-clamp-2">
                           {ps.displayId && <span className="mr-2 bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded border border-blue-200">#{ps.displayId}</span>}
                           {ps.title}
                         </h3>
-                        <div className="mt-2 flex items-center gap-1 text-sm text-gray-500">
+                        <div className="mt-2 flex items-center gap-1 text-sm text-gray-500 mb-2">
                           <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 shrink-0">
                             <CheckCircle2 className="h-3 w-3 text-green-700" />
                           </div>
                           {isLoggedIn ? (
                             <span className="text-xs font-semibold text-gray-700 truncate">{ps.ngo}</span>
                           ) : (
-                            <span className="text-xs font-semibold text-gray-700 truncate blur-[4px] select-none pointer-events-none" title="Login to view NGO">
-                              {ps.ngo}
+                            <span className="text-xs font-semibold text-gray-400 italic truncate" title="Login to view NGO">
+                              <Lock className="w-3 h-3 inline mr-1 -mt-0.5" />
+                              Login to view NGO
                             </span>
                           )}
                         </div>
-                        <div className="mt-3 flex items-center justify-between text-[11px] font-semibold text-gray-400">
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 shrink-0" />
-                            {ps.location}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5 shrink-0" />
-                            {ps.duration}
-                          </span>
+                        
+                        <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-4 flex-1">
+                          {ps.description}
+                        </p>
+
+                        <div className="mt-auto pt-3 border-t border-gray-100">
+                           <div className="flex items-center justify-between">
+                              <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+                                <Users className="h-4 w-4 text-gray-400" />
+                                {ps.studentsRequired} Students Req.
+                              </p>
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${ps.statusColor}`}>
+                                {ps.status}
+                              </span>
+                           </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="p-4 pt-0">
-                      <div className="pt-3 border-t border-gray-100">
-                        <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-                          <Users className="h-4 w-4 text-gray-400" />
-                          {ps.studentsRequired} Students Required
-                        </p>
-                      </div>
-                    </div>
                   </div>
                 );
               })}

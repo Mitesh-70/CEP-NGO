@@ -36,29 +36,47 @@ export default function CollegeDashboardPage() {
   const [dashboardData, setDashboardData] = useState<any>(null);
   const activities = STATIC_ACTIVITIES;
 
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+
   useEffect(() => {
-    import("@/lib/api").then(({ problemStatements: psApi }) => {
-      psApi.getAll()
-        .then((data: any[]) => {
-          const mapStatus = (s: string): AppliedProblem["status"] => {
-            if (s === "UNDER_REVIEW") return "Under Review";
-            if (s === "ASSIGNED") return "Assigned";
-            return "Applied";
-          };
-          setAppliedProblems(data.slice(0, 5).map((ps: any) => ({
-            id: ps.id,
-            title: ps.title,
-            ngo: ps.ngo || "NGO Partner",
-            status: mapStatus(ps.status),
-          })));
+    import("@/lib/api").then(({ colleges }) => {
+      colleges.getDashboard()
+        .then((res: any) => {
+          setDashboardData(res.data);
+          setAppliedProblems(res.data.appliedProblems || []);
+          setDashboardLoading(false);
         })
-        .catch(() => {});
-      
-      import("@/lib/api").then(({ colleges }) => {
-        colleges.getProfile().then(res => setDashboardData({ college: res.data })).catch(() => {});
-      });
+        .catch((err) => {
+          console.error("Failed to load dashboard:", err);
+          if (err.message?.includes("401")) {
+            router.push("/login");
+          }
+          setDashboardLoading(false);
+        });
     });
-  }, []);
+  }, [router]);
+
+  if (dashboardLoading) {
+    return (
+      <div className="space-y-8 animate-pulse flex-grow flex flex-col justify-between">
+        <div className="space-y-8">
+          <div className="bg-white border border-slate-100 rounded-2xl p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+            <div className="space-y-3 w-full sm:w-2/3">
+              <div className="h-8 bg-slate-200 rounded-lg w-1/2"></div>
+              <div className="h-4 bg-slate-100 rounded-lg w-3/4"></div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map(i => <div key={i} className="h-32 bg-slate-100 rounded-2xl"></div>)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const liveActivities = dashboardData?.activities || [];
+  const metrics = dashboardData?.metrics || { appliedCount: 0, inProgressCount: 0, completedCount: 0, unreadMessagesCount: 0 };
+
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200 flex-grow flex flex-col justify-between">
@@ -119,7 +137,7 @@ export default function CollegeDashboardPage() {
           <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5">
             <div className="w-14 h-14 bg-green-60 rounded-xl flex items-center justify-center text-green-700 shrink-0"><FileText className="h-7 w-7" /></div>
             <div>
-              <h3 className="text-4xl font-extrabold text-gray-900">{appliedProblems.length}</h3>
+              <h3 className="text-4xl font-extrabold text-gray-900">{metrics.appliedCount}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Applied PS</p>
               <span className="text-xs font-bold text-green-700 bg-green-50 px-2 py-0.5 rounded-md mt-2 inline-block">Total</span>
             </div>
@@ -129,7 +147,7 @@ export default function CollegeDashboardPage() {
               <img src="/images-website/progress_icon.svg" alt="In Progress" className="h-8 w-8 object-contain" />
             </div>
             <div>
-              <h3 className="text-4xl font-extrabold text-gray-900">3</h3>
+              <h3 className="text-4xl font-extrabold text-gray-900">{metrics.inProgressCount}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">In Progress</p>
               <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mt-2 inline-block">Projects</span>
             </div>
@@ -139,7 +157,7 @@ export default function CollegeDashboardPage() {
               <img src="/images-website/completed_icon.svg" alt="Completed" className="h-14 w-14 object-contain" />
             </div>
             <div>
-              <h3 className="text-4xl font-extrabold text-gray-900">2</h3>
+              <h3 className="text-4xl font-extrabold text-gray-900">{metrics.completedCount}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Completed</p>
               <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md mt-2 inline-block">Projects</span>
             </div>
@@ -147,7 +165,7 @@ export default function CollegeDashboardPage() {
           <Link href="/college-portal/chat" className="bg-white border border-slate-100 hover:border-purple-200 hover:shadow-xs transition duration-150 rounded-2xl p-6 shadow-xs flex items-center gap-5 cursor-pointer">
             <div className="w-14 h-14 bg-purple-60 rounded-xl flex items-center justify-center text-purple-600 shrink-0"><MessageSquare className="h-7 w-7" /></div>
             <div>
-              <h3 className="text-4xl font-extrabold text-gray-900">5</h3>
+              <h3 className="text-4xl font-extrabold text-gray-900">{metrics.unreadMessagesCount}</h3>
               <p className="text-sm font-bold text-gray-500 mt-0.5">Unread</p>
               <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md mt-2 inline-block">Messages</span>
             </div>
@@ -193,45 +211,44 @@ export default function CollegeDashboardPage() {
               ))}
             </div>
           </div>
-
-          {/* Recent Activity */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-gray-500" />
-                <h3 className="text-lg font-bold text-gray-900">Recent Activity</h3>
-              </div>
+          {/* Recent Activity List */}
+          <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs lg:col-span-5">
+            <div className="flex items-center gap-2 mb-6">
+              <Clock className="h-5 w-5 text-gray-600" />
+              <h3 className="text-lg font-bold text-gray-900">Recent Activity</h3>
             </div>
-            <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs flex-grow">
-              <div className="relative pl-8 border-l-2 border-slate-100 space-y-6">
-                {activities.map(act => (
-                  <div key={act.id} className="relative">
-                    <span className={`absolute -left-[45px] top-0.5 h-7 w-7 rounded-full border-2 border-white flex items-center justify-center shadow-xs shrink-0 ${
-                      act.type === "apply" ? "bg-green-50 text-green-700" :
-                      act.type === "message" ? "bg-blue-50 text-blue-600" :
-                      act.type === "document" ? "bg-amber-50 text-amber-600" :
-                      "bg-purple-50 text-purple-600"
-                    }`}>
-                      {act.type === "apply" ? <FileText className="h-4 w-4" /> :
-                       act.type === "message" ? <MessageSquare className="h-4 w-4" /> :
-                       act.type === "document" ? <Folder className="h-4 w-4" /> :
-                       <CheckCircle className="h-4 w-4" />}
-                    </span>
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <span className="text-[15px] font-bold text-gray-800 leading-snug">{act.text}</span>
-                        <p className={`text-sm mt-0.5 leading-snug font-semibold ${
-                          act.type === "apply" ? "text-green-700" :
-                          act.type === "message" ? "text-blue-600" :
-                          act.type === "document" ? "text-amber-600" :
-                          "text-purple-600"
-                        }`}>{act.target}</p>
+            <div className="relative border-l-2 border-slate-100 ml-4 space-y-8 pb-4">
+              {liveActivities.length === 0 ? (
+                <div className="pl-6 text-gray-500 text-sm">No recent activity found.</div>
+              ) : (
+                liveActivities.map((activity: any, index: number) => {
+                  let icon, bgColor, textColor;
+                  switch (activity.type) {
+                    case "apply": icon = <FileText className="h-4 w-4" />; bgColor = "bg-green-50"; textColor = "text-green-600"; break;
+                    case "message": icon = <MessageSquare className="h-4 w-4" />; bgColor = "bg-blue-50"; textColor = "text-blue-600"; break;
+                    case "document": icon = <Folder className="h-4 w-4" />; bgColor = "bg-amber-50"; textColor = "text-amber-600"; break;
+                    case "update": icon = <CheckCircle className="h-4 w-4" />; bgColor = "bg-purple-50"; textColor = "text-purple-600"; break;
+                    default: icon = <Clock className="h-4 w-4" />; bgColor = "bg-gray-50"; textColor = "text-gray-600";
+                  }
+
+                  return (
+                    <div key={activity.id} className="relative pl-8 animate-in slide-in-from-left-4 duration-300" style={{ animationDelay: `${index * 100}ms` }}>
+                      <span className={`absolute -left-[17px] top-1 h-8 w-8 rounded-full border-4 border-white ${bgColor} flex items-center justify-center ${textColor}`}>
+                        {icon}
+                      </span>
+                      <div className="flex justify-between items-start gap-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-gray-900 truncate">{activity.text}</p>
+                          <p className={`text-sm mt-0.5 font-bold truncate ${textColor}`}>{activity.target}</p>
+                        </div>
+                        <span className="text-xs font-bold text-gray-400 shrink-0 uppercase tracking-wide">
+                          {new Date(activity.time).toLocaleDateString()}
+                        </span>
                       </div>
-                      <span className="text-xs font-bold text-slate-400 tracking-wide uppercase shrink-0">{act.time}</span>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

@@ -61,25 +61,43 @@ export default function ProblemStatementDetailView({
         {/* Main Content Card */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
 
+          {/* Cover Banner */}
+          <div className="relative h-[240px] w-full bg-gray-100">
+            {project.image ? (
+              <img src={project.image} alt={project.title} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-r from-green-400 to-green-600 flex items-center justify-center">
+                <BookOpen className="h-16 w-16 text-white/50" />
+              </div>
+            )}
+            <div className="absolute inset-0 bg-black/5" />
+          </div>
+
           {/* Header Section */}
-          <div className="p-6 md:p-8 border-b border-gray-100">
-            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-              <div className="flex-1">
-                {/* Tags */}
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="px-3 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-green-50 text-green-700 border border-green-100">
-                    {project.category}
-                  </span>
-                  <span className="px-3 py-1 rounded-md text-[11px] font-bold bg-green-100 text-green-800 border border-green-200">
-                    {project.status.toUpperCase()}
-                  </span>
+          <div className="px-8 pt-6 pb-6 border-b border-gray-100">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+              <div className="flex-1 max-w-4xl">
+                {/* Title */}
+                <div className="flex flex-wrap items-center gap-3 mb-3">
+                  <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 leading-tight tracking-tight">
+                    {project.title}
+                  </h1>
+                  {project.displayId && <span className="bg-blue-50 text-blue-700 text-sm font-bold px-3 py-1 rounded-full border border-blue-200">#{project.displayId}</span>}
                 </div>
 
-                {/* Title */}
-                <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 leading-tight mb-5 flex items-center gap-3">
-                  {project.displayId && <span className="bg-blue-50 text-blue-700 text-sm md:text-base px-3 py-1 rounded-full border border-blue-200">#{project.displayId}</span>}
-                  {project.title}
-                </h1>
+                {/* Tags */}
+                <div className="flex items-center gap-3 mb-5">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-green-50 text-green-700 border border-green-100">
+                    {project.category}
+                  </span>
+                  <span className={`px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                    project.status === 'Open' ? 'bg-green-100 text-green-800 border border-green-200' :
+                    project.status === 'Under Review' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                    'bg-purple-100 text-purple-800 border border-purple-200'
+                  }`}>
+                    {project.status}
+                  </span>
+                </div>
 
                 {/* Meta info row */}
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-gray-500 font-medium">
@@ -115,11 +133,6 @@ export default function ProblemStatementDetailView({
                     <span>Deadline: {project.applicationDeadline}</span>
                   </div>
                 </div>
-              </div>
-
-              {/* Avatar icon */}
-              <div className="hidden lg:flex items-center justify-center h-24 w-24 rounded-full bg-green-50 border border-green-100 shrink-0">
-                <Users className="h-10 w-10 text-green-700" />
               </div>
             </div>
           </div>

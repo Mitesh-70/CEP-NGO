@@ -32,6 +32,8 @@ export default function ProblemStatementPage() {
   const [newStartDate, setNewStartDate] = useState("");
   const [newBudget, setNewBudget] = useState("");
   const [newReach, setNewReach] = useState("");
+  const [newImage, setNewImage] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedProblem, setSelectedProblem] = useState<ProblemStatement | null>(null);
@@ -52,6 +54,7 @@ export default function ProblemStatementPage() {
   const [editStartDate, setEditStartDate] = useState("");
   const [editBudget, setEditBudget] = useState("");
   const [editReach, setEditReach] = useState("");
+  const [editImage, setEditImage] = useState("");
   const [editStatus, setEditStatus] = useState<ProblemStatement["status"]>("OPEN");
 
   const [psSearchQuery, setPsSearchQuery] = useState("");
@@ -60,6 +63,23 @@ export default function ProblemStatementPage() {
   const [psSort, setPsSort] = useState("LATEST");
   const [psSortOpen, setPsSortOpen] = useState(false);
   const [psPage, setPsPage] = useState(1);
+
+  const handleUploadCover = async (e: React.ChangeEvent<HTMLInputElement>, setter: (v: string) => void) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingImage(true);
+    try {
+      const { auth } = await import("@/lib/api");
+      const res = await auth.uploadRegisterLogo(file);
+      if (res.success && res.logoUrl) {
+        setter(res.logoUrl);
+      }
+    } catch (err) {
+      alert("Failed to upload image.");
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   const loadProblems = async () => {
     setPsLoading(true);
@@ -117,6 +137,7 @@ export default function ProblemStatementPage() {
           expectedStartDate: newStartDate,
           budget: newBudget,
           projectReach: newReach,
+          image: newImage,
         },
       });
 
@@ -134,6 +155,7 @@ export default function ProblemStatementPage() {
       setNewStartDate("");
       setNewBudget("");
       setNewReach("");
+      setNewImage("");
       setShowCreateModal(false);
       await loadProblems();
     } catch (err) {
@@ -164,6 +186,7 @@ export default function ProblemStatementPage() {
           expectedStartDate: editStartDate,
           budget: editBudget,
           projectReach: editReach,
+          image: editImage,
         },
       });
 
@@ -195,6 +218,7 @@ export default function ProblemStatementPage() {
     setEditStartDate(ps.extraFields?.expectedStartDate || "");
     setEditBudget(ps.extraFields?.budget || "");
     setEditReach(ps.extraFields?.projectReach || "");
+    setEditImage(ps.extraFields?.image || "");
     setEditStatus(ps.status);
     setShowEditModal(true);
   };
@@ -578,6 +602,18 @@ export default function ProblemStatementPage() {
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Detailed Description</label>
                 <textarea required value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Explain the project objective, key deliverables, and context..." rows={3} className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] resize-none text-slate-800 bg-white placeholder-slate-400" />
               </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Cover Image (Optional)</label>
+                <div className="flex items-center gap-4">
+                  {newImage && (
+                    <img src={newImage} alt="Cover Preview" className="h-16 w-16 object-cover rounded-xl border border-slate-200" />
+                  )}
+                  <div className="flex-1">
+                    <input type="file" accept="image/*" onChange={(e) => handleUploadCover(e, setNewImage)} disabled={isUploadingImage} className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100 transition disabled:opacity-50" />
+                    {isUploadingImage && <p className="text-xs text-green-600 mt-1">Uploading...</p>}
+                  </div>
+                </div>
+              </div>
               <div className="flex gap-4 pt-4 justify-end">
                 <button type="button" onClick={() => setShowCreateModal(false)} className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer">Cancel</button>
                 <button type="submit" className="px-5 py-2.5 bg-[#15803D] hover:bg-[#116932] text-white font-semibold rounded-xl text-sm cursor-pointer flex items-center gap-1.5">
@@ -776,6 +812,18 @@ export default function ProblemStatementPage() {
               <div>
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Detailed Description</label>
                 <textarea required value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={3} className="w-full text-sm py-3 px-4 rounded-xl border border-slate-200 focus:outline-none focus:border-[#15803D] resize-none text-slate-800 bg-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Cover Image (Optional)</label>
+                <div className="flex items-center gap-4">
+                  {editImage && (
+                    <img src={editImage} alt="Cover Preview" className="h-16 w-16 object-cover rounded-xl border border-slate-200" />
+                  )}
+                  <div className="flex-1">
+                    <input type="file" accept="image/*" onChange={(e) => handleUploadCover(e, setEditImage)} disabled={isUploadingImage} className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100 transition disabled:opacity-50" />
+                    {isUploadingImage && <p className="text-xs text-green-600 mt-1">Uploading...</p>}
+                  </div>
+                </div>
               </div>
               <div className="flex gap-4 pt-4 justify-end">
                 <button type="button" onClick={() => setShowEditModal(false)} className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer">Cancel</button>

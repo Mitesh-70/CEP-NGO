@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Post, Body, Req, UseGuards, Param, UseInterceptors, UploadedFiles, BadGatewayException } from '@nestjs/common';
+import { Controller, Get, Put, Post, Delete, Body, Req, UseGuards, Param, UseInterceptors, UploadedFiles, BadGatewayException, HttpException, HttpStatus } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -86,12 +86,15 @@ export class NgoController {
       let imageUrls: string[] = [];
 
       if (safeFiles.length > 0) {
-        // Upload files to cloudinary concurrently
-        const uploadPromises = safeFiles.map(file => 
-          this.storageService.uploadImage(file.buffer, 'ngo-gallery')
-        );
-        const results = await Promise.all(uploadPromises);
-        imageUrls = results.map((res: any) => res.secure_url);
+        // Upload files to cloudinary in chunks of 3 to avoid connection errors
+        for (let i = 0; i < safeFiles.length; i += 3) {
+          const chunk = safeFiles.slice(i, i + 3);
+          const uploadPromises = chunk.map(file => 
+            this.storageService.uploadImage(file.buffer, 'ngo-gallery')
+          );
+          const results = await Promise.all(uploadPromises);
+          imageUrls.push(...results.map((res: any) => res.secure_url));
+        }
       }
 
       return this.ngoService.createGalleryPost(user.userId, caption, imageUrls);
@@ -104,6 +107,59 @@ export class NgoController {
       }
       throw err;
     }
+  }
+
+  @Put('gallery/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @UseInterceptors(FilesInterceptor('images', 25))
+  @ApiOperation({ summary: 'Update a gallery post' })
+  async updateGalleryPost(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body('caption') caption: string,
+    @Body('existingImages') existingImages: string, // stringified JSON array
+    @UploadedFiles() files: any[],
+  ) {
+    const user = req.user as { userId: string; role: string };
+    const safeFiles = files ?? [];
+    const parsedExisting = existingImages ? JSON.parse(existingImages) : [];
+
+    try {
+      let newImageUrls: string[] = [];
+      if (safeFiles.length > 0) {
+        // Upload files to cloudinary in chunks of 3 to avoid connection errors
+        for (let i = 0; i < safeFiles.length; i += 3) {
+          const chunk = safeFiles.slice(i, i + 3);
+          const uploadPromises = chunk.map(file => 
+            this.storageService.uploadImage(file.buffer, 'ngo-gallery')
+          );
+          const results = await Promise.all(uploadPromises);
+          newImageUrls.push(...results.map((res: any) => res.secure_url));
+        }
+      }
+
+      const finalImages = [...parsedExisting, ...newImageUrls];
+      return this.ngoService.updateGalleryPost(user.userId, id, caption, finalImages);
+    } catch (err) {
+      console.error('[Gallery] Error updating gallery post:', err?.message || err);
+      if (err?.http_code === 403 || err?.message?.includes('403')) {
+        throw new HttpException('Storage error, possibly auth related', HttpStatus.FORBIDDEN);
+      }
+      throw new HttpException('Failed to update gallery post', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  @Delete('gallery/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @ApiOperation({ summary: 'Delete a gallery post' })
+  async deleteGalleryPost(
+    @Req() req: Request,
+    @Param('id') id: string
+  ) {
+    const user = (req as any).user;
+    return this.ngoService.deleteGalleryPost(user.userId, id);
   }
 }
 

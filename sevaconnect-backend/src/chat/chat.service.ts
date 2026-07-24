@@ -10,28 +10,36 @@ export class ChatService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
 
-    if (role === 'NGO_REP') {
-      // NGO chats with Colleges
-      const colleges = await this.prisma.college.findMany({
-        include: { rep: true },
-      });
-      return colleges.map((c) => ({
-        id: c.repUserId,
-        name: c.name,
-        role: 'COLLEGE',
-        category: c.affiliatedUniversity,
-        about: `Affiliated with ${c.affiliatedUniversity}`,
-        email: c.rep.email,
-        phone: 'N/A',
-      }));
-    } else {
-      // College chats with NGOs
-      const ngos = await this.prisma.ngo.findMany({
-        include: { rep: true },
-      });
-      return ngos.map((n) => {
+    const partners: any[] = [];
+
+    // Fetch all colleges
+    const colleges = await this.prisma.college.findMany({
+      include: { rep: true },
+    });
+    
+    colleges.forEach((c) => {
+      if (c.repUserId !== userId) {
+        partners.push({
+          id: c.repUserId,
+          name: c.name,
+          role: 'COLLEGE',
+          category: c.affiliatedUniversity,
+          about: `Affiliated with ${c.affiliatedUniversity}`,
+          email: c.rep.email,
+          phone: 'N/A',
+        });
+      }
+    });
+
+    // Fetch all NGOs
+    const ngos = await this.prisma.ngo.findMany({
+      include: { rep: true },
+    });
+
+    ngos.forEach((n) => {
+      if (n.repUserId !== userId) {
         const extra = n.extraFields as any;
-        return {
+        partners.push({
           id: n.repUserId,
           name: n.name,
           role: 'NGO',
@@ -39,9 +47,11 @@ export class ChatService {
           about: extra?.about ?? extra?.description ?? 'No description available.',
           email: extra?.email ?? n.rep.email ?? '',
           phone: extra?.phone ?? 'N/A',
-        };
-      });
-    }
+        });
+      }
+    });
+
+    return partners;
   }
 
   // ── 2. Fetch conversations (chat list) ──────────────────────────────────
@@ -133,7 +143,15 @@ export class ChatService {
   }
 
   // ── 4. Send message ─────────────────────────────────────────────────────
-  async sendMessage(senderId: string, recipientId: string, content: string) {
+  async sendMessage(
+    senderId: string, 
+    recipientId: string, 
+    content: string, 
+    attachmentUrl?: string,
+    attachmentName?: string,
+    attachmentSize?: number,
+    attachmentType?: string
+  ) {
     const senderUser = await this.prisma.user.findUnique({
       where: { id: senderId },
       include: { college: true, ngo: true },
@@ -177,6 +195,10 @@ export class ChatService {
         senderId,
         recipientId,
         content,
+        attachmentUrl,
+        attachmentName,
+        attachmentSize,
+        attachmentType,
       },
     });
 

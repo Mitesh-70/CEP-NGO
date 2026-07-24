@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth-guards';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ProblemStatementService } from './problem-statement.service';
 
@@ -57,9 +58,11 @@ export class ProblemStatementController {
 
   // ── Public: List all problem statements for landing page ─────────────────
   @Get('public')
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Public: list all problem statements for landing pages' })
-  getPublic() {
-    return this.service.getAllForCollege();
+  getPublic(@Req() req: Request) {
+    const user = (req as any).user;
+    return this.service.getAllForCollege(!!user);
   }
 
   // ── College: List all problem statements (all statuses) ──────────────────

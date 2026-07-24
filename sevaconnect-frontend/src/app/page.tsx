@@ -19,6 +19,7 @@ import {
   UtensilsCrossed,
   Sprout,
   BookOpen,
+  Lock,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { ProblemStatement } from "@/data/problemStatements";
@@ -67,7 +68,7 @@ export default function Home() {
   // Fetch live problem statements from backend API
   const fetchLandingData = async () => {
     try {
-      const { problemStatements: psApi } = await import("@/lib/api");
+      const { problemStatements: psApi, publicApi } = await import("@/lib/api");
       const data = await psApi.getPublic();
 
       const mapped: ProblemStatement[] = data.map((ps: any) => {
@@ -86,7 +87,7 @@ export default function Home() {
           ngo: ps.ngo,
           location: ps.location,
           duration: ps.duration,
-          image: ps.image || "",
+          image: ps.extraFields?.image || "",
           description: ps.description,
           studentsRequired: ps.studentsRequired,
           studentsRequiredCount: parseInt(ps.studentsRequired) || 5,
@@ -112,18 +113,15 @@ export default function Home() {
       // Show latest 4 problem statements
       setLatestProblemStatements(mapped.slice(0, 4));
 
-      // Calculate dynamic statistics
-      const uniqueNGOs = new Set(data.map((p: any) => p.ngo)).size;
-      const totalStudents = data.reduce((sum: number, p: any) => {
-        const val = parseInt(p.studentsRequired.toString().match(/\d+/)?.[0] || "5");
-        return sum + val;
-      }, 0);
+      // Fetch live stats from backend
+      const statsRes = await publicApi.getStats();
+      const liveStats = statsRes.data;
 
       setStats([
-        { icon: FileText, iconBg: "bg-green-50", iconColor: "text-green-600", value: String(data.length), label: "Problem Statements" },
-        { icon: Users, iconBg: "bg-emerald-50", iconColor: "text-emerald-600", value: String(uniqueNGOs), label: "NGOs Involved" },
-        { icon: Building, iconBg: "bg-teal-50", iconColor: "text-teal-600", value: "3", label: "Colleges Engaged" },
-        { icon: GraduationCap, iconBg: "bg-green-50", iconColor: "text-green-600", value: String(totalStudents), label: "Students Impacted" },
+        { icon: FileText, iconBg: "bg-green-50", iconColor: "text-green-600", value: String(liveStats.problemStatementsCount), label: "Problem Statements" },
+        { icon: Users, iconBg: "bg-emerald-50", iconColor: "text-emerald-600", value: String(liveStats.ngosCount), label: "NGOs Involved" },
+        { icon: Building, iconBg: "bg-teal-50", iconColor: "text-teal-600", value: String(liveStats.collegesCount), label: "Colleges Engaged" },
+        { icon: GraduationCap, iconBg: "bg-green-50", iconColor: "text-green-600", value: String(liveStats.studentsImpactedCount), label: "Students Impacted" },
       ]);
 
     } catch (err) {
@@ -215,10 +213,10 @@ export default function Home() {
               </div>
 
               {/* Right Illustration */}
-              <div className="hidden lg:block relative flex-1 h-[320px]">
+              <div className="hidden lg:block relative flex-1 h-[420px] lg:max-w-[650px] w-full">
                 <img
                   src="/images-website/home_environment_svg.svg"
-                  className="absolute right-0 top-[50%] -translate-y-1/2 w-[500px] h-auto object-contain"
+                  className="absolute right-0 top-[50%] -translate-y-1/2 w-full max-w-[650px] h-auto object-contain scale-110"
                   alt="People planting trees"
                 />
               </div>
@@ -294,9 +292,6 @@ export default function Home() {
                       <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${categoryStyles[ps.category] || "bg-gray-50 text-gray-600"}`}>
                         {ps.category}
                       </span>
-                      <span className={`px-3 py-1 rounded-md text-[11px] font-bold ${ps.statusColor}`}>
-                        {ps.status}
-                      </span>
                     </div>
 
                     <h3 className="text-base font-bold text-gray-900 leading-snug mb-3 line-clamp-2">
@@ -312,11 +307,9 @@ export default function Home() {
                       {isLoggedIn ? (
                         <span className="text-xs font-semibold text-gray-700">{ps.ngo}</span>
                       ) : (
-                        <span
-                          className="text-xs font-semibold text-gray-700 blur-[5px] select-none pointer-events-none"
-                          title="Login to view NGO"
-                        >
-                          {ps.ngo}
+                        <span className="text-xs font-semibold text-gray-400 italic" title="Login to view NGO">
+                          <Lock className="w-3 h-3 inline mr-1 -mt-0.5" />
+                          Login to view NGO
                         </span>
                       )}
                       <BadgeCheck className="h-3.5 w-3.5 text-green-600 shrink-0" />
@@ -337,11 +330,14 @@ export default function Home() {
                       {ps.description}
                     </p>
 
-                    <div className="mt-auto pt-4 border-t border-gray-100">
+                    <div className="mt-auto pt-4 border-t border-gray-100 flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
                         <Users className="h-4 w-4 text-gray-400" />
                         {ps.studentsRequired} Students Required
                       </div>
+                      <span className={`px-3 py-1 rounded-md text-[11px] font-bold ${ps.statusColor}`}>
+                        {ps.status}
+                      </span>
                     </div>
                   </div>
                 </div>

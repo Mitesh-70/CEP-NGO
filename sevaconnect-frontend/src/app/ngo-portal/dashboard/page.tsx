@@ -219,9 +219,9 @@ export default function DashboardPage() {
                      <MessageSquare className="h-4 w-4" />}
                   </span>
                   <div className="flex justify-between items-start gap-4">
-                    <div>
-                      <span className="text-[15px] font-bold text-gray-800 leading-snug">{act.title}</span>
-                      <p className={`text-sm mt-0.5 leading-snug font-semibold ${
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[15px] font-bold text-gray-800 leading-snug block truncate">{act.title}</span>
+                      <p className={`text-sm mt-0.5 leading-snug font-semibold truncate ${
                         act.type === "problem" ? "text-green-700" :
                         act.type === "gallery" ? "text-blue-600" :
                         act.type === "document" ? "text-amber-600" :

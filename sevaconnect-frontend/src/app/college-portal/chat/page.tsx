@@ -161,12 +161,19 @@ export default function CollegeChatPage() {
         messagesData.map(async (msg: any) => {
           const decryptedText = await decryptText(msg.content, key);
           const isMe = msg.senderId === myUserId;
+          let msgType: "text" | "image" | "pdf" = "text";
+          if (msg.attachmentUrl) {
+            msgType = msg.attachmentType?.startsWith("image/") ? "image" : "pdf";
+          }
           return {
             id: msg.id,
             sender: (isMe ? "COLLEGE" : "NGO") as "NGO" | "COLLEGE",
-            text: decryptedText,
+            text: msgType === "text" ? decryptedText : undefined,
             time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-            type: "text" as "text" | "image" | "pdf",
+            type: msgType,
+            fileUrl: msg.attachmentUrl,
+            fileName: msg.attachmentName,
+            fileSize: msg.attachmentSize ? (msg.attachmentSize / (1024 * 1024)).toFixed(1) + " MB" : undefined,
           };
         })
       );
@@ -237,40 +244,66 @@ export default function CollegeChatPage() {
     setNewChatSearchQuery("");
   };
 
-  const handleChatAttachment = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChatAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (file.size > 5 * 1024 * 1024) {
+        alert("File size must be less than 5MB");
+        return;
+      }
+      
       const isImg = file.type.startsWith("image/");
       const isPdf = file.type === "application/pdf";
 
-      const newMsg: ChatMessage = {
-        id: `m-${Date.now()}`,
-        sender: "COLLEGE",
-        time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-        type: isImg ? "image" : isPdf ? "pdf" : "text",
-        text: isImg ? undefined : isPdf ? undefined : `Sent file: ${file.name}`,
-        fileUrl: isImg ? URL.createObjectURL(file) : undefined,
-        fileName: file.name,
-        fileSize: (file.size / (1024 * 1024)).toFixed(1) + " MB",
-      };
+      try {
+        const { chat } = await import("@/lib/api");
+        const { encryptText } = await import("@/lib/crypto");
 
-      setChatMessages(prev => ({
-        ...prev,
-        [activeChatId]: [...(prev[activeChatId] || []), newMsg],
-      }));
+        // 1. Upload
+        const uploadRes = await chat.uploadAttachment(file);
+        if (!uploadRes.success) throw new Error("Upload failed");
+        
+        const { url, name, size, type } = uploadRes.data;
 
-      setConversations(prev =>
-        prev.map(c =>
-          c.id === activeChatId
-            ? {
-                ...c,
-                lastMessage: isImg ? "Photo" : isPdf ? "Document" : file.name,
-                time: new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-                lastInteractionTimestamp: Date.now(),
-              }
-            : c
-        )
-      );
+        // 2. Send message with attachment
+        const key = getRoomKey(myUserId, activeChatId);
+        // We still need a text payload, can be empty or a generic string
+        const encryptedText = await encryptText(isImg ? "[Image Attachment]" : "[Document Attachment]", key);
+        
+        const response = await chat.sendMessage(activeChatId, encryptedText, url, name, size, type);
+
+        const newMsg: ChatMessage = {
+          id: response.id,
+          sender: "COLLEGE",
+          time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+          type: isImg ? "image" : isPdf ? "pdf" : "text",
+          text: undefined,
+          fileUrl: url,
+          fileName: name,
+          fileSize: (size / (1024 * 1024)).toFixed(1) + " MB",
+        };
+
+        setChatMessages(prev => ({
+          ...prev,
+          [activeChatId]: [...(prev[activeChatId] || []), newMsg],
+        }));
+
+        setConversations(prev =>
+          prev.map(c =>
+            c.id === activeChatId
+              ? {
+                  ...c,
+                  lastMessage: isImg ? "Photo" : isPdf ? "Document" : name,
+                  time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+                  lastInteractionTimestamp: Date.now(),
+                }
+              : c
+          )
+        );
+      } catch (err) {
+        alert("Failed to upload attachment");
+        console.error(err);
+      }
     }
   };
 
@@ -421,21 +454,21 @@ export default function CollegeChatPage() {
                         </div>
                       )}
                       {msg.type === "pdf" && (
-                        <div className={`max-w-[70%] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 ${
+                        <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" className={`max-w-[70%] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 cursor-pointer hover:opacity-90 transition ${
                           isSent
                             ? "bg-[#ebf3ff] text-slate-900 rounded-tr-none border border-blue-100/50"
                             : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
                         }`}>
                           <div className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center font-bold text-xs select-none">PDF</div>
                           <div className="leading-snug">
-                            <span className="block font-bold text-gray-900 text-sm">{msg.fileName}</span>
-                            <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} · PDF</span>
+                            <span className="block font-bold text-gray-900 text-sm hover:underline">{msg.fileName}</span>
+                            <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} · Click to open</span>
                           </div>
                           <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 ml-auto">
                             <span>{msg.time}</span>
                             {isSent && <CheckCheck className="h-3.5 w-3.5 text-blue-600" />}
                           </div>
-                        </div>
+                        </a>
                       )}
                       {msg.type === "image" && (
                         <div className="max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-sm bg-white border border-slate-150">

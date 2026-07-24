@@ -2,10 +2,17 @@
 
 import { useState, useEffect } from "react";
 import {
-  ImageIcon, FileText, MoreHorizontal, Pencil, Trash2, X, Plus,
+  ImageIcon, FileText, MoreHorizontal, Pencil, Trash2, X, Plus, ChevronLeft, ChevronRight, Loader2
 } from "lucide-react";
 import type { GalleryPost, Activity } from "../_shared/types";
 import { ngo } from "@/lib/api";
+import { usePortal } from "../_shared/PortalContext";
+
+const getOptimizedUrl = (url: string, width?: number) => {
+  if (!url || !url.includes("cloudinary.com/")) return url;
+  const transforms = width ? `w_${width},q_auto,f_auto` : `q_auto,f_auto`;
+  return url.replace("/upload/", `/upload/${transforms}/`);
+};
 
 export default function GalleryPage() {
   const [galleryPosts, setGalleryPosts] = useState<GalleryPost[]>([]);
@@ -14,16 +21,51 @@ export default function GalleryPage() {
   const [gallerySort, setGallerySort] = useState<"newest" | "oldest">("newest");
   const [activePostMenuId, setActivePostMenuId] = useState<string | null>(null);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [selectedImages, setSelectedImages] = useState<(File | string)[]>([]);
   const [selectedImageUrls, setSelectedImageUrls] = useState<string[]>([]);
-  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [zoomedViewer, setZoomedViewer] = useState<{ images: string[], currentIndex: number, isStaged?: boolean } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPosting, setIsPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
 
+  const { backgroundUploads, addBackgroundUpload, removeBackgroundUpload } = usePortal();
+
   useEffect(() => {
     fetchGallery();
   }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!zoomedViewer) return;
+      if (e.key === "ArrowLeft") {
+        setZoomedViewer(prev => prev ? { ...prev, currentIndex: Math.max(0, prev.currentIndex - 1) } : null);
+      } else if (e.key === "ArrowRight") {
+        setZoomedViewer(prev => {
+          if (!prev) return null;
+          const len = prev.isStaged ? selectedImageUrls.length : prev.images.length;
+          return { ...prev, currentIndex: Math.min(len - 1, prev.currentIndex + 1) };
+        });
+      } else if (e.key === "Escape") {
+        setZoomedViewer(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [zoomedViewer, selectedImageUrls]);
+
+  useEffect(() => {
+    if (zoomedViewer) {
+      const preloadImage = (index: number) => {
+        const images = zoomedViewer.isStaged ? selectedImageUrls : zoomedViewer.images;
+        if (index >= 0 && index < images.length) {
+          const img = new Image();
+          img.src = zoomedViewer.isStaged ? images[index] : getOptimizedUrl(images[index], 1920);
+        }
+      };
+      preloadImage(zoomedViewer.currentIndex + 1);
+      preloadImage(zoomedViewer.currentIndex - 1);
+    }
+  }, [zoomedViewer, selectedImageUrls]);
 
   const fetchGallery = async () => {
     try {
@@ -40,6 +82,15 @@ export default function GalleryPage() {
         type: "photo" as const,
       }));
       setGalleryPosts(mapped);
+      
+      // Preload high-res versions of the first 3 images of the newest post
+      // so the lightbox opens instantly when the user clicks them
+      if (mapped.length > 0 && mapped[0].images && mapped[0].images.length > 0) {
+        mapped[0].images.slice(0, 3).forEach((img: string) => {
+          const image = new Image();
+          image.src = getOptimizedUrl(img, 1920);
+        });
+      }
     } catch (err) {
       console.error("Failed to fetch gallery:", err);
     } finally {
@@ -53,43 +104,90 @@ export default function GalleryPage() {
     setPostError(null);
 
     if (editingPostId) {
-      // Edit logic here if implemented in backend
-      setEditingPostId(null);
-    } else {
-      setIsPosting(true);
-      try {
-        const formData = new FormData();
-        formData.append("caption", newGalleryTitle);
-        selectedImages.forEach((file) => {
-          formData.append("images", file);
-        });
+      const formData = new FormData();
+      formData.append("caption", newGalleryTitle);
+      
+      // Separate existing Cloudinary URLs from new File objects
+      const existingImages = selectedImages.filter(item => typeof item === "string");
+      formData.append("existingImages", JSON.stringify(existingImages));
+      
+      selectedImages.forEach(item => {
+        if (typeof item !== "string") {
+          formData.append("images", item);
+        }
+      });
 
-        await ngo.createGalleryPost(formData);
-        await fetchGallery();
-        
-        setNewGalleryTitle("");
-        setSelectedImages([]);
-        setSelectedImageUrls([]);
-      } catch (err: any) {
-        console.error("Failed to post gallery:", err);
-        const msg = err?.message || "Failed to create post. Please try again.";
-        setPostError(msg);
-      } finally {
-        setIsPosting(false);
+      const editId = editingPostId;
+      setEditingPostId(null);
+      setNewGalleryTitle("");
+      setSelectedImages([]);
+      setSelectedImageUrls([]);
+
+      try {
+        await ngo.updateGalleryPost(editId, formData);
+        fetchGallery();
+      } catch (err) {
+        console.error("Failed to update post:", err);
+        setPostError("Failed to update post. Please try again.");
       }
+    } else {
+      const formData = new FormData();
+      formData.append("caption", newGalleryTitle);
+      selectedImages.forEach((file) => {
+        formData.append("images", file);
+      });
+      const count = selectedImages.length;
+      const uploadId = Date.now().toString();
+      const currentTitle = newGalleryTitle;
+      const currentUrls = [...selectedImageUrls];
+      const currentDate = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      
+      addBackgroundUpload({ id: uploadId, count, text: currentTitle, date: currentDate, localImages: currentUrls });
+
+      setNewGalleryTitle("");
+      setSelectedImages([]);
+      setSelectedImageUrls([]);
+
+      ngo.createGalleryPost(formData)
+        .then(() => {
+          fetchGallery();
+        })
+        .catch((err: any) => {
+          console.error("Failed to post gallery:", err);
+          setPostError(err?.message || "Failed to create post. Please try again.");
+        })
+        .finally(() => {
+          removeBackgroundUpload(uploadId);
+        });
     }
   };
 
-  const handleDeletePost = (id: string) => {
-    // Delete logic here if implemented in backend
-    setActivePostMenuId(null);
+  const handleDeletePost = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this post?")) return;
+    
+    try {
+      await ngo.deleteGalleryPost(id);
+      setGalleryPosts(prev => prev.filter(post => post.id !== id));
+    } catch (err) {
+      console.error("Failed to delete post:", err);
+      alert("Failed to delete post.");
+    } finally {
+      setActivePostMenuId(null);
+    }
   };
 
   const handleEditPost = (post: GalleryPost) => {
     setNewGalleryTitle(post.text);
-    // Setting existing image URLs is tricky since they are already uploaded, we'd need backend support for editing files
+    if (post.images) {
+      setSelectedImages([...post.images]);
+      setSelectedImageUrls([...post.images]);
+    } else {
+      setSelectedImages([]);
+      setSelectedImageUrls([]);
+    }
     setEditingPostId(post.id);
     setActivePostMenuId(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handlePhotoSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -108,7 +206,17 @@ export default function GalleryPage() {
 
   const removeSelectedImage = (index: number) => {
     setSelectedImages(prev => prev.filter((_, idx) => idx !== index));
-    setSelectedImageUrls(prev => prev.filter((_, idx) => idx !== index));
+    setSelectedImageUrls(prev => {
+      const newUrls = prev.filter((_, idx) => idx !== index);
+      if (zoomedViewer?.isStaged) {
+        if (newUrls.length === 0) {
+          setZoomedViewer(null);
+        } else {
+          setZoomedViewer(zv => zv ? { ...zv, currentIndex: Math.min(zv.currentIndex, newUrls.length - 1) } : null);
+        }
+      }
+      return newUrls;
+    });
   };
 
   return (
@@ -139,11 +247,46 @@ export default function GalleryPage() {
         </div>
 
         <div className="space-y-6">
+          {backgroundUploads.map(upload => (
+            <div key={upload.id} className="bg-white border border-slate-100 rounded-2xl p-5 md:p-6 shadow-xs relative opacity-70">
+              <div className="flex justify-between items-center mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 bg-slate-200 rounded-full animate-pulse" />
+                  <div className="leading-snug">
+                    <div className="h-3 w-24 bg-slate-200 rounded-full animate-pulse mb-2" />
+                    <span className="text-xs text-gray-400 font-semibold">{upload.date}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-green-600 bg-green-50 px-3 py-1.5 rounded-full">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-xs font-bold">Uploading...</span>
+                </div>
+              </div>
+              <p className="text-[15px] text-gray-800 leading-relaxed font-medium whitespace-pre-wrap">{upload.text}</p>
+              
+              <div className={`mt-4 ${upload.count === 1 ? "h-[300px]" : "grid grid-cols-3 gap-3 h-[200px]"}`}>
+                {Array.from({ length: Math.min(upload.count, 3) }).map((_, idx) => (
+                  <div key={idx} className={`rounded-xl border border-slate-100 bg-slate-200 animate-pulse relative overflow-hidden ${upload.count === 1 ? "col-span-3 w-full h-full" : "h-full"}`}>
+                    {upload.localImages && upload.localImages[idx] ? (
+                       <img src={upload.localImages[idx]} className="w-full h-full object-cover opacity-50" alt="Uploading thumbnail" />
+                    ) : (
+                       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full animate-[shimmer_1.5s_infinite]" />
+                    )}
+                    {idx === 2 && upload.count > 3 && (
+                      <div className="absolute inset-0 bg-black/10 flex items-center justify-center">
+                        <span className="text-white font-bold text-xl">+{upload.count - 3}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
           {isLoading ? (
             <div className="flex justify-center p-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-700"></div>
             </div>
-          ) : galleryPosts.length === 0 ? (
+          ) : galleryPosts.length === 0 && backgroundUploads.length === 0 ? (
             <div className="flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
               <img 
                 src="/images-website/gallery_empty_1.svg" 
@@ -157,7 +300,7 @@ export default function GalleryPage() {
             [...galleryPosts]
               .filter(p => galleryFilter === "all" || p.type === galleryFilter)
               .sort((a, b) => (gallerySort === "newest" ? b.timestamp - a.timestamp : a.timestamp - b.timestamp))
-              .map(post => (
+              .map((post, postIndex) => (
                 <div key={post.id} className="bg-white border border-slate-100 rounded-2xl p-5 md:p-6 shadow-xs relative">
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-3">
@@ -195,9 +338,9 @@ export default function GalleryPage() {
                     <div className={`mt-4 ${post.images.length === 1 ? "h-[300px]" : "grid grid-cols-3 gap-3 h-[200px]"}`}>
                       {post.images.slice(0, 3).map((img, idx) => (
                         <div key={idx} className={`rounded-xl overflow-hidden border border-slate-100 bg-slate-50 relative ${post.images.length === 1 ? "col-span-3 w-full h-full" : "h-full"}`}>
-                          <img src={img} alt="Gallery asset" className="w-full h-full object-cover cursor-zoom-in hover:opacity-95 transition" onClick={() => setZoomedImage(img)} />
+                          <img src={getOptimizedUrl(img, 600)} loading={postIndex === 0 ? "eager" : "lazy"} fetchPriority={postIndex === 0 ? "high" : "auto"} alt="Gallery asset" className="w-full h-full object-cover cursor-zoom-in hover:opacity-95 transition" onClick={() => setZoomedViewer({ images: post.images, currentIndex: idx })} />
                           {idx === 2 && post.images.length > 3 && (
-                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center cursor-pointer" onClick={() => setZoomedImage(post.images[3] || post.images[0])}>
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center cursor-pointer" onClick={() => setZoomedViewer({ images: post.images, currentIndex: 3 })}>
                               <span className="text-white font-bold text-xl">+{post.images.length - 3}</span>
                             </div>
                           )}
@@ -232,12 +375,17 @@ export default function GalleryPage() {
 
             {selectedImageUrls.length > 0 && (
               <div className="grid grid-cols-3 gap-2 border border-slate-100 p-2 rounded-xl bg-slate-50/50">
-                {selectedImageUrls.map((img, idx) => (
+                {selectedImageUrls.slice(0, 3).map((img, idx) => (
                   <div key={idx} className="relative aspect-square rounded-lg overflow-hidden border border-slate-200">
-                    <img src={img} className="w-full h-full object-cover" />
-                    <button type="button" onClick={() => removeSelectedImage(idx)} className="absolute top-1 right-1 h-5 w-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition cursor-pointer" title="Remove image">
+                    <img src={img} className="w-full h-full object-cover cursor-zoom-in" onClick={() => setZoomedViewer({ images: selectedImageUrls, currentIndex: idx, isStaged: true })} />
+                    <button type="button" onClick={() => removeSelectedImage(idx)} className="absolute top-1 right-1 h-5 w-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition cursor-pointer z-10" title="Remove image">
                       <X className="h-3 w-3" />
                     </button>
+                    {idx === 2 && selectedImageUrls.length > 3 && (
+                      <div className="absolute inset-0 bg-black/60 flex items-center justify-center cursor-pointer pointer-events-auto" onClick={() => setZoomedViewer({ images: selectedImageUrls, currentIndex: 3, isStaged: true })}>
+                        <span className="text-white font-bold text-lg">+{selectedImageUrls.length - 3}</span>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -302,16 +450,48 @@ export default function GalleryPage() {
         </div>
       </div>
 
-      {zoomedImage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs animate-in fade-in duration-200" onClick={() => setZoomedImage(null)}>
-          <div className="relative max-w-5xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <button onClick={() => setZoomedImage(null)} className="absolute top-4 right-4 h-9 w-9 text-white bg-black/40 hover:bg-black/60 flex items-center justify-center rounded-full transition cursor-pointer z-50 shadow-md">
-              <X className="h-5 w-5" />
-            </button>
-            <img src={zoomedImage} alt="Zoomed gallery asset" className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl border border-white/10" />
+      {zoomedViewer && (() => {
+        const images = zoomedViewer.isStaged ? selectedImageUrls : zoomedViewer.images;
+        if (images.length === 0) return null;
+        const currentIndex = Math.min(zoomedViewer.currentIndex, images.length - 1);
+        
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs animate-in fade-in duration-200" onClick={() => setZoomedViewer(null)}>
+            <div className="relative w-full max-w-5xl flex items-center justify-center pointer-events-none">
+              <button 
+                onClick={(e) => { e.stopPropagation(); setZoomedViewer(prev => prev ? { ...prev, currentIndex: Math.max(0, currentIndex - 1) } : null); }} 
+                className={`absolute left-0 lg:-left-12 p-3 text-white bg-black/40 hover:bg-black/60 rounded-full transition cursor-pointer z-50 shadow-md pointer-events-auto ${currentIndex === 0 ? 'opacity-30 cursor-not-allowed' : 'opacity-100'}`}
+                disabled={currentIndex === 0}
+              >
+                <ChevronLeft className="h-8 w-8" />
+              </button>
+              
+              <div className="relative max-w-full max-h-[90vh] overflow-hidden pointer-events-auto" onClick={e => e.stopPropagation()}>
+                <button onClick={() => setZoomedViewer(null)} className="absolute top-4 right-4 h-9 w-9 text-white bg-black/40 hover:bg-black/60 flex items-center justify-center rounded-full transition cursor-pointer z-50 shadow-md">
+                  <X className="h-5 w-5" />
+                </button>
+                {zoomedViewer.isStaged && (
+                  <button onClick={() => removeSelectedImage(currentIndex)} className="absolute top-4 left-4 h-9 px-3 gap-1.5 text-white bg-red-500/80 hover:bg-red-600 flex items-center justify-center rounded-full transition cursor-pointer z-50 shadow-md font-bold text-xs backdrop-blur-md">
+                    <Trash2 className="h-4 w-4" /> Remove
+                  </button>
+                )}
+                <img src={zoomedViewer.isStaged ? images[currentIndex] : getOptimizedUrl(images[currentIndex], 1920)} alt="Zoomed gallery asset" className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl border border-white/10" />
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 text-white text-xs font-bold px-3 py-1.5 rounded-full backdrop-blur-md">
+                  {currentIndex + 1} / {images.length}
+                </div>
+              </div>
+
+              <button 
+                onClick={(e) => { e.stopPropagation(); setZoomedViewer(prev => prev ? { ...prev, currentIndex: Math.min(images.length - 1, currentIndex + 1) } : null); }} 
+                className={`absolute right-0 lg:-right-12 p-3 text-white bg-black/40 hover:bg-black/60 rounded-full transition cursor-pointer z-50 shadow-md pointer-events-auto ${currentIndex === images.length - 1 ? 'opacity-30 cursor-not-allowed' : 'opacity-100'}`}
+                disabled={currentIndex === images.length - 1}
+              >
+                <ChevronRight className="h-8 w-8" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

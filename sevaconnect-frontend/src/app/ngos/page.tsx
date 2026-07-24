@@ -11,6 +11,9 @@ import {
   BadgeCheck,
   Building2,
   ChevronDown,
+  Bookmark,
+  Clock,
+  Users,
 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -30,9 +33,12 @@ interface NgoPublic {
   phone: string;
   email: string;
   logoUrl: string;
+  coverUrl?: string;
   estYear: string;
   ngoType: string;
   focusAreas: string[];
+  vision?: string;
+  mission?: string;
   beneficiaries: string;
   verificationStatus: string;
   createdAt: string;
@@ -49,7 +55,7 @@ function toNGO(n: NgoPublic): NGO {
     location: n.location,
     description: n.about,
     longDescription: n.about,
-    coverImage: n.logoUrl || "",
+    coverImage: n.coverUrl || n.logoUrl || "",
     verified: n.verificationStatus === "ACTIVE",
     established: n.estYear,
     registrationNo: n.registrationNumber,
@@ -58,6 +64,8 @@ function toNGO(n: NgoPublic): NGO {
     phone: n.phone,
     website: n.website,
     focusAreas: Array.isArray(n.focusAreas) ? n.focusAreas : [],
+    vision: n.vision,
+    mission: n.mission,
   };
 }
 
@@ -94,30 +102,6 @@ const CATEGORIES = [
   "Others",
 ];
 
-// ── Logo component ─────────────────────────────────────────────────────────
-
-function NgoLogo({ src, name, category }: { src: string; name: string; category: string }) {
-  const [err, setErr] = useState(false);
-  if (!src || err) {
-    const bg = categoryBg[category] || "from-green-400 to-green-600";
-    return (
-      <div
-        className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${bg} text-white font-extrabold text-lg shadow-sm`}
-      >
-        {name.slice(0, 2).toUpperCase()}
-      </div>
-    );
-  }
-  return (
-    <img
-      src={src}
-      alt={name}
-      onError={() => setErr(true)}
-      className="h-14 w-14 shrink-0 rounded-xl object-contain border border-gray-100 bg-white p-1.5 shadow-sm"
-    />
-  );
-}
-
 // ── NGO Card ───────────────────────────────────────────────────────────────
 
 function NgoCard({
@@ -130,6 +114,9 @@ function NgoCard({
   onClick: () => void;
 }) {
   const catStyle = categoryStyles[ngo.category] || "bg-gray-50 text-gray-600 border-gray-200";
+  const catBg = categoryBg[ngo.category] || "from-green-400 to-green-600";
+  const [imgErr, setImgErr] = useState(false);
+  const displayImage = ngo.coverUrl || ngo.logoUrl;
 
   return (
     <motion.div
@@ -137,72 +124,61 @@ function NgoCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.04 }}
       onClick={onClick}
-      className="flex flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+      className="flex flex-col rounded-2xl border border-gray-100 bg-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer overflow-hidden"
     >
-      {/* Header row */}
-      <div className="flex items-start gap-4 mb-3">
-        <NgoLogo src={ngo.logoUrl} name={ngo.name} category={ngo.category} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span
-              className={`inline-block rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${catStyle}`}
-            >
-              {ngo.category || "NGO"}
-            </span>
-            {ngo.verificationStatus === "ACTIVE" && (
-              <span className="flex items-center gap-1 text-[10px] font-bold text-green-700">
-                <BadgeCheck className="h-3 w-3" /> Verified
-              </span>
-            )}
-          </div>
-          <h3 className="text-sm font-bold text-gray-900 leading-snug line-clamp-2">{ngo.name}</h3>
-        </div>
+      <div className={`relative h-32 w-full overflow-hidden flex items-center justify-center bg-gradient-to-br ${catBg}`}>
+        {displayImage && !imgErr ? (
+          <img src={displayImage} alt={ngo.name} className="w-full h-full object-cover" onError={() => setImgErr(true)} />
+        ) : (
+          <Building2 className="h-12 w-12 text-white/90" />
+        )}
+        <button onClick={(e) => { e.stopPropagation(); /* toggle bookmark for NGOs */ }} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer">
+          <Bookmark className="h-4 w-4 text-gray-600" />
+        </button>
       </div>
 
-      {/* About */}
-      {ngo.about && (
-        <p className="text-xs text-gray-500 leading-relaxed line-clamp-3 mb-3">{ngo.about}</p>
-      )}
+      <div className="p-4 flex flex-col flex-1">
+        <div className="flex items-center justify-between mb-2">
+          <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${catStyle}`}>
+            {ngo.category || "NGO"}
+          </span>
+        </div>
+        
+        <h3 className="text-[15px] font-bold text-gray-900 leading-snug line-clamp-2 mb-2">{ngo.name}</h3>
 
-      {/* Meta row */}
-      <div className="mt-auto pt-3 border-t border-gray-100 space-y-1.5">
-        {ngo.location && (
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-            <span className="truncate">{ngo.location}</span>
-          </div>
-        )}
-        {ngo.website && (
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Globe className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-            <span className="truncate text-green-700">
-              {ngo.website.replace(/^https?:\/\//, "")}
+        <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mb-3">
+          {ngo.verificationStatus === "ACTIVE" && (
+            <span className="flex items-center gap-1 font-bold text-green-700">
+              <BadgeCheck className="h-3.5 w-3.5" /> Verified
             </span>
-          </div>
-        )}
-        {ngo.email && (
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-            <span className="truncate">{ngo.email}</span>
-          </div>
-        )}
-        {ngo.focusAreas && ngo.focusAreas.length > 0 && (
-          <div className="flex flex-wrap gap-1 pt-1">
-            {ngo.focusAreas.slice(0, 3).map((area) => (
-              <span
-                key={area}
-                className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-700"
-              >
-                {area}
-              </span>
-            ))}
-            {ngo.focusAreas.length > 3 && (
-              <span className="rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
-                +{ngo.focusAreas.length - 3}
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          {ngo.location && (
+            <span className="flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5" /> <span className="truncate max-w-[100px]">{ngo.location}</span>
+            </span>
+          )}
+          {ngo.estYear && (
+             <span className="flex items-center gap-1">
+               <Clock className="h-3.5 w-3.5" /> Est. {ngo.estYear}
+             </span>
+          )}
+        </div>
+
+        <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-4 flex-1">
+          {ngo.about || "Dedicated to making a difference and driving impactful change."}
+        </p>
+
+        <div className="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+            <Users className="h-4 w-4 text-gray-400" />
+            {ngo.beneficiaries ? (
+              <span className="truncate max-w-[150px]">{ngo.beneficiaries} Beneficiaries</span>
+            ) : "Community Impact"}
+          </span>
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-green-50 text-green-700">
+            {ngo.verificationStatus === "ACTIVE" ? "Active" : "Joined"}
+          </span>
+        </div>
       </div>
     </motion.div>
   );

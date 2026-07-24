@@ -196,7 +196,7 @@ export default function AdminPortalLayout({ children }: { children: React.ReactN
             <h3 className="text-lg font-bold text-gray-900">Confirm Logout</h3>
             <p className="text-sm text-slate-500 mt-2">Are you sure you want to logout?</p>
             <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setShowLogoutConfirm(false)} className="px-4 py-2 border rounded-xl text-sm font-semibold">Cancel</button>
+              <button onClick={() => setShowLogoutConfirm(false)} className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-gray-900 rounded-xl text-sm font-semibold">Cancel</button>
               <button onClick={confirmLogout} className="px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-semibold">Logout</button>
             </div>
           </div>
