@@ -185,6 +185,9 @@ export interface NgoProfileData {
       focusAreas?: string[];
       beneficiaries?: string;
       logoUrl?: string;
+      vision?: string;
+      mission?: string;
+      coverUrl?: string;
     } | null;
   };
 }

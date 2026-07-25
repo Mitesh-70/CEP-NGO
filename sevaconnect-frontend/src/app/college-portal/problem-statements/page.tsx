@@ -131,7 +131,7 @@ export default function CollegeProblemStatementsPage() {
           ngo: ps.ngo || "NGO Partner",
           location: ps.location,
           duration: ps.duration,
-          image: "",
+          image: ps.extraFields?.image || "",
           description: ps.description,
           studentsRequired: ps.studentsRequired,
           studentsRequiredCount: parseInt(ps.studentsRequired) || 5,

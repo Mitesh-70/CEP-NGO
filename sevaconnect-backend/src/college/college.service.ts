@@ -63,7 +63,11 @@ export class CollegeService {
 
     // 1. Fetch all applications made by this college to problem statements
     const applications = await this.prisma.application.findMany({
-      where: { collegeId: college.id },
+      where: { 
+        collegeId: college.id,
+        status: { not: 'WITHDRAWN' },
+        problemStatement: { deletedAt: null }
+      },
       include: {
         problemStatement: {
           include: { ngo: true }
@@ -121,7 +125,8 @@ export class CollegeService {
       activities.push({
         id: `act-msg-${index}`,
         text: `New message received`,
-        target: msg.content.substring(0, 30) + '...',
+        target: msg.content,
+        senderId: msg.senderId,
         time: msg.createdAt.toISOString(),
         type: 'message'
       });

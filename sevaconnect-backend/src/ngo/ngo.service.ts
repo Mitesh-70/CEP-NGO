@@ -70,7 +70,10 @@ export class NgoService {
 
     // 2. Fetch stats counts
     const problemStatementsCount = await this.prisma.problemStatement.count({
-      where: { ngoId: ngo.id },
+      where: { 
+        ngoId: ngo.id,
+        deletedAt: null 
+      },
     });
 
     const galleryPostsCount = await this.prisma.galleryPost.count({
@@ -132,6 +135,7 @@ export class NgoService {
         return {
           id: msg.id,
           senderName: senderUser?.college?.name ?? senderUser?.ngo?.name ?? 'Representative',
+          senderId: msg.senderId,
           content: msg.content,
           createdAt: msg.createdAt.toISOString(),
         };

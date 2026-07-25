@@ -12,12 +12,13 @@ export interface ProblemStatement {
   facultyRequired?: string;
   extraFields?: {
     objective?: string;
-    skillsRequired?: string;
+    skillsRequired?: string | string[];
     mode?: string;
     applicationDeadline?: string;
     expectedStartDate?: string;
     budget?: string;
     projectReach?: string;
+    image?: string;
   };
   approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   pendingUpdate?: any;
@@ -47,6 +48,7 @@ export interface Conversation {
   name: string;
   avatar: string;
   avatarBg: string;
+  logoUrl?: string;
   lastMessage: string;
   time: string;
   lastInteractionTimestamp: number;

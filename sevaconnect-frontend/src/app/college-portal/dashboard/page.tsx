@@ -39,21 +39,42 @@ export default function CollegeDashboardPage() {
   const [dashboardLoading, setDashboardLoading] = useState(true);
 
   useEffect(() => {
-    import("@/lib/api").then(({ colleges }) => {
-      colleges.getDashboard()
-        .then((res: any) => {
-          setDashboardData(res.data);
-          setAppliedProblems(res.data.appliedProblems || []);
-          setDashboardLoading(false);
-        })
-        .catch((err) => {
-          console.error("Failed to load dashboard:", err);
-          if (err.message?.includes("401")) {
-            router.push("/login");
-          }
-          setDashboardLoading(false);
-        });
-    });
+    const fetchDashboard = async () => {
+      try {
+        const { colleges } = await import("@/lib/api");
+        const res = await colleges.getDashboard() as any;
+        const data = res.data;
+        
+        // Decrypt message activities
+        const myUserId = localStorage.getItem("myUserId") || "";
+        if (data.activities && myUserId) {
+          const { decryptText } = await import("@/lib/crypto");
+          const { getRoomKey } = await import("../_shared/utils");
+          
+          data.activities = await Promise.all(
+            data.activities.map(async (act: any) => {
+              if (act.type === 'message' && act.target.startsWith('E2EE:') && act.senderId) {
+                const key = getRoomKey(myUserId, act.senderId);
+                const decrypted = await decryptText(act.target, key);
+                return { ...act, target: decrypted.substring(0, 40) + (decrypted.length > 40 ? '...' : '') };
+              }
+              return act;
+            })
+          );
+        }
+
+        setDashboardData(data);
+        setAppliedProblems(data.appliedProblems || []);
+        setDashboardLoading(false);
+      } catch (err: any) {
+        console.error("Failed to load dashboard:", err);
+        if (err.message?.includes("401")) {
+          router.push("/login");
+        }
+        setDashboardLoading(false);
+      }
+    };
+    fetchDashboard();
   }, [router]);
 
   if (dashboardLoading) {

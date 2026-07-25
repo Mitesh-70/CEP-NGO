@@ -24,7 +24,7 @@ export interface ProblemStatement {
 
   // Bottom info card fields
   facultyRequired: string;
-  skillsRequired: string;
+  skillsRequired: string | string[];
   locationAndMode: string;
   registered: string;
 

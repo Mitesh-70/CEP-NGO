@@ -20,6 +20,7 @@ import {
   Lock
 } from "lucide-react";
 import { ProblemStatement } from "@/data/problemStatements";
+import SkillsListDisplay from "./SkillsListDisplay";
 
 interface ProblemStatementDetailModalProps {
   project: ProblemStatement;
@@ -396,9 +397,7 @@ export default function ProblemStatementDetailModal({
                 </div>
                 <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Skills Required</span>
               </div>
-              <span className="text-xs font-bold text-gray-800 leading-tight line-clamp-2" title={project.skillsRequired}>
-                {project.skillsRequired}
-              </span>
+              <SkillsListDisplay skills={project.skillsRequired} />
             </div>
 
             {/* Location & Mode */}

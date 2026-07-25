@@ -19,6 +19,7 @@ export class ChatService {
     
     colleges.forEach((c) => {
       if (c.repUserId !== userId) {
+        const extra = c.extraFields as any;
         partners.push({
           id: c.repUserId,
           name: c.name,
@@ -26,7 +27,8 @@ export class ChatService {
           category: c.affiliatedUniversity,
           about: `Affiliated with ${c.affiliatedUniversity}`,
           email: c.rep.email,
-          phone: 'N/A',
+          phone: extra?.phone ?? 'N/A',
+          logoUrl: extra?.logoUrl ?? c.rep.profileImage ?? null,
         });
       }
     });
@@ -47,6 +49,7 @@ export class ChatService {
           about: extra?.about ?? extra?.description ?? 'No description available.',
           email: extra?.email ?? n.rep.email ?? '',
           phone: extra?.phone ?? 'N/A',
+          logoUrl: extra?.logoUrl ?? n.rep.profileImage ?? null,
         });
       }
     });
@@ -90,6 +93,7 @@ export class ChatService {
       let about = '';
       let email = partnerUser?.email ?? '';
       let phone = '';
+      let logoUrl: string | null = partnerUser?.profileImage ?? null;
 
       if (partnerUser?.ngo) {
         const extra = partnerUser.ngo.extraFields as any;
@@ -98,9 +102,16 @@ export class ChatService {
         if (extra?.email) {
           email = extra.email;
         }
+        if (extra?.logoUrl) {
+          logoUrl = extra.logoUrl;
+        }
       } else if (partnerUser?.college) {
+        const extra = partnerUser.college.extraFields as any;
         about = `Affiliated with ${partnerUser.college.affiliatedUniversity}`;
-        phone = 'N/A';
+        phone = extra?.phone ?? 'N/A';
+        if (extra?.logoUrl) {
+          logoUrl = extra.logoUrl;
+        }
       }
 
       conversationsList.push({
@@ -113,6 +124,7 @@ export class ChatService {
         about,
         email,
         phone,
+        logoUrl,
       });
     }
 

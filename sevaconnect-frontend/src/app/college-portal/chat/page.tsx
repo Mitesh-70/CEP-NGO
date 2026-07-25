@@ -14,6 +14,7 @@ interface Conversation {
   name: string;
   avatar: string;
   avatarBg: string;
+  logoUrl?: string;
   lastMessage: string;
   time: string;
   lastInteractionTimestamp: number;
@@ -137,6 +138,7 @@ export default function CollegeChatPage() {
             lastInteractionTimestamp: c.time ? new Date(c.time).getTime() : Date.now(),
             avatar: c.name.charAt(0),
             avatarBg: c.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
+            logoUrl: c.logoUrl,
           };
         })
       );
@@ -229,6 +231,7 @@ export default function CollegeChatPage() {
         name: partner.name,
         avatar: partner.name.charAt(0),
         avatarBg: partner.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
+        logoUrl: partner.logoUrl,
         lastMessage: "No messages yet",
         time: "Just now",
         lastInteractionTimestamp: Date.now(),
@@ -369,8 +372,12 @@ export default function CollegeChatPage() {
                   }`}
                 >
                   <div className="relative shrink-0 select-none">
-                    <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm ${conv.avatarBg}`}>
-                      {conv.avatar}
+                    <div className={`h-11 w-11 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden ${conv.logoUrl ? 'bg-white' : conv.avatarBg}`}>
+                      {conv.logoUrl ? (
+                        <img src={conv.logoUrl} alt={conv.name} className="h-full w-full object-cover" />
+                      ) : (
+                        conv.avatar
+                      )}
                     </div>
                     {conv.online && (
                       <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-white"></span>
@@ -407,8 +414,12 @@ export default function CollegeChatPage() {
               className="p-3 bg-white border-b border-slate-200/80 flex items-center gap-3.5 shadow-2xs z-10 shrink-0 select-none cursor-pointer hover:bg-slate-50/60 transition"
             >
               <div className="relative shrink-0">
-                <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm ${activeConv.avatarBg}`}>
-                  {activeConv.avatar}
+                <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm overflow-hidden ${activeConv.logoUrl ? 'bg-white' : activeConv.avatarBg}`}>
+                  {activeConv.logoUrl ? (
+                    <img src={activeConv.logoUrl} alt={activeConv.name} className="h-full w-full object-cover" />
+                  ) : (
+                    activeConv.avatar
+                  )}
                 </div>
                 {activeConv.online && (
                   <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white"></span>
@@ -532,15 +543,19 @@ export default function CollegeChatPage() {
                 </button>
                 <span className="font-extrabold text-gray-900 text-base">Contact info</span>
               </div>
-              <div className="flex-grow overflow-y-auto p-6 flex flex-col items-center text-center bg-slate-50/50">
-                <div className="w-full bg-white border border-slate-200/60 rounded-2xl p-5 flex flex-col items-center shadow-sm mb-4">
-                  <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl mb-4 ${activeConv.avatarBg}`}>
-                    {activeConv.avatar}
+              <div className="flex-grow overflow-y-auto bg-slate-50/50">
+                <div className="p-6 flex flex-col items-center justify-center text-center border-b border-slate-100">
+                  <div className={`h-20 w-20 rounded-full flex items-center justify-center font-bold text-3xl mb-4 overflow-hidden shadow-sm ${activeConv.logoUrl ? 'bg-white' : activeConv.avatarBg}`}>
+                    {activeConv.logoUrl ? (
+                      <img src={activeConv.logoUrl} alt={activeConv.name} className="h-full w-full object-cover" />
+                    ) : (
+                      activeConv.avatar
+                    )}
                   </div>
                   <h4 className="font-extrabold text-gray-900 text-lg leading-tight">{activeConv.name}</h4>
                   {activeConv.email && <p className="text-slate-400 text-xs mt-1.5 font-bold">{activeConv.email}</p>}
                 </div>
-                <div className="w-full bg-white border border-slate-200/60 rounded-2xl p-5 text-left space-y-4 shadow-sm">
+                <div className="w-full bg-white border border-slate-200/60 rounded-2xl p-5 text-left space-y-4 shadow-sm mt-4">
                   {activeConv.about && (
                     <div>
                       <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">About</span>
