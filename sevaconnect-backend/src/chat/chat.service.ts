@@ -196,6 +196,13 @@ export class ChatService {
                   status: 'REQUESTED'
                 }
               });
+
+              if (ps.status === 'OPEN') {
+                await this.prisma.problemStatement.update({
+                  where: { id: ps.id },
+                  data: { status: 'UNDER_REVIEW' }
+                });
+              }
             }
           }
         }

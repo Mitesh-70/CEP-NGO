@@ -90,7 +90,6 @@ function getStatusBadge(status: string) {
 export default function CollegeProblemStatementsPage() {
   const [activeTab, setActiveTab] = useState<"Available" | "Applied">("Available");
   const [allProblems, setAllProblems] = useState<any[]>([]);
-  const [dummyApplied, setDummyApplied] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Available Filters
@@ -168,10 +167,6 @@ export default function CollegeProblemStatementsPage() {
       if (storedBookmarks) {
         try { setBookmarks(JSON.parse(storedBookmarks)); } catch (e) {}
       }
-      const storedApplied = sessionStorage.getItem("dummyAppliedPS");
-      if (storedApplied) {
-        try { setDummyApplied(JSON.parse(storedApplied)); } catch (e) {}
-      }
     }
   }, []);
 
@@ -242,21 +237,14 @@ Phone: ${phone}`;
       console.error("Failed to send application message to NGO", err);
     }
     
-    const dummyApp = {
-      id: selectedProject.id,
-      dummyDetails: applyForm
-    };
-    
-    setDummyApplied(prev => {
-      const updated = [...prev, dummyApp];
-      sessionStorage.setItem("dummyAppliedPS", JSON.stringify(updated));
-      return updated;
-    });
-
-    // Also increment the local count
+    // Update local state directly
     setAllProblems(prev => prev.map(p => {
       if (p.id === selectedProject.id) {
-        return { ...p, applicationsCount: (p.applicationsCount || 0) + parseInt(applyForm.students || "0") };
+        return { 
+          ...p, 
+          applicationsCount: (p.applicationsCount || 0) + parseInt(applyForm.students || "0"),
+          myApplicationStatus: 'REQUESTED' 
+        };
       }
       return p;
     }));
@@ -267,9 +255,8 @@ Phone: ${phone}`;
   };
 
   // Prepare data for Available Tab
-  const dummyAppliedIds = dummyApplied.map(d => d.id);
   const availableProblems = allProblems
-    .filter(ps => ps.status === "Open" && !dummyAppliedIds.includes(ps.id))
+    .filter(ps => !ps.myApplicationStatus)
     .filter(ps => {
       const matchesSearch = availableSearch === "" || ps.displayId?.includes(availableSearch) || ps.title.toLowerCase().includes(availableSearch.toLowerCase());
       const matchesCategory = selectedCategories.length === 0 || selectedCategories.includes(ps.category);
@@ -284,11 +271,16 @@ Phone: ${phone}`;
 
   // Prepare data for Applied Tab
   const appliedProblemsList = allProblems
-    .filter(ps => dummyAppliedIds.includes(ps.id) || ps.status !== "Open")
+    .filter(ps => ps.myApplicationStatus)
     .map(ps => ({
       ...ps,
-      status: dummyAppliedIds.includes(ps.id) ? "Applied" : ps.status,
+      status: ps.myApplicationStatus === 'ASSIGNED' ? 'Assigned' : 'Applied',
+      statusColor: ps.myApplicationStatus === 'ASSIGNED' 
+        ? "bg-green-50 text-green-700 border border-green-200"
+        : "bg-amber-50 text-amber-700 border border-amber-200",
+      dateApplied: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
     }))
+    .sort((a, b) => sortBy === "Newest First" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title))
     .filter(p => {
       const matchSearch = p.title.toLowerCase().includes(psSearch.toLowerCase()) || p.description.toLowerCase().includes(psSearch.toLowerCase());
       const matchFilter = psFilter === "All" || p.status === psFilter;

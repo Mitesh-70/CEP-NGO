@@ -86,7 +86,7 @@ export class ProblemStatementService {
   }
 
   // ── 3. List all problem statements visible to colleges (OPEN + UNDER_REVIEW) ──
-  async getAllForCollege(isAuthenticated = true) {
+  async getAllForCollege(isAuthenticated = true, userId?: string) {
     const list = await this.prisma.problemStatement.findMany({
       where: {
         status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] },
@@ -95,12 +95,14 @@ export class ProblemStatementService {
       },
       include: {
         ngo: true,
-        applications: true,
+        applications: {
+          include: { college: true }
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    return list.map((ps) => this.formatPs(ps, isAuthenticated ? ps.ngo.name : 'Log in to view NGO details'));
+    return list.map((ps) => this.formatPs(ps, isAuthenticated ? ps.ngo.name : 'Log in to view NGO details', userId));
   }
 
   // ── 4. Reopen an ASSIGNED problem statement ──────────────────────────────
@@ -112,11 +114,16 @@ export class ProblemStatementService {
     if (!ps) throw new NotFoundException('Problem statement not found');
     if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
 
-    const updated = await this.prisma.problemStatement.update({
-      where: { id: psId },
-      data: { status: 'OPEN' },
-      include: { applications: true },
-    });
+    const [_, updated] = await this.prisma.$transaction([
+      this.prisma.application.deleteMany({
+        where: { problemStatementId: psId },
+      }),
+      this.prisma.problemStatement.update({
+        where: { id: psId },
+        data: { status: 'OPEN' },
+        include: { applications: true },
+      })
+    ]);
 
     await this.prisma.auditLog.create({
       data: {
@@ -134,7 +141,115 @@ export class ProblemStatementService {
     return this.formatPs(updated, ngo.name);
   }
 
-  // ── 4b. Update problem statement details ─────────────────────────────────
+  // ── 4a. Get applications for a problem statement ─────────────────────────
+  async getApplications(psId: string, userId: string) {
+    const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: userId } });
+    if (!ngo) throw new NotFoundException('NGO profile not found');
+
+    const ps = await this.prisma.problemStatement.findUnique({ where: { id: psId } });
+    if (!ps) throw new NotFoundException('Problem statement not found');
+    if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
+
+    const applications = await this.prisma.application.findMany({
+      where: { problemStatementId: psId },
+      include: {
+        college: {
+          include: { rep: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    // For each application, find the initial message
+    const result = await Promise.all(
+      applications.map(async (app) => {
+        const initialMessage = await this.prisma.message.findFirst({
+          where: {
+            senderId: app.college.repUserId,
+            recipientId: userId,
+            content: { contains: `Problem Statement: ${ps.title}` },
+          },
+          orderBy: { createdAt: 'asc' },
+        });
+
+        return {
+          id: app.id,
+          status: app.status,
+          createdAt: app.createdAt,
+          college: {
+            id: app.college.id,
+            name: app.college.name,
+            logoUrl: app.college.extraFields && (app.college.extraFields as any).logoUrl ? (app.college.extraFields as any).logoUrl : null,
+            email: app.college.rep.email,
+            phone: (app.college.extraFields as any)?.phone || 'N/A',
+          },
+          initialMessage: initialMessage?.content || null,
+        };
+      })
+    );
+
+    return result;
+  }
+
+  // ── 4b. Approve an application ───────────────────────────────────────────
+  async approveApplication(psId: string, appId: string, userId: string) {
+    const ngo = await this.prisma.ngo.findUnique({ 
+      where: { repUserId: userId },
+      include: { rep: true }
+    });
+    if (!ngo) throw new NotFoundException('NGO profile not found');
+
+    const ps = await this.prisma.problemStatement.findUnique({ where: { id: psId } });
+    if (!ps) throw new NotFoundException('Problem statement not found');
+    if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
+
+    const app = await this.prisma.application.findUnique({
+      where: { id: appId },
+      include: { college: { include: { rep: true } } },
+    });
+    if (!app) throw new NotFoundException('Application not found');
+    if (app.problemStatementId !== ps.id) throw new ForbiddenException('Application does not match this problem statement');
+
+    // Update application and problem statement status
+    await this.prisma.$transaction([
+      this.prisma.application.update({
+        where: { id: app.id },
+        data: { status: 'ASSIGNED' },
+      }),
+      this.prisma.problemStatement.update({
+        where: { id: ps.id },
+        data: { status: 'ASSIGNED' },
+      }),
+    ]);
+
+    // Send the approval message
+    const ngoName = ngo.name;
+    const ngoEmail = ngo.rep.email;
+    const contactNumber = (ngo.extraFields as any)?.phone || 'Not provided';
+    const content = `Dear ${app.college.name}\n\nGreetings from ${ngoName}!\n\nWe are pleased to inform you that your application for the problem statement "${ps.title}" has been approved. This chat is now available for all project-related communication.\n\nThank you.\n\nBest regards,\n\n${ngoName}\nEmail: ${ngoEmail}\nPhone: ${contactNumber}`;
+
+    await this.prisma.message.create({
+      data: {
+        senderId: userId,
+        recipientId: app.college.repUserId,
+        content,
+      },
+    });
+
+    await this.prisma.notification.create({
+      data: {
+        userId: app.college.repUserId,
+        type: 'MESSAGE',
+        title: 'Application Approved',
+        message: `Your application for "${ps.title}" has been approved by ${ngo.name}.`,
+        read: false,
+      },
+    });
+
+    return { success: true, message: 'Application approved successfully' };
+  }
+
+  // ── 4c. Update problem statement details ─────────────────────────────────
   async update(psId: string, userId: string, dto: {
     title?: string;
     category?: string;
@@ -226,8 +341,56 @@ export class ProblemStatementService {
     return { success: true, message: 'Problem statement deleted' };
   }
 
+  // ── 4.5. Mark an ASSIGNED problem statement as COMPLETED ─────────────────
+  async complete(psId: string, userId: string) {
+    const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: userId } });
+    if (!ngo) throw new NotFoundException('NGO profile not found');
+
+    const ps = await this.prisma.problemStatement.findUnique({ where: { id: psId } });
+    if (!ps) throw new NotFoundException('Problem statement not found');
+    if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
+    if (ps.status !== 'ASSIGNED') throw new ForbiddenException('Only assigned problem statements can be marked as completed');
+
+    const [_, updated] = await this.prisma.$transaction([
+      this.prisma.application.deleteMany({
+        where: { 
+          problemStatementId: psId,
+          status: { not: 'ASSIGNED' }
+        },
+      }),
+      this.prisma.problemStatement.update({
+        where: { id: psId },
+        data: { status: 'COMPLETED' },
+        include: { applications: true },
+      })
+    ]);
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        action: `Completed: ${ps.title}`,
+        entityType: 'ProblemStatement',
+        entityId: ps.id,
+        metadata: {
+          previousStatus: ps.status,
+          newStatus: 'COMPLETED',
+        },
+      },
+    });
+
+    return this.formatPs(updated, ngo.name);
+  }
+
   // ── Helper: format a PS row into a consistent API shape ──────────────────
-  private formatPs(ps: any, ngoName: string) {
+  private formatPs(ps: any, ngoName: string, requestUserId?: string) {
+    let myApplicationStatus = null;
+    if (requestUserId && ps.applications) {
+      const myApp = ps.applications.find((app: any) => app.college?.repUserId === requestUserId);
+      if (myApp) {
+        myApplicationStatus = myApp.status;
+      }
+    }
+
     return {
       id: ps.id,
       displayId: ps.displayId,
@@ -245,6 +408,7 @@ export class ProblemStatementService {
       applicationsCount: ps.applications?.length ?? 0,
       ngo: ngoName,
       ngoRepUserId: ps.ngo?.repUserId,
+      myApplicationStatus,
       extraFields: ps.extraFields || {},
     };
   }

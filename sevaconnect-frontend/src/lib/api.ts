@@ -39,6 +39,7 @@ export async function apiFetch<T = unknown>(
     }
     return fetch(`${BASE_URL}${path}`, {
       ...options,
+      cache: 'no-store',
       credentials: 'include',
       headers,
     });
@@ -381,7 +382,8 @@ export interface PublicProblemStatement {
   applicationsCount: number;
   ngo: string;
   ngoRepUserId?: string;
-  extraFields: any;
+  myApplicationStatus?: string;
+  extraFields: Record<string, any>;
 }
 
 export interface ProblemStatementBackend {
@@ -398,6 +400,7 @@ export interface ProblemStatementBackend {
   datePosted: string;
   applicationsCount: number;
   ngo: string;
+  myApplicationStatus?: string;
   extraFields?: any;
   approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   pendingUpdate?: any;
@@ -430,10 +433,25 @@ export const problemStatements = {
   // College: list all
   getAll: () => apiFetch<ProblemStatementBackend[]>('/api/problem-statements'),
 
-  // NGO: reopen assigned
+  // NGO: reopen an assigned statement
   reopen: (id: string) =>
     apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}/reopen`, {
       method: 'PATCH',
+    }),
+  // NGO: mark an assigned statement as completed
+  complete: (id: string) =>
+    apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}/complete`, {
+      method: 'PATCH',
+    }),
+
+  // NGO: get applications
+  getApplications: (id: string) =>
+    apiFetch<any[]>(`/api/problem-statements/${id}/applications`),
+
+  // NGO: approve application
+  approveApplication: (id: string, appId: string) =>
+    apiFetch<{ success: boolean; message: string }>(`/api/problem-statements/${id}/applications/${appId}/approve`, {
+      method: 'POST',
     }),
 
   // NGO: update

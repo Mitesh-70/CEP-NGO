@@ -62,7 +62,7 @@ export class ProblemStatementController {
   @ApiOperation({ summary: 'Public: list all problem statements for landing pages' })
   getPublic(@Req() req: Request) {
     const user = (req as any).user;
-    return this.service.getAllForCollege(!!user);
+    return this.service.getAllForCollege(!!user, user?.userId);
   }
 
   // ── College: List all problem statements (all statuses) ──────────────────
@@ -70,8 +70,9 @@ export class ProblemStatementController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('COLLEGE_REP')
   @ApiOperation({ summary: 'College: list all problem statements from all NGOs' })
-  getAllForCollege() {
-    return this.service.getAllForCollege();
+  getAllForCollege(@Req() req: Request) {
+    const user = req.user as { userId: string };
+    return this.service.getAllForCollege(true, user.userId);
   }
 
   // ── NGO: Reopen an assigned problem statement ─────────────────────────────
@@ -82,6 +83,36 @@ export class ProblemStatementController {
   reopen(@Req() req: Request, @Param('id') id: string) {
     const user = req.user as { userId: string };
     return this.service.reopen(id, user.userId);
+  }
+
+  // ── NGO: Mark an assigned problem statement as completed ──────────────────
+  @Patch(':id/complete')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @ApiOperation({ summary: 'NGO: mark a problem statement as completed' })
+  complete(@Req() req: Request, @Param('id') id: string) {
+    const user = req.user as { userId: string };
+    return this.service.complete(id, user.userId);
+  }
+
+  // ── NGO: Get problem statement applications ───────────────────────────────
+  @Get(':id/applications')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @ApiOperation({ summary: 'NGO: get all applications for a specific problem statement' })
+  getApplications(@Req() req: Request, @Param('id') id: string) {
+    const user = req.user as { userId: string };
+    return this.service.getApplications(id, user.userId);
+  }
+
+  // ── NGO: Approve problem statement application ────────────────────────────
+  @Post(':id/applications/:appId/approve')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @ApiOperation({ summary: 'NGO: approve a specific application for a problem statement' })
+  approveApplication(@Req() req: Request, @Param('id') id: string, @Param('appId') appId: string) {
+    const user = req.user as { userId: string };
+    return this.service.approveApplication(id, appId, user.userId);
   }
 
   // ── NGO: Update problem statement details ──────────────────────────────────
