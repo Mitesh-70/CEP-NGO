@@ -191,6 +191,7 @@ export default function ProblemStatementPage() {
       alert(
         "Application approved successfully! A message has been sent to the college.",
       );
+      setReviewMessage(null);
     } catch (err) {
       alert("Failed to approve application. Please try again.");
     } finally {
@@ -943,13 +944,13 @@ export default function ProblemStatementPage() {
               {applicants.length > 0 ? (
                 <div className="flex border-b border-gray-200 mb-6 mt-2">
                   <button 
-                    onClick={() => setActiveTab('APPLICATIONS')} 
+                    onClick={() => { setActiveTab('APPLICATIONS'); setReviewMessage(null); }} 
                     className={`flex-1 pb-3 text-base font-bold transition-colors border-b-2 text-center ${activeTab === 'APPLICATIONS' ? 'text-green-700 border-green-700' : 'text-slate-500 border-transparent hover:text-slate-700 hover:border-slate-200'}`}
                   >
                     Applications
                   </button>
                   <button 
-                    onClick={() => setActiveTab('ASSIGNED')} 
+                    onClick={() => { setActiveTab('ASSIGNED'); setReviewMessage(null); }} 
                     className={`flex-1 pb-3 text-base font-bold transition-colors border-b-2 text-center ${activeTab === 'ASSIGNED' ? 'text-green-700 border-green-700' : 'text-slate-500 border-transparent hover:text-slate-700 hover:border-slate-200'}`}
                   >
                     Assigned

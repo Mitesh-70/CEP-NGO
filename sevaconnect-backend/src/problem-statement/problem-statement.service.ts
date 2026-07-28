@@ -169,7 +169,7 @@ export class ProblemStatementService {
             recipientId: userId,
             content: { contains: `Problem Statement: ${ps.title}` },
           },
-          orderBy: { createdAt: 'asc' },
+          orderBy: { createdAt: 'desc' },
         });
 
         return {

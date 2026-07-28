@@ -14,7 +14,7 @@ export class StatsController {
       this.prisma.ngo.count({ where: { approvalStatus: 'APPROVED' } }),
       this.prisma.college.count({ where: { approvalStatus: 'APPROVED' } }),
       this.prisma.problemStatement.findMany({ 
-        where: { status: 'OPEN', deletedAt: null },
+        where: { status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] }, deletedAt: null },
         select: { studentsRequired: true } 
       }),
     ]);
