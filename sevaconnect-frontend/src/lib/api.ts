@@ -294,19 +294,52 @@ export interface CollegePublic {
   id: string;
   name: string;
   affiliatedUniversity: string;
-  verificationStatus: string;
+  verificationStatus?: string;
+  approvalStatus?: string;
   departments?: string[];
   createdAt?: string;
   location?: string;
+  about?: string;
+  about2?: string;
   description?: string;
   phone?: string;
   email?: string;
   website?: string;
+  address?: string;
   logoUrl?: string;
+  coverUrl?: string;
+  estYear?: string;
+  collegeType?: string;
+  registrationNumber?: string;
+  pan?: string;
+  reg12A?: string;
+  reg80G?: string;
+  fcra?: string;
+  focusAreas?: string[];
+  beneficiaries?: string;
+  naacGrade?: string;
+  nirfRanking?: string | number;
+  repName?: string;
+  designation?: string;
+  repEmail?: string;
+  mobileNumber?: string;
+  officeAddress?: string;
+  city?: string;
+  state?: string;
+  pinCode?: string;
+  communicationPreferences?: string[];
+  simultaneousCollab?: string;
+  interdisciplinaryCollab?: string;
+  facebook?: string;
+  instagram?: string;
+  linkedin?: string;
+  twitter?: string;
+  youtube?: string;
 }
 
 export const colleges = {
   getPublic: () => apiFetch<CollegePublic[]>('/api/college/public'),
+  getById: (id: string) => apiFetch<CollegePublic>(`/api/college/public/${id}`),
   getProfile: () => apiFetch<CollegeProfileData>('/api/college/profile'),
   updateProfile: (payload: any) =>
     apiFetch<{ success: boolean; message: string; data: any }>('/api/college/profile', {

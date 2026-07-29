@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { NGO } from "@/types/ngo";
+import { SocialIconList } from "@/components/SocialIcons";
 
 interface NGODetailViewProps {
   ngo: NGO;
@@ -373,6 +374,14 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
                        <span className="text-[13px] font-extrabold text-gray-900">{ngo.category || "-"}</span>
                     </div>
                  </div>
+
+                 {/* Connect on Social Media */}
+                 {(ngo.facebook || ngo.instagram || ngo.linkedin || ngo.twitter || ngo.youtube) && (
+                   <div className="mt-8 pt-6 border-t border-gray-100">
+                     <h3 className="text-[14px] font-extrabold text-gray-700 mb-3">Connect on Social Media</h3>
+                     <SocialIconList socials={ngo} size="md" />
+                   </div>
+                 )}
                </div>
              </div>
                 )}

@@ -24,6 +24,11 @@ export interface NGO {
     linkedin?: string;
     instagram?: string;
   };
+  facebook?: string;
+  instagram?: string;
+  linkedin?: string;
+  twitter?: string;
+  youtube?: string;
 
   // About section
   vision?: string;

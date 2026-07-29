@@ -31,9 +31,72 @@ export class CollegeService {
         collegeType: extra.collegeType || '',
         focusAreas: extra.focusAreas || [],
         beneficiaries: extra.beneficiaries || '',
+        facebook: extra.facebook || '',
+        instagram: extra.instagram || '',
+        linkedin: extra.linkedin || '',
+        twitter: extra.twitter || '',
+        youtube: extra.youtube || '',
         createdAt: college.createdAt,
       };
     });
+  }
+
+  /** Public single college by ID — no auth required */
+  async getPublicById(id: string) {
+    const college = await this.prisma.college.findUnique({
+      where: { id, deletedAt: null },
+      include: { departments: true },
+    });
+
+    if (!college) {
+      throw new NotFoundException('College not found');
+    }
+
+    const extra = (college.extraFields as Record<string, any>) || {};
+    return {
+      id: college.id,
+      name: college.name,
+      affiliatedUniversity: college.affiliatedUniversity,
+      approvalStatus: college.approvalStatus,
+      departments: college.departments.map((d) => d.name),
+      location: extra.location || extra.address || (extra.city ? `${extra.city}, ${extra.state || ''}` : 'India'),
+      about: extra.about1 || extra.about || extra.description || '',
+      about2: extra.about2 || '',
+      website: extra.website || '',
+      phone: extra.phone || extra.mobileNumber || '',
+      email: extra.email || extra.repEmail || '',
+      address: extra.address || extra.officeAddress || '',
+      logoUrl: extra.logoUrl || '',
+      coverUrl: extra.coverUrl || '',
+      estYear: extra.estYear || '',
+      collegeType: extra.collegeType || extra.institutionType || '',
+      naacGrade: extra.naacGrade || '',
+      nirfRanking: extra.nirfRanking || '',
+      registrationNumber: extra.registrationNumber || '',
+      pan: extra.pan || '',
+      reg12A: extra.reg12A || '',
+      reg80G: extra.reg80G || '',
+      fcra: extra.fcra || '',
+      focusAreas: extra.focusAreas || [],
+      beneficiaries: extra.beneficiaries || '',
+      repName: extra.repName || '',
+      designation: extra.designation || '',
+      repEmail: extra.repEmail || '',
+      mobileNumber: extra.mobileNumber || '',
+      officeAddress: extra.officeAddress || '',
+      city: extra.city || '',
+      state: extra.state || '',
+      pinCode: extra.pinCode || '',
+      communicationPreferences: extra.communicationPreferences || [],
+      simultaneousCollab: extra.simultaneousCollab || '',
+      interdisciplinaryCollab: extra.interdisciplinaryCollab || '',
+      facebook: extra.facebook || '',
+      instagram: extra.instagram || '',
+      linkedin: extra.linkedin || '',
+      twitter: extra.twitter || '',
+      youtube: extra.youtube || '',
+      createdAt: college.createdAt,
+    };
   }
 
   async getProfile(userId: string) {
@@ -182,6 +245,12 @@ export class CollegeService {
       focusAreas: dto.focusAreas,
       beneficiaries: dto.beneficiaries,
       logoUrl: dto.logoUrl,
+      coverUrl: dto.coverUrl,
+      facebook: dto.facebook,
+      instagram: dto.instagram,
+      linkedin: dto.linkedin,
+      twitter: dto.twitter,
+      youtube: dto.youtube,
     };
 
     const proposedData = {

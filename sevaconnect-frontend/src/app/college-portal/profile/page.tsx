@@ -6,6 +6,7 @@ import {
   Home, Camera, CheckCircle2, MapPin, Calendar, Users, ShieldCheck,
   Building2, Phone, Mail, Globe, FileText, Pencil, Check, X,
 } from "lucide-react";
+import { SocialCircle } from "@/components/SocialIcons";
 
 export default function CollegeProfilePage() {
   const [editingField, setEditingField] = useState<string | null>(null);
@@ -32,6 +33,13 @@ export default function CollegeProfilePage() {
   const [profileFocusAreas, setProfileFocusAreas] = useState(["Technology Transfer", "Rural Development", "Skill Training"]);
   const [profileBeneficiaries, setProfileBeneficiaries] = useState("Engineering Students, Rural Artisans, Local Communities, Environment");
 
+  // Social media
+  const [profileFacebook, setProfileFacebook] = useState("");
+  const [profileInstagram, setProfileInstagram] = useState("");
+  const [profileLinkedin, setProfileLinkedin] = useState("");
+  const [profileTwitter, setProfileTwitter] = useState("");
+  const [profileYoutube, setProfileYoutube] = useState("");
+
   useEffect(() => {
     import("@/lib/api").then(({ colleges }) => {
       colleges.getProfile()
@@ -57,6 +65,11 @@ export default function CollegeProfilePage() {
           setProfileFocusAreas(extra.focusAreas || []);
           setProfileBeneficiaries(extra.beneficiaries || "");
           setProfileLogoUrl(extra.logoUrl || "");
+          setProfileFacebook(extra.facebook || "");
+          setProfileInstagram(extra.instagram || "");
+          setProfileLinkedin(extra.linkedin || "");
+          setProfileTwitter(extra.twitter || "");
+          setProfileYoutube(extra.youtube || "");
         })
         .catch(() => {});
     });
@@ -83,6 +96,11 @@ export default function CollegeProfilePage() {
       focusAreas: fieldName === "focusAreas" ? (typeof value === "string" ? value.split(",").map((s: string) => s.trim()).filter(Boolean) : value) : profileFocusAreas,
       beneficiaries: fieldName === "beneficiaries" ? value : profileBeneficiaries,
       logoUrl: fieldName === "logoUrl" ? value : profileLogoUrl,
+      facebook: fieldName === "facebook" ? value : profileFacebook,
+      instagram: fieldName === "instagram" ? value : profileInstagram,
+      linkedin: fieldName === "linkedin" ? value : profileLinkedin,
+      twitter: fieldName === "twitter" ? value : profileTwitter,
+      youtube: fieldName === "youtube" ? value : profileYoutube,
     };
 
     // Update local state immediately
@@ -105,6 +123,11 @@ export default function CollegeProfilePage() {
     else if (fieldName === "focusAreas") setProfileFocusAreas(typeof value === "string" ? value.split(",").map((s: string) => s.trim()).filter(Boolean) : value);
     else if (fieldName === "beneficiaries") setProfileBeneficiaries(value);
     else if (fieldName === "logoUrl") setProfileLogoUrl(value);
+    else if (fieldName === "facebook") setProfileFacebook(value);
+    else if (fieldName === "instagram") setProfileInstagram(value);
+    else if (fieldName === "linkedin") setProfileLinkedin(value);
+    else if (fieldName === "twitter") setProfileTwitter(value);
+    else if (fieldName === "youtube") setProfileYoutube(value);
 
     setEditingField(null);
 
@@ -141,13 +164,13 @@ export default function CollegeProfilePage() {
     const isEditing = editingField === fieldKey;
     if (isEditing) {
       return (
-        <div className="flex items-center gap-2 w-full mt-1" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-2 w-full min-w-0 mt-1" onClick={e => e.stopPropagation()}>
           {isTextArea ? (
             <textarea
               rows={3}
               value={editingValue}
               onChange={e => setEditingValue(e.target.value)}
-              className="flex-grow text-sm py-2 px-3 border border-blue-300 focus:border-blue-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold resize-none"
+              className="flex-grow min-w-0 text-sm py-2 px-3 border border-blue-300 focus:border-blue-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold resize-none break-all"
               autoFocus
             />
           ) : (
@@ -159,7 +182,7 @@ export default function CollegeProfilePage() {
                 if (e.key === "Enter") handleSaveField(fieldKey, editingValue);
                 if (e.key === "Escape") setEditingField(null);
               }}
-              className="flex-grow text-sm py-1.5 px-3 border border-blue-300 focus:border-blue-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold"
+              className="flex-grow min-w-0 text-sm py-1.5 px-3 border border-blue-300 focus:border-blue-700 focus:outline-none rounded-xl bg-white text-slate-800 font-semibold break-all"
               autoFocus
             />
           )}
@@ -182,8 +205,8 @@ export default function CollegeProfilePage() {
     }
 
     return (
-      <div className="flex items-center gap-2 group/edit cursor-pointer w-full" onClick={() => { setEditingField(fieldKey); setEditingValue(currentValue); }}>
-        <span className={`${className} ${!currentValue ? "text-slate-400 italic" : ""}`}>
+      <div className="flex items-center gap-2 group/edit cursor-pointer w-full min-w-0" onClick={() => { setEditingField(fieldKey); setEditingValue(currentValue); }}>
+        <span className={`${className} ${!currentValue ? "text-slate-400 italic" : ""} break-all`}>
           {currentValue || placeholder}
         </span>
         <button className="opacity-0 group-hover/edit:opacity-100 p-1 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer shrink-0" title="Edit">
@@ -307,6 +330,51 @@ export default function CollegeProfilePage() {
             <div className="flex items-start gap-3.5">
               <MapPin className="h-4 w-4 text-gray-400 mt-0.5 shrink-0" />
               {renderInlineEdit("address", profileAddress, "text-sm font-bold text-slate-700 leading-relaxed", false, "Add Address")}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Social Media */}
+      <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex flex-col gap-5">
+        <div className="flex items-center gap-3 pb-3 border-b border-slate-50 select-none">
+          <Globe className="h-5 w-5 text-blue-700" />
+          <h3 className="text-[17px] font-extrabold text-gray-900">Social Media Links</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex items-start gap-3 min-w-0 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100/80">
+            <SocialCircle platform="linkedin" href="https://linkedin.com" size="sm" className="mt-0.5" />
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">LinkedIn</span>
+              {renderInlineEdit("linkedin", profileLinkedin, "text-xs font-semibold text-slate-700 break-all leading-relaxed", false, "Add LinkedIn URL")}
+            </div>
+          </div>
+          <div className="flex items-start gap-3 min-w-0 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100/80">
+            <SocialCircle platform="instagram" href="https://instagram.com" size="sm" className="mt-0.5" />
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Instagram</span>
+              {renderInlineEdit("instagram", profileInstagram, "text-xs font-semibold text-slate-700 break-all leading-relaxed", false, "Add Instagram URL")}
+            </div>
+          </div>
+          <div className="flex items-start gap-3 min-w-0 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100/80">
+            <SocialCircle platform="twitter" href="https://x.com" size="sm" className="mt-0.5" />
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Twitter / X</span>
+              {renderInlineEdit("twitter", profileTwitter, "text-xs font-semibold text-slate-700 break-all leading-relaxed", false, "Add Twitter / X URL")}
+            </div>
+          </div>
+          <div className="flex items-start gap-3 min-w-0 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100/80">
+            <SocialCircle platform="facebook" href="https://facebook.com" size="sm" className="mt-0.5" />
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Facebook</span>
+              {renderInlineEdit("facebook", profileFacebook, "text-xs font-semibold text-slate-700 break-all leading-relaxed", false, "Add Facebook URL")}
+            </div>
+          </div>
+          <div className="flex items-start gap-3 min-w-0 bg-slate-50/60 p-3.5 rounded-2xl border border-slate-100/80">
+            <SocialCircle platform="youtube" href="https://youtube.com" size="sm" className="mt-0.5" />
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">YouTube</span>
+              {renderInlineEdit("youtube", profileYoutube, "text-xs font-semibold text-slate-700 break-all leading-relaxed", false, "Add YouTube URL")}
             </div>
           </div>
         </div>

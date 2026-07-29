@@ -7,6 +7,7 @@ import {
   Building2, Phone, Mail, Globe, FileText, Pencil, Check, X,
   Target, Lightbulb, Image as ImageIcon
 } from "lucide-react";
+import { SocialCircle } from "@/components/SocialIcons";
 
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<"about" | "details">("about");
@@ -41,6 +42,13 @@ export default function ProfilePage() {
   const [profileFocusAreas, setProfileFocusAreas] = useState(["Environment", "Education", "Community Development"]);
   const [profileBeneficiaries, setProfileBeneficiaries] = useState("Children, Youth, Women, Rural Communities, Environment");
 
+  // Social media
+  const [profileFacebook, setProfileFacebook] = useState("");
+  const [profileInstagram, setProfileInstagram] = useState("");
+  const [profileLinkedin, setProfileLinkedin] = useState("");
+  const [profileTwitter, setProfileTwitter] = useState("");
+  const [profileYoutube, setProfileYoutube] = useState("");
+
   const loadProfile = () => {
     import("@/lib/api").then(({ ngo }) => {
       ngo.getProfile()
@@ -69,7 +77,14 @@ export default function ProfilePage() {
           setProfileFocusAreas(extra.focusAreas || []);
           setProfileBeneficiaries(extra.beneficiaries || "");
           setProfileLogoUrl(extra.logoUrl || "");
-          setProfileCoverUrl(extra.coverUrl || "");
+          setProfileCoverUrl((extra as any).coverUrl || "");
+          setProfileVision((extra as any).vision || "");
+          setProfileMission((extra as any).mission || "");
+          setProfileFacebook((extra as any).facebook || "");
+          setProfileInstagram((extra as any).instagram || "");
+          setProfileLinkedin((extra as any).linkedin || "");
+          setProfileTwitter((extra as any).twitter || "");
+          setProfileYoutube((extra as any).youtube || "");
         })
         .catch(() => {
           // fallback or silent handle
@@ -106,6 +121,11 @@ export default function ProfilePage() {
       beneficiaries: fieldName === "beneficiaries" ? value : profileBeneficiaries,
       logoUrl: fieldName === "logoUrl" ? value : profileLogoUrl,
       coverUrl: fieldName === "coverUrl" ? value : profileCoverUrl,
+      facebook: fieldName === "facebook" ? value : profileFacebook,
+      instagram: fieldName === "instagram" ? value : profileInstagram,
+      linkedin: fieldName === "linkedin" ? value : profileLinkedin,
+      twitter: fieldName === "twitter" ? value : profileTwitter,
+      youtube: fieldName === "youtube" ? value : profileYoutube,
     };
 
     import("@/lib/api").then(({ ngo }) => {
@@ -198,8 +218,8 @@ export default function ProfilePage() {
     }
 
     return (
-      <div className="flex items-start gap-2 group/edit cursor-pointer w-full" onClick={() => { setEditingField(fieldKey); setEditingValue(currentValue); }}>
-        <span className={`${className} ${!currentValue ? "text-slate-400 italic" : ""}`}>
+      <div className="flex items-start gap-2 group/edit cursor-pointer w-full min-w-0" onClick={() => { setEditingField(fieldKey); setEditingValue(currentValue); }}>
+        <span className={`${className} ${!currentValue ? "text-slate-400 italic" : ""} break-all`}>
           {currentValue || placeholder}
         </span>
         <button className="opacity-0 group-hover/edit:opacity-100 p-1 text-gray-400 hover:text-[#008A4B] rounded-lg transition cursor-pointer shrink-0 mt-0.5" title="Edit">
@@ -401,7 +421,7 @@ export default function ProfilePage() {
                  </div>
                </div>
 
-               <div className="lg:col-span-5">
+                <div className="lg:col-span-5">
                  <div className="flex items-center gap-2 pb-4">
                    <Phone className="h-5 w-5 text-[#008A4B]" />
                    <h3 className="text-[16px] font-extrabold text-gray-900">Contact Information</h3>
@@ -421,7 +441,36 @@ export default function ProfilePage() {
                    </div>
                    <div className="flex items-start gap-3">
                      <MapPin className="h-4.5 w-4.5 text-gray-400 mt-0.5 shrink-0" />
-                     {renderInlineEdit("address", profileAddress, "text-[14px] font-semibold text-gray-800 leading-snug", true, "Add Address")}
+                     {renderInlineEdit("address", profileAddress, "text-[14px] font-semibold text-gray-800 leading-snug min-w-0 break-all", true, "Add Address")}
+                   </div>
+                 </div>
+
+                 {/* Social Media Section */}
+                 <div className="mt-8 pt-6 border-t border-gray-100">
+                   <div className="flex items-center gap-2 mb-4">
+                     <span className="text-[14px] font-extrabold text-gray-800">Social Media Links</span>
+                   </div>
+                   <div className="flex flex-col gap-3.5">
+                     <div className="flex items-start gap-3 min-w-0">
+                       <SocialCircle platform="linkedin" href="https://linkedin.com" size="sm" className="mt-0.5" />
+                       {renderInlineEdit("linkedin", profileLinkedin, "text-[13px] font-semibold text-gray-700 break-all leading-relaxed", false, "Add LinkedIn URL")}
+                     </div>
+                     <div className="flex items-start gap-3 min-w-0">
+                       <SocialCircle platform="instagram" href="https://instagram.com" size="sm" className="mt-0.5" />
+                       {renderInlineEdit("instagram", profileInstagram, "text-[13px] font-semibold text-gray-700 break-all leading-relaxed", false, "Add Instagram URL")}
+                     </div>
+                     <div className="flex items-start gap-3 min-w-0">
+                       <SocialCircle platform="twitter" href="https://x.com" size="sm" className="mt-0.5" />
+                       {renderInlineEdit("twitter", profileTwitter, "text-[13px] font-semibold text-gray-700 break-all leading-relaxed", false, "Add Twitter / X URL")}
+                     </div>
+                     <div className="flex items-start gap-3 min-w-0">
+                       <SocialCircle platform="facebook" href="https://facebook.com" size="sm" className="mt-0.5" />
+                       {renderInlineEdit("facebook", profileFacebook, "text-[13px] font-semibold text-gray-700 break-all leading-relaxed", false, "Add Facebook URL")}
+                     </div>
+                     <div className="flex items-start gap-3 min-w-0">
+                       <SocialCircle platform="youtube" href="https://youtube.com" size="sm" className="mt-0.5" />
+                       {renderInlineEdit("youtube", profileYoutube, "text-[13px] font-semibold text-gray-700 break-all leading-relaxed", false, "Add YouTube URL")}
+                     </div>
                    </div>
                  </div>
 

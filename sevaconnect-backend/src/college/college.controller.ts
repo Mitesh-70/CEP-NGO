@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Body, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Put, Body, Req, UseGuards, Param } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth-guards';
@@ -18,6 +18,12 @@ export class CollegeController {
   @ApiOperation({ summary: 'Public: list all registered colleges' })
   getPublicColleges() {
     return this.collegeService.getPublicList();
+  }
+
+  @Get('public/:id')
+  @ApiOperation({ summary: 'Public: get a single college by ID' })
+  getPublicCollegeById(@Param('id') id: string) {
+    return this.collegeService.getPublicById(id);
   }
 
   @Get('dashboard')

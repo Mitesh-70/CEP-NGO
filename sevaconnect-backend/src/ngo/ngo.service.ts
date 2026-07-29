@@ -36,6 +36,11 @@ export class NgoService {
         vision: extra.vision || '',
         mission: extra.mission || '',
         beneficiaries: extra.beneficiaries || '',
+        facebook: extra.facebook || '',
+        instagram: extra.instagram || '',
+        linkedin: extra.linkedin || '',
+        twitter: extra.twitter || '',
+        youtube: extra.youtube || '',
         approvalStatus: ngo.approvalStatus,
         createdAt: ngo.createdAt,
       };
@@ -237,6 +242,11 @@ export class NgoService {
       coverUrl: dto.coverUrl,
       vision: dto.vision,
       mission: dto.mission,
+      facebook: dto.facebook,
+      instagram: dto.instagram,
+      linkedin: dto.linkedin,
+      twitter: dto.twitter,
+      youtube: dto.youtube,
     };
 
     const proposedData = {
