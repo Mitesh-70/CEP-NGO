@@ -13,7 +13,7 @@ import { SocialIconList } from "@/components/SocialIcons";
 
 // ── Logo / Initials ────────────────────────────────────────────────────────
 
-function CollegeLogo({ name }: { name: string }) {
+function CollegeLogo({ logoUrl, name }: { logoUrl?: string; name: string }) {
   const initials = name
     .split(" ")
     .filter((w) => w.length > 2)
@@ -23,8 +23,12 @@ function CollegeLogo({ name }: { name: string }) {
     .toUpperCase() || name.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 font-bold text-sm border border-blue-100">
-      {initials}
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 font-bold text-sm border border-blue-100 overflow-hidden">
+      {logoUrl ? (
+        <img src={logoUrl} alt={name} className="h-full w-full object-cover" />
+      ) : (
+        initials
+      )}
     </div>
   );
 }
@@ -130,76 +134,84 @@ export default function CollegesPage() {
               <p className="text-sm text-gray-500 mb-6 font-medium">
                 Showing {filtered.length} of {collegeList.length} college{collegeList.length !== 1 ? "s" : ""}
               </p>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((college) => (
+              <div className="flex flex-col gap-4">
+                {filtered.map((college) => (
                   <Link
                     key={college.id}
                     href={`/colleges/${college.id}`}
-                    className="flex flex-col rounded-2xl border border-gray-150 bg-white p-6 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                    className="w-full flex flex-col md:flex-row md:items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs hover:shadow-md hover:border-slate-300 transition-all duration-200 cursor-pointer gap-5"
                   >
-                    <div className="flex items-start gap-4 mb-4">
-                      <CollegeLogo name={college.name} />
+                    {/* Left Section: Logo + Name + Info */}
+                    <div className="flex items-start md:items-center gap-4 flex-1 min-w-0">
+                      <CollegeLogo logoUrl={college.logoUrl} name={college.name} />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug truncate">{college.name}</h3>
                           {(college.approvalStatus === "APPROVED" || college.verificationStatus === "ACTIVE") && (
-                            <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700">
+                            <span className="flex items-center gap-1 text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full shrink-0">
                               <BadgeCheck className="h-3.5 w-3.5" /> Verified
                             </span>
                           )}
                         </div>
-                        <h3 className="text-base font-bold text-gray-900 leading-snug mt-1 line-clamp-2">{college.name}</h3>
-                      </div>
-                    </div>
 
-                    <div className="flex flex-col gap-2 text-sm text-gray-500 font-medium mb-4 flex-grow">
-                      <span className="flex items-start gap-1.5">
-                        <GraduationCap className="h-4 w-4 shrink-0 text-slate-400 mt-0.5" />
-                        <span className="line-clamp-2">{college.affiliatedUniversity}</span>
-                      </span>
-                      {college.location && (
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span className="line-clamp-1">{college.location}</span>
-                        </span>
-                      )}
-                    </div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
+                          {college.affiliatedUniversity && (
+                            <span className="flex items-center gap-1.5">
+                              <GraduationCap className="h-4 w-4 shrink-0 text-slate-400" />
+                              <span className="truncate max-w-[260px]">{college.affiliatedUniversity}</span>
+                            </span>
+                          )}
+                          {college.location && (
+                            <span className="flex items-center gap-1.5">
+                              <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              <span>{college.location}</span>
+                            </span>
+                          )}
+                        </div>
 
-                    {(college.departments ?? []).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-4 border-t border-gray-50">
-                        {(college.departments ?? []).slice(0, 3).map((dept) => (
-                          <span
-                            key={dept}
-                            className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700"
-                          >
-                            {dept}
-                          </span>
-                        ))}
-                        {(college.departments ?? []).length > 3 && (
-                          <span className="rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
-                            +{(college.departments ?? []).length - 3} more
-                          </span>
+                        {/* Departments tags */}
+                        {(college.departments ?? []).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-2.5">
+                            {(college.departments ?? []).slice(0, 4).map((dept) => (
+                              <span
+                                key={dept}
+                                className="rounded-md bg-blue-50/70 border border-blue-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700"
+                              >
+                                {dept}
+                              </span>
+                            ))}
+                            {(college.departments ?? []).length > 4 && (
+                              <span className="rounded-md bg-slate-50 border border-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                +{(college.departments ?? []).length - 4} more
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
+                    </div>
 
-                    <div className="mt-4 pt-3 border-t border-gray-50">
-                      {/* Social icons */}
+                    {/* Right Section: Social Icons + Status Badge + View Profile CTA */}
+                    <div className="flex items-center md:flex-col md:items-end justify-between gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
                       {(college.facebook || college.instagram || college.linkedin || college.twitter || college.youtube) && (
-                        <div className="mb-3">
+                        <div className="flex items-center gap-1.5">
                           <SocialIconList socials={college} size="sm" />
                         </div>
                       )}
-                      <div className="flex justify-between items-center">
+
+                      <div className="flex items-center gap-3">
                         <span
-                          className={`shrink-0 rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
+                          className={`shrink-0 rounded-md px-2.5 py-0.5 text-xs font-bold ${
                             (college.approvalStatus === "APPROVED" || college.verificationStatus === "ACTIVE")
-                              ? "bg-green-50 text-green-700"
-                              : "bg-amber-50 text-amber-700"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-100/80"
+                              : "bg-amber-50 text-amber-700 border border-amber-100/80"
                           }`}
                         >
                           {(college.approvalStatus === "APPROVED" || college.verificationStatus === "ACTIVE") ? "Active" : "Pending"}
                         </span>
-                        <span className="text-[11px] text-blue-600 font-semibold">View Profile →</span>
+
+                        <span className="text-xs text-blue-600 font-bold flex items-center gap-1 hover:underline">
+                          View Profile &rarr;
+                        </span>
                       </div>
                     </div>
                   </Link>

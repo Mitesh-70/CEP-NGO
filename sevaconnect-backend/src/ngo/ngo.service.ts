@@ -13,11 +13,13 @@ export class NgoService {
   async getPublicList() {
     const ngos = await this.prisma.ngo.findMany({
       where: { approvalStatus: 'APPROVED', deletedAt: null },
+      include: { rep: true },
       orderBy: { createdAt: 'desc' },
     });
 
     return ngos.map((ngo) => {
       const extra = (ngo.extraFields as Record<string, any>) || {};
+      const logoUrl = extra.logoUrl || ngo.rep?.profileImage || '';
       return {
         id: ngo.id,
         name: ngo.name,
@@ -28,7 +30,7 @@ export class NgoService {
         website: extra.website || '',
         phone: extra.phone || '',
         email: extra.email || '',
-        logoUrl: extra.logoUrl || '',
+        logoUrl: logoUrl,
         coverUrl: extra.coverUrl || '',
         estYear: extra.estYear || '',
         ngoType: extra.ngoType || '',
@@ -196,16 +198,24 @@ export class NgoService {
   async getProfile(userId: string) {
     const ngo = await this.prisma.ngo.findUnique({
       where: { repUserId: userId },
-      include: { pendingUpdate: true },
+      include: { pendingUpdate: true, rep: true },
     });
 
     if (!ngo) {
       throw new NotFoundException('NGO profile not found');
     }
 
+    const extra = (ngo.extraFields as Record<string, any>) || {};
+    if (!extra.logoUrl && ngo.rep?.profileImage) {
+      extra.logoUrl = ngo.rep.profileImage;
+    }
+
     return {
       success: true,
-      data: ngo,
+      data: {
+        ...ngo,
+        extraFields: extra,
+      },
     };
   }
 
@@ -248,6 +258,13 @@ export class NgoService {
       twitter: dto.twitter,
       youtube: dto.youtube,
     };
+
+    if (dto.logoUrl) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { profileImage: dto.logoUrl },
+      });
+    }
 
     const proposedData = {
       name: dto.name,

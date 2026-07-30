@@ -195,6 +195,9 @@ export class AuthService {
     });
     if (!user) throw new UnauthorizedException('Session expired');
 
+    const ngoLogo = (user.ngo?.extraFields as Record<string, any>)?.logoUrl;
+    const collegeLogo = (user.college?.extraFields as Record<string, any>)?.logoUrl;
+
     return {
       userId: user.id,
       email: user.email,
@@ -203,7 +206,7 @@ export class AuthService {
       name: user.ngo?.name ?? user.college?.name ?? user.email,
       ngoId: user.ngo?.id ?? null,
       collegeId: user.college?.id ?? null,
-      profileImage: user.profileImage,
+      profileImage: user.profileImage || ngoLogo || collegeLogo || null,
       mustChangePassword: user.mustChangePassword,
     };
   }
@@ -238,11 +241,43 @@ export class AuthService {
   }
 
   async updateProfileImage(userId: string, profileImageUrl: string) {
-    return this.prisma.user.update({
+    const updatedUser = await this.prisma.user.update({
       where: { id: userId },
       data: { profileImage: profileImageUrl },
-      select: { profileImage: true },
+      select: { id: true, role: true, profileImage: true },
     });
+
+    if (updatedUser.role === 'NGO_REP') {
+      const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: userId } });
+      if (ngo) {
+        const extra = (ngo.extraFields as Record<string, any>) || {};
+        await this.prisma.ngo.update({
+          where: { id: ngo.id },
+          data: {
+            extraFields: {
+              ...extra,
+              logoUrl: profileImageUrl,
+            },
+          },
+        });
+      }
+    } else if (updatedUser.role === 'COLLEGE_REP') {
+      const college = await this.prisma.college.findUnique({ where: { repUserId: userId } });
+      if (college) {
+        const extra = (college.extraFields as Record<string, any>) || {};
+        await this.prisma.college.update({
+          where: { id: college.id },
+          data: {
+            extraFields: {
+              ...extra,
+              logoUrl: profileImageUrl,
+            },
+          },
+        });
+      }
+    }
+
+    return { profileImage: profileImageUrl };
   }
 
   async changePassword(userId: string, newPassword: string) {

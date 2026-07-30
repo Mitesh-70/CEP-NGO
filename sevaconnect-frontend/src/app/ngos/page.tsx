@@ -81,6 +81,8 @@ function toNGO(n: NgoPublic): NGO {
     description: n.about,
     longDescription: n.about,
     coverImage: n.coverUrl || n.logoUrl || "",
+    logoUrl: n.logoUrl,
+    coverUrl: n.coverUrl,
     verified: n.verificationStatus === "ACTIVE",
     established: n.estYear,
     registrationNo: n.registrationNumber,

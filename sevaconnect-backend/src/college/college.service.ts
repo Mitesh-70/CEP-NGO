@@ -10,11 +10,12 @@ export class CollegeService {
     const colleges = await this.prisma.college.findMany({
       where: { approvalStatus: 'APPROVED', deletedAt: null },
       orderBy: { createdAt: 'desc' },
-      include: { departments: true },
+      include: { departments: true, rep: true },
     });
 
     return colleges.map((college) => {
       const extra = (college.extraFields as Record<string, any>) || {};
+      const logoUrl = extra.logoUrl || college.rep?.profileImage || '';
       return {
         id: college.id,
         name: college.name,
@@ -26,7 +27,7 @@ export class CollegeService {
         website: extra.website || '',
         phone: extra.phone || '',
         email: extra.email || '',
-        logoUrl: extra.logoUrl || '',
+        logoUrl: logoUrl,
         estYear: extra.estYear || '',
         collegeType: extra.collegeType || '',
         focusAreas: extra.focusAreas || [],
@@ -45,7 +46,7 @@ export class CollegeService {
   async getPublicById(id: string) {
     const college = await this.prisma.college.findUnique({
       where: { id, deletedAt: null },
-      include: { departments: true },
+      include: { departments: true, rep: true },
     });
 
     if (!college) {
@@ -53,6 +54,7 @@ export class CollegeService {
     }
 
     const extra = (college.extraFields as Record<string, any>) || {};
+    const logoUrl = extra.logoUrl || college.rep?.profileImage || '';
     return {
       id: college.id,
       name: college.name,
@@ -66,7 +68,7 @@ export class CollegeService {
       phone: extra.phone || extra.mobileNumber || '',
       email: extra.email || extra.repEmail || '',
       address: extra.address || extra.officeAddress || '',
-      logoUrl: extra.logoUrl || '',
+      logoUrl: logoUrl,
       coverUrl: extra.coverUrl || '',
       estYear: extra.estYear || '',
       collegeType: extra.collegeType || extra.institutionType || '',
@@ -102,16 +104,24 @@ export class CollegeService {
   async getProfile(userId: string) {
     const college = await this.prisma.college.findUnique({
       where: { repUserId: userId },
-      include: { departments: true, pendingUpdate: true },
+      include: { departments: true, pendingUpdate: true, rep: true },
     });
 
     if (!college) {
       throw new NotFoundException('College profile not found');
     }
 
+    const extra = (college.extraFields as Record<string, any>) || {};
+    if (!extra.logoUrl && college.rep?.profileImage) {
+      extra.logoUrl = college.rep.profileImage;
+    }
+
     return {
       success: true,
-      data: college,
+      data: {
+        ...college,
+        extraFields: extra,
+      },
     };
   }
 
@@ -260,6 +270,13 @@ export class CollegeService {
       }),
       extraFields: updatedExtra,
     };
+
+    if (dto.logoUrl) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { profileImage: dto.logoUrl },
+      });
+    }
 
     // Auto-approve profile updates: Update directly
     const updatedCollege = await this.prisma.college.update({
