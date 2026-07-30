@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { Folder, Upload, Loader2, Eye, Download } from "lucide-react";
-import { documentApi } from "@/lib/api";
+import { documentApi, getCachedDocumentsSync } from "@/lib/api";
 
 export default function DocumentsPage() {
-  const [documents, setDocuments] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = getCachedDocumentsSync();
+  const [documents, setDocuments] = useState<any[]>(cached || []);
+  const [loading, setLoading] = useState(!cached);
   const [uploading, setUploading] = useState(false);
 
   const fetchDocuments = async () => {
@@ -21,7 +22,7 @@ export default function DocumentsPage() {
   };
 
   useEffect(() => {
-    fetchDocuments();
+    if (!cached) fetchDocuments();
   }, []);
 
   const handleDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

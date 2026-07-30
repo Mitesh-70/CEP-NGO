@@ -6,8 +6,9 @@ import { getRoomKey } from "../_shared/utils";
 import { getSocket } from "@/lib/socket";
 import {
   Search, Plus, MoreHorizontal, X, Send, Paperclip,
-  CheckCheck, ShieldCheck,
+  CheckCheck, ShieldCheck, FileText, FileSpreadsheet, File,
 } from "lucide-react";
+import { formatSidebarTime, formatMessageGroupDate } from "@/lib/date-utils";
 
 interface Conversation {
   id: string;
@@ -30,7 +31,8 @@ interface ChatMessage {
   sender: "NGO" | "COLLEGE";
   text?: string;
   time: string;
-  type: "text" | "pdf" | "image";
+  timestamp: number;
+  type: "text" | "pdf" | "image" | "excel" | "document";
   fileUrl?: string;
   fileName?: string;
   fileSize?: string;
@@ -41,15 +43,48 @@ export default function CollegeChatPage() {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
+
   const [chatPartners, setChatPartners] = useState<any[]>([]);
   const [activeChatId, setActiveChatId] = useState("");
   const [chatSearchQuery, setChatSearchQuery] = useState("");
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [newChatSearchQuery, setNewChatSearchQuery] = useState("");
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [viewingPdfUrl, setViewingPdfUrl] = useState<string | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
   const [typedMessage, setTypedMessage] = useState("");
   const [showChatProfile, setShowChatProfile] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const [sidebarWidth, setSidebarWidth] = useState(340);
+  const [isClient, setIsClient] = useState(false);
+  
+  useEffect(() => {
+    setIsClient(true);
+    const w = localStorage.getItem("chatSidebarWidth");
+    if (w) setSidebarWidth(parseInt(w, 10));
+  }, []);
+
+  const handleResizeMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const newWidth = Math.max(250, Math.min(startWidth + (moveEvent.clientX - startX), 600));
+      setSidebarWidth(newWidth);
+    };
+    const onMouseUp = () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+    };
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+  };
+  
+  useEffect(() => {
+    if (isClient) localStorage.setItem("chatSidebarWidth", sidebarWidth.toString());
+  }, [sidebarWidth, isClient]);
 
   // Auto-scroll effects
   useEffect(() => {
@@ -97,6 +132,7 @@ export default function CollegeChatPage() {
         sender: "NGO",
         text: decrypted,
         time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        timestamp: new Date(msg.createdAt).getTime(),
         type: "text",
       };
 
@@ -107,8 +143,14 @@ export default function CollegeChatPage() {
 
       setConversations(prev =>
         prev.map(c =>
-          c.id === msg.senderId && activeChatId !== msg.senderId
-            ? { ...c, unreadCount: (c.unreadCount ?? 0) + 1, lastMessage: decrypted }
+          c.id === msg.senderId
+            ? { 
+                ...c, 
+                unreadCount: activeChatId !== msg.senderId ? (c.unreadCount ?? 0) + 1 : 0, 
+                lastMessage: decrypted,
+                time: formatSidebarTime(new Date(msg.createdAt).getTime()),
+                lastInteractionTimestamp: new Date(msg.createdAt).getTime(),
+              }
             : c
         )
       );
@@ -132,11 +174,14 @@ export default function CollegeChatPage() {
         conversationsData.map(async (c: any) => {
           const key = getRoomKey(myId, c.id);
           const decryptedLastMsg = await decryptText(c.lastMessage, key);
+          const cleanName = c.name.replace(/\s\d{4}-\d{2}-\d{2}T.*$/, "");
           return {
             ...c,
+            name: cleanName,
             lastMessage: decryptedLastMsg,
+            time: c.time ? formatSidebarTime(new Date(c.time).getTime()) : "Just now",
             lastInteractionTimestamp: c.time ? new Date(c.time).getTime() : Date.now(),
-            avatar: c.name.charAt(0),
+            avatar: cleanName.charAt(0),
             avatarBg: c.role === "NGO" ? "bg-green-50 text-green-700" : "bg-blue-50 text-blue-700",
             logoUrl: c.logoUrl,
           };
@@ -163,15 +208,19 @@ export default function CollegeChatPage() {
         messagesData.map(async (msg: any) => {
           const decryptedText = await decryptText(msg.content, key);
           const isMe = msg.senderId === myUserId;
-          let msgType: "text" | "image" | "pdf" = "text";
+          let msgType: "text" | "image" | "pdf" | "excel" | "document" = "text";
           if (msg.attachmentUrl) {
-            msgType = msg.attachmentType?.startsWith("image/") ? "image" : "pdf";
+            if (msg.attachmentType?.startsWith("image/")) msgType = "image";
+            else if (msg.attachmentType === "application/pdf") msgType = "pdf";
+            else if (msg.attachmentType?.includes("spreadsheet") || msg.attachmentType?.includes("excel") || msg.attachmentName?.endsWith(".xlsx") || msg.attachmentName?.endsWith(".xls")) msgType = "excel";
+            else msgType = "document";
           }
           return {
             id: msg.id,
             sender: (isMe ? "COLLEGE" : "NGO") as "NGO" | "COLLEGE",
             text: msgType === "text" ? decryptedText : undefined,
             time: new Date(msg.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+            timestamp: new Date(msg.createdAt).getTime(),
             type: msgType,
             fileUrl: msg.attachmentUrl,
             fileName: msg.attachmentName,
@@ -209,6 +258,7 @@ export default function CollegeChatPage() {
         sender: "COLLEGE",
         text: messageText,
         time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+        timestamp: new Date(response.createdAt).getTime(),
         type: "text",
       };
 
@@ -217,9 +267,46 @@ export default function CollegeChatPage() {
         [activeChatId]: [...(prev[activeChatId] || []), newMsg],
       }));
 
-      loadChatData();
+      setConversations(prev =>
+        prev.map(c =>
+          c.id === activeChatId
+            ? {
+                ...c,
+                lastMessage: messageText,
+                time: formatSidebarTime(new Date(response.createdAt).getTime()),
+                lastInteractionTimestamp: new Date(response.createdAt).getTime(),
+              }
+            : c
+        )
+      );
     } catch (err) {
       alert("Failed to send message.");
+    }
+  };
+
+  const handleViewPdf = async (url: string) => {
+    setLoadingPdf(true);
+    try {
+      // Bypass Cloudflare CORS & Attachment disposition via Next.js proxy
+      const proxyUrl = `/api/proxy-pdf?url=${encodeURIComponent(url)}`;
+      const res = await fetch(proxyUrl);
+      if (!res.ok) throw new Error("Failed to load");
+      
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      setViewingPdfUrl(objUrl);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to load document");
+    } finally {
+      setLoadingPdf(false);
+    }
+  };
+
+  const closePdfViewer = () => {
+    if (viewingPdfUrl) {
+      URL.revokeObjectURL(viewingPdfUrl);
+      setViewingPdfUrl(null);
     }
   };
 
@@ -257,6 +344,7 @@ export default function CollegeChatPage() {
       
       const isImg = file.type.startsWith("image/");
       const isPdf = file.type === "application/pdf";
+      const isExcel = file.type.includes("spreadsheet") || file.type.includes("excel") || file.name.endsWith(".xlsx") || file.name.endsWith(".xls");
 
       try {
         const { chat } = await import("@/lib/api");
@@ -279,7 +367,8 @@ export default function CollegeChatPage() {
           id: response.id,
           sender: "COLLEGE",
           time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-          type: isImg ? "image" : isPdf ? "pdf" : "text",
+          timestamp: new Date(response.createdAt).getTime(),
+          type: isImg ? "image" : isPdf ? "pdf" : isExcel ? "excel" : "document",
           text: undefined,
           fileUrl: url,
           fileName: name,
@@ -296,9 +385,9 @@ export default function CollegeChatPage() {
             c.id === activeChatId
               ? {
                   ...c,
-                  lastMessage: isImg ? "Photo" : isPdf ? "Document" : name,
-                  time: new Date(response.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-                  lastInteractionTimestamp: Date.now(),
+                  lastMessage: isImg ? "Photo" : isPdf ? "Document" : isExcel ? "Excel Sheet" : name,
+                  time: formatSidebarTime(new Date(response.createdAt).getTime()),
+                  lastInteractionTimestamp: new Date(response.createdAt).getTime(),
                 }
               : c
           )
@@ -317,7 +406,10 @@ export default function CollegeChatPage() {
     <div className="bg-white h-full w-full flex overflow-hidden animate-in fade-in duration-150">
 
       {/* Column 1: Conversations List */}
-      <div className="w-[340px] shrink-0 border-r border-slate-200/80 flex flex-col bg-white">
+      <div 
+        className={`flex flex-col bg-white shrink-0 ${activeConv ? "hidden md:flex" : "flex w-full"}`}
+        style={{ width: typeof window !== "undefined" && window.innerWidth >= 768 ? sidebarWidth : undefined }}
+      >
         <div className="p-4 flex flex-col gap-3 bg-white select-none shrink-0 border-b border-slate-100">
           <div className="flex items-center justify-between">
             <span className="font-extrabold text-gray-900 text-xl tracking-tight">Chats</span>
@@ -403,7 +495,13 @@ export default function CollegeChatPage() {
         </div>
       </div>
 
-      {/* Column 2+3: Chat or Empty */}
+        {/* Resizer */}
+        <div 
+          className="hidden md:block w-1 bg-slate-200/80 hover:bg-blue-400 cursor-col-resize shrink-0 transition-colors"
+          onMouseDown={handleResizeMouseDown}
+        />
+
+        {/* Column 2+3: Chat or Empty */}
       {activeConv ? (
         <>
           {/* Chat View */}
@@ -436,64 +534,81 @@ export default function CollegeChatPage() {
 
             {/* Messages */}
             <div className="flex-grow p-5 md:p-6 overflow-y-auto space-y-4 bg-slate-50/30">
-              <div className="flex justify-center my-4">
-                <span className="text-[10px] font-bold text-gray-400 bg-white border border-slate-100 px-2.5 py-1 rounded-full uppercase tracking-wider shadow-2xs">
-                  Today
-                </span>
-              </div>
-
               {activeMsgs.length === 0 ? (
                 <div className="flex h-48 items-center justify-center text-gray-400 text-sm font-semibold border border-dashed border-slate-200 rounded-2xl bg-white p-6">
                   No messages yet. Send a greeting to start collaborating!
                 </div>
               ) : (
-                activeMsgs.map(msg => {
+                activeMsgs.map((msg, idx) => {
                   const isSent = msg.sender === "COLLEGE";
+                  const groupDate = formatMessageGroupDate(msg.timestamp);
+                  const showDateHeader = idx === 0 || formatMessageGroupDate(activeMsgs[idx - 1].timestamp) !== groupDate;
+
                   return (
-                    <div key={msg.id} className={`flex ${isSent ? "justify-end" : "justify-start"}`}>
-                      {msg.type === "text" && (
-                        <div className={`max-w-[70%] rounded-2xl p-4 text-[15px] font-medium leading-relaxed shadow-sm ${
-                          isSent
-                            ? "bg-[#ebf3ff] text-slate-900 rounded-tr-none border border-blue-100/50"
-                            : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
-                        }`}>
-                          <p className="whitespace-pre-line">{msg.text}</p>
-                          <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
-                            <span>{msg.time}</span>
-                            {isSent && <CheckCheck className="h-3.5 w-3.5 text-blue-600" />}
-                          </div>
+                    <div key={msg.id} className="flex flex-col">
+                      {showDateHeader && (
+                        <div className="flex justify-center my-4">
+                          <span className="text-[10px] font-bold text-gray-500 bg-slate-200/50 border border-slate-200 px-3 py-1 rounded-full uppercase tracking-wider shadow-sm select-none">
+                            {groupDate}
+                          </span>
                         </div>
                       )}
-                      {msg.type === "pdf" && (
-                        <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" className={`max-w-[70%] rounded-2xl p-4 shadow-sm flex items-center gap-3.5 cursor-pointer hover:opacity-90 transition ${
-                          isSent
-                            ? "bg-[#ebf3ff] text-slate-900 rounded-tr-none border border-blue-100/50"
-                            : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
-                        }`}>
-                          <div className="h-10 w-10 bg-red-50 text-red-600 rounded-xl flex items-center justify-center font-bold text-xs select-none">PDF</div>
-                          <div className="leading-snug">
-                            <span className="block font-bold text-gray-900 text-sm hover:underline">{msg.fileName}</span>
-                            <span className="block text-[11px] text-gray-400 mt-0.5 font-bold uppercase">{msg.fileSize} · Click to open</span>
+                      <div className={`flex ${isSent ? "justify-end" : "justify-start"} mb-4`}>
+                        {msg.type === "text" && (
+                          <div className={`max-w-[70%] rounded-2xl p-4 text-[15px] font-medium leading-relaxed shadow-sm ${
+                            isSent
+                              ? "bg-[#ebf3ff] text-slate-900 rounded-tr-none border border-blue-100/50"
+                              : "bg-white border border-slate-150 text-gray-800 rounded-tl-none"
+                          }`}>
+                            <p className="whitespace-pre-line">{msg.text}</p>
+                            <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] font-semibold text-gray-400 select-none">
+                              <span>{msg.time}</span>
+                              {isSent && <CheckCheck className="h-3.5 w-3.5 text-blue-600" />}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1 text-[10px] font-semibold text-gray-400 ml-auto">
-                            <span>{msg.time}</span>
-                            {isSent && <CheckCheck className="h-3.5 w-3.5 text-blue-600" />}
+                        )}
+                        {(msg.type === "pdf" || msg.type === "excel" || msg.type === "document") && (
+                          <div className={`max-w-[80%] min-w-[280px] rounded-xl shadow-sm flex flex-col overflow-hidden ${
+                            isSent ? "bg-[#d9fdd3] text-slate-900 border border-green-200/50" : "bg-white border border-slate-200 text-gray-800"
+                          }`}>
+                            <div className="flex items-center gap-4 p-3 bg-white/50 backdrop-blur-sm border-b border-black/5">
+                              <div className={`h-12 w-12 rounded-lg flex items-center justify-center font-bold text-lg select-none shrink-0 ${msg.type === 'pdf' ? 'bg-red-100 text-red-600' : msg.type === 'excel' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-600'}`}>
+                                {msg.type === 'pdf' ? 'PDF' : msg.type === 'excel' ? <FileSpreadsheet className="h-6 w-6" /> : <File className="h-6 w-6" />}
+                              </div>
+                              <div className="leading-tight pr-4">
+                                <span className="block font-bold text-gray-800 text-[15px] truncate max-w-[200px]">{msg.fileName}</span>
+                                <span className="block text-xs text-gray-500 mt-1 font-semibold">{msg.type.toUpperCase()} • {msg.fileSize}</span>
+                              </div>
+                            </div>
+                            <div className={`flex items-center justify-between px-4 py-2 ${isSent ? "bg-[#c5f5bd]" : "bg-slate-50"} text-[13px] font-bold text-slate-700`}>
+                              {msg.type === "pdf" ? (
+                                <button onClick={() => handleViewPdf(msg.fileUrl || "")} className="hover:text-blue-600 transition flex-1 text-center py-1 cursor-pointer">View</button>
+                              ) : (
+                                <a href={msg.fileUrl} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 transition flex-1 text-center py-1">View</a>
+                              )}
+                              <div className="w-[1px] h-4 bg-black/10 mx-2"></div>
+                              <a href={msg.fileUrl} download={msg.fileName} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 transition flex-1 text-center py-1">Save as...</a>
+                            </div>
+                            <div className="flex items-center justify-end gap-1 px-3 py-1 bg-white/40 text-[10px] font-semibold text-gray-500 select-none">
+                              <span>{msg.time}</span>
+                              {isSent && <CheckCheck className="h-3.5 w-3.5 text-blue-500" />}
+                            </div>
                           </div>
-                        </a>
-                      )}
-                      {msg.type === "image" && (
-                        <div className="max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-sm bg-white border border-slate-150">
-                          <div className="h-44 w-72 relative bg-slate-50">
-                            <img
-                              src={msg.fileUrl}
-                              alt="Chat Attachment"
-                              onClick={() => setZoomedImage(msg.fileUrl || null)}
-                              className="w-full h-full object-cover rounded-xl cursor-zoom-in hover:opacity-95 transition"
-                            />
-                            <div className="absolute bottom-2 right-2 bg-black/40 text-white text-[9px] font-bold px-2 py-0.5 rounded-md select-none">{msg.time}</div>
+                        )}
+                        {msg.type === "image" && (
+                          <div className="max-w-[70%] rounded-2xl overflow-hidden p-1 shadow-sm bg-white border border-slate-150">
+                            <div className="h-44 w-72 relative bg-slate-50">
+                              <img
+                                src={msg.fileUrl}
+                                alt="Chat Attachment"
+                                onClick={() => setZoomedImage(msg.fileUrl || null)}
+                                className="w-full h-full object-cover rounded-xl cursor-zoom-in hover:opacity-95 transition"
+                              />
+                              <div className="absolute bottom-2 right-2 bg-black/40 text-white text-[9px] font-bold px-2 py-0.5 rounded-md select-none">{msg.time}</div>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   );
                 })
@@ -511,7 +626,7 @@ export default function CollegeChatPage() {
                   value={typedMessage}
                   onChange={e => setTypedMessage(e.target.value)}
                   placeholder="Type your message..."
-                  className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600 bg-slate-50/10 placeholder-slate-400 text-slate-800"
+                  className="w-full text-sm py-3.5 pl-4 pr-12 border border-slate-200 rounded-full focus:outline-none focus:border-blue-600 bg-slate-50/10 placeholder-slate-400 text-slate-800"
                 />
                 <button
                   type="button"
@@ -617,7 +732,7 @@ export default function CollegeChatPage() {
                 value={newChatSearchQuery}
                 onChange={e => setNewChatSearchQuery(e.target.value)}
                 placeholder="Search NGOs..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-4 text-sm text-gray-700 outline-none focus:border-blue-600 focus:bg-white transition"
+                className="w-full text-sm font-semibold text-gray-700 py-2.5 pl-10 pr-4 bg-slate-100/50 border border-slate-200 rounded-full focus:outline-none focus:border-blue-500 focus:bg-white transition"
               />
             </div>
             <div className="space-y-2 max-h-72 overflow-y-auto">
@@ -643,13 +758,41 @@ export default function CollegeChatPage() {
         </div>
       )}
 
-      {/* Zoomed image lightbox */}
+      {/* Zoomed Image Modal */}
       {zoomedImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center cursor-zoom-out"
-          onClick={() => setZoomedImage(null)}
-        >
-          <img src={zoomedImage} alt="Zoomed" className="max-h-[90vh] max-w-[90vw] rounded-xl shadow-2xl" />
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm" onClick={() => setZoomedImage(null)}>
+          <button className="absolute top-6 right-6 text-white hover:text-gray-300 transition cursor-pointer" onClick={() => setZoomedImage(null)}>
+            <X className="h-8 w-8" />
+          </button>
+          <img src={zoomedImage} alt="Zoomed" className="max-w-full max-h-[90vh] object-contain rounded-lg" onClick={e => e.stopPropagation()} />
+        </div>
+      )}
+
+      {/* PDF Viewer Modal */}
+      {viewingPdfUrl && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-black/90 backdrop-blur-sm">
+          <div className="flex justify-end p-4">
+            <button onClick={closePdfViewer} className="text-white hover:text-gray-300 transition cursor-pointer">
+              <X className="h-8 w-8" />
+            </button>
+          </div>
+          <div className="flex-grow p-4 md:p-8 pt-0 flex justify-center items-center">
+            <iframe 
+              src={viewingPdfUrl} 
+              className="w-full h-full max-w-6xl rounded-lg bg-white shadow-2xl" 
+              title="PDF Viewer" 
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Loading Modal */}
+      {loadingPdf && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white p-4 rounded-xl flex items-center gap-3 shadow-xl">
+            <div className="h-6 w-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            <span className="font-semibold text-gray-700">Loading document...</span>
+          </div>
         </div>
       )}
     </div>

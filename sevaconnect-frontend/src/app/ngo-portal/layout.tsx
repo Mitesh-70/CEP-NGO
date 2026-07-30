@@ -18,7 +18,7 @@ const menuItems = [
   { label: "Gallery", icon: ImageIcon, href: "/ngo-portal/gallery" },
   { label: "Problem Statement", icon: FileText, href: "/ngo-portal/problem-statement" },
   { label: "Documents", icon: Folder, href: "/ngo-portal/documents" },
-  { label: "Message / Chat", icon: MessageSquare, href: "/ngo-portal/chat" },
+  { label: "Message", icon: MessageSquare, href: "/ngo-portal/chat" },
 ];
 
 export default function NgoPortalLayout({ children }: { children: React.ReactNode }) {
@@ -80,6 +80,16 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
             setMyUserId(me.userId);
             setMyName(me.name || "NGO Account");
             setMyProfileImage(me.profileImage || "");
+            
+            // Prefetch everything in the background so it loads instantly when needed
+            import("@/lib/api").then(({ ngo, chat, problemStatements, documentApi }) => {
+              ngo.getProfile();
+              ngo.getDashboard();
+              ngo.getMyGallery();
+              chat.getConversations();
+              problemStatements.getMyOwn();
+              documentApi.getMyDocuments();
+            });
           }
         })
         .catch(() => {
@@ -90,17 +100,24 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
     });
   }, [router]);
 
-  const loadBadge = () => {
+  const loadBadge = (forceRefresh = false) => {
     import("@/lib/api").then(({ ngo }) => {
-      ngo.getDashboard().then((res) => setDashboardData(res.data)).catch(() => {});
+      ngo.getDashboard(forceRefresh).then((res) => setDashboardData(res.data)).catch(() => {});
     });
   };
 
   useEffect(() => {
     if (!authorized) return;
     loadBadge();
-    const interval = setInterval(loadBadge, 10000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => loadBadge(true), 30000);
+    
+    const handleChatUpdated = () => loadBadge(false);
+    window.addEventListener("chatUpdated", handleChatUpdated);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("chatUpdated", handleChatUpdated);
+    };
   }, [authorized]);
 
   // Keep the notification badge live even when the person isn't on the Chat tab.
@@ -109,7 +126,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
     const socket = getSocket();
     const handleNewMessage = (msg: { senderId: string }) => {
       if (msg.senderId === myUserId) return;
-      loadBadge();
+      loadBadge(true);
     };
     socket.on("newMessage", handleNewMessage);
     return () => { socket.off("newMessage", handleNewMessage); };

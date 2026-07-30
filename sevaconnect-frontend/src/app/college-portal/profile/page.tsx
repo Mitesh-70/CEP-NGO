@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { getCachedCollegeProfileSync, colleges as collegeApi } from "@/lib/api";
 import {
   Home, Camera, CheckCircle2, MapPin, Calendar, Users, ShieldCheck,
   Building2, Phone, Mail, Globe, FileText, Pencil, Check, X,
@@ -9,70 +10,71 @@ import {
 import { SocialCircle } from "@/components/SocialIcons";
 
 export default function CollegeProfilePage() {
+  const cached = getCachedCollegeProfileSync()?.data;
+  const cExtra = cached?.extraFields as any || {};
+
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
-  const [profileLogoUrl, setProfileLogoUrl] = useState("");
+  const [profileLogoUrl, setProfileLogoUrl] = useState(cExtra.logoUrl || "");
 
   // Profile state
-  const [profileName, setProfileName] = useState("Pune College of Engineering");
-  const [profileLocation, setProfileLocation] = useState("Pune, Maharashtra, India");
-  const [profileEst, setProfileEst] = useState("1854");
-  const [profileType, setProfileType] = useState("Government Autonomous");
-  const [profileRegNo, setProfileRegNo] = useState("COEP/AUT/1854/01");
-  const [profileDesc, setProfileDesc] = useState("One of the oldest and most prestigious engineering institutions in India, committed to excellence in education, research, and community upliftment.");
-  const [profileAbout1, setProfileAbout1] = useState("Pune College of Engineering (COEP) is a premier autonomous engineering institute located in Pune, Maharashtra, India. Established in 1854, it is the third oldest engineering college in Asia, holding a rich heritage of technological excellence.");
-  const [profileAbout2, setProfileAbout2] = useState("Our students actively participate in social innovation projects, rural development initiatives, and community service clubs, aligning engineering knowledge with social impact to serve underprivileged communities.");
-  const [profilePhone, setProfilePhone] = useState("+91 20 2550 7000");
-  const [profileEmail, setProfileEmail] = useState("director@coep.ac.in");
-  const [profileWebsite, setProfileWebsite] = useState("www.coep.org.in");
-  const [profileAddress, setProfileAddress] = useState("Wellesley Road, Shivaji Nagar, Pune, Maharashtra - 411005, India");
-  const [profilePan, setProfilePan] = useState("AAATC8876F");
-  const [profile12A, setProfile12A] = useState("COEP12AEE20216");
-  const [profile80G, setProfile80G] = useState("COEP80GEF20216");
-  const [profileFcra, setProfileFcra] = useState("987654321");
-  const [profileFocusAreas, setProfileFocusAreas] = useState(["Technology Transfer", "Rural Development", "Skill Training"]);
-  const [profileBeneficiaries, setProfileBeneficiaries] = useState("Engineering Students, Rural Artisans, Local Communities, Environment");
+  const [profileName, setProfileName] = useState(cached?.name || "Pune College of Engineering");
+  const [profileLocation, setProfileLocation] = useState(cExtra.location || "Pune, Maharashtra, India");
+  const [profileEst, setProfileEst] = useState(cExtra.estYear || "1854");
+  const [profileType, setProfileType] = useState(cExtra.collegeType || "Government Autonomous");
+  const [profileRegNo, setProfileRegNo] = useState(cExtra.registrationNumber || "COEP/AUT/1854/01");
+  const [profileDesc, setProfileDesc] = useState(cExtra.description || "One of the oldest and most prestigious engineering institutions in India, committed to excellence in education, research, and community upliftment.");
+  const [profileAbout1, setProfileAbout1] = useState(cExtra.about1 || "Pune College of Engineering (COEP) is a premier autonomous engineering institute located in Pune, Maharashtra, India. Established in 1854, it is the third oldest engineering college in Asia, holding a rich heritage of technological excellence.");
+  const [profileAbout2, setProfileAbout2] = useState(cExtra.about2 || "Our students actively participate in social innovation projects, rural development initiatives, and community service clubs, aligning engineering knowledge with social impact to serve underprivileged communities.");
+  const [profilePhone, setProfilePhone] = useState(cExtra.phone || "+91 20 2550 7000");
+  const [profileEmail, setProfileEmail] = useState(cExtra.email || "director@coep.ac.in");
+  const [profileWebsite, setProfileWebsite] = useState(cExtra.website || "www.coep.org.in");
+  const [profileAddress, setProfileAddress] = useState(cExtra.address || "Wellesley Road, Shivaji Nagar, Pune, Maharashtra - 411005, India");
+  const [profilePan, setProfilePan] = useState(cExtra.pan || "AAATC8876F");
+  const [profile12A, setProfile12A] = useState(cExtra.reg12A || "COEP12AEE20216");
+  const [profile80G, setProfile80G] = useState(cExtra.reg80G || "COEP80GEF20216");
+  const [profileFcra, setProfileFcra] = useState(cExtra.fcra || "987654321");
+  const [profileFocusAreas, setProfileFocusAreas] = useState(cExtra.focusAreas || ["Technology Transfer", "Rural Development", "Skill Training"]);
+  const [profileBeneficiaries, setProfileBeneficiaries] = useState(cExtra.beneficiaries || "Engineering Students, Rural Artisans, Local Communities, Environment");
 
   // Social media
-  const [profileFacebook, setProfileFacebook] = useState("");
-  const [profileInstagram, setProfileInstagram] = useState("");
-  const [profileLinkedin, setProfileLinkedin] = useState("");
-  const [profileTwitter, setProfileTwitter] = useState("");
-  const [profileYoutube, setProfileYoutube] = useState("");
+  const [profileFacebook, setProfileFacebook] = useState(cExtra.facebook || "");
+  const [profileInstagram, setProfileInstagram] = useState(cExtra.instagram || "");
+  const [profileLinkedin, setProfileLinkedin] = useState(cExtra.linkedin || "");
+  const [profileTwitter, setProfileTwitter] = useState(cExtra.twitter || "");
+  const [profileYoutube, setProfileYoutube] = useState(cExtra.youtube || "");
 
   useEffect(() => {
-    import("@/lib/api").then(({ colleges }) => {
-      colleges.getProfile()
-        .then((res: any) => {
-          const colData = res.data;
-          setProfileName(colData.name || "");
-          const extra = colData.extraFields || {};
-          setProfileRegNo(extra.registrationNumber || "");
-          setProfileDesc(extra.description || "");
-          setProfileLocation(extra.location || "");
-          setProfileEst(extra.estYear || "");
-          setProfileType(extra.collegeType || "");
-          setProfileAbout1(extra.about1 || "");
-          setProfileAbout2(extra.about2 || "");
-          setProfilePhone(extra.phone || "");
-          setProfileEmail(extra.email || "");
-          setProfileWebsite(extra.website || "");
-          setProfileAddress(extra.address || "");
-          setProfilePan(extra.pan || "");
-          setProfile12A(extra.reg12A || "");
-          setProfile80G(extra.reg80G || "");
-          setProfileFcra(extra.fcra || "");
-          setProfileFocusAreas(extra.focusAreas || []);
-          setProfileBeneficiaries(extra.beneficiaries || "");
-          setProfileLogoUrl(extra.logoUrl || "");
-          setProfileFacebook(extra.facebook || "");
-          setProfileInstagram(extra.instagram || "");
-          setProfileLinkedin(extra.linkedin || "");
-          setProfileTwitter(extra.twitter || "");
-          setProfileYoutube(extra.youtube || "");
-        })
-        .catch(() => {});
-    });
+    collegeApi.getProfile()
+      .then((res: any) => {
+        const colData = res.data;
+        setProfileName(colData.name || "");
+        const extra = colData.extraFields || {};
+        setProfileRegNo(extra.registrationNumber || "");
+        setProfileDesc(extra.description || "");
+        setProfileLocation(extra.location || "");
+        setProfileEst(extra.estYear || "");
+        setProfileType(extra.collegeType || "");
+        setProfileAbout1(extra.about1 || "");
+        setProfileAbout2(extra.about2 || "");
+        setProfilePhone(extra.phone || "");
+        setProfileEmail(extra.email || "");
+        setProfileWebsite(extra.website || "");
+        setProfileAddress(extra.address || "");
+        setProfilePan(extra.pan || "");
+        setProfile12A(extra.reg12A || "");
+        setProfile80G(extra.reg80G || "");
+        setProfileFcra(extra.fcra || "");
+        setProfileFocusAreas(extra.focusAreas || []);
+        setProfileBeneficiaries(extra.beneficiaries || "");
+        setProfileLogoUrl(extra.logoUrl || "");
+        setProfileFacebook(extra.facebook || "");
+        setProfileInstagram(extra.instagram || "");
+        setProfileLinkedin(extra.linkedin || "");
+        setProfileTwitter(extra.twitter || "");
+        setProfileYoutube(extra.youtube || "");
+      })
+      .catch(() => {});
   }, []);
 
   const handleSaveField = (fieldName: string, value: any) => {

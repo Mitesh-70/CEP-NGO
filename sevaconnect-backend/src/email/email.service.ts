@@ -1,37 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private transporter: nodemailer.Transporter | null = null;
   private resendClient: Resend | null = null;
+  private brevoApiKey: string | null = null;
+  private senderEmail: string | null = null;
 
   constructor() {
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '587', 10);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const resendKey = process.env.RESEND_API_KEY;
+    this.resendClient = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY.trim()) : null;
+    this.brevoApiKey = process.env.BREVO_API_KEY ? process.env.BREVO_API_KEY.trim() : null;
+    this.senderEmail = process.env.EMAIL ? process.env.EMAIL.trim() : null;
 
-    if (resendKey) {
-      this.logger.log('[EmailService] Initializing Resend client as primary email provider.');
-      this.resendClient = new Resend(resendKey);
-    } else if (host && user && pass) {
-      this.logger.log(`[EmailService] Initializing SMTP transporter: host=${host}, port=${port}, user=${user}`);
-      this.transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465, // true for 465, false for other ports
-        auth: {
-          user,
-          pass,
-        },
-      });
-    } else {
+    if (!this.brevoApiKey && !this.resendClient) {
       this.logger.warn(
-        '[EmailService] Neither Resend API key nor SMTP credentials are fully configured. Falling back to log-only mock transporter.',
+        '[EmailService] Neither Brevo API key nor Resend API key are configured. Falling back to log-only mock email.',
       );
     }
   }
@@ -45,7 +29,6 @@ export class EmailService {
     tempPassword: string;
     role: 'NGO' | 'COLLEGE';
   }): Promise<{ success: boolean; error?: string }> {
-    const from = process.env.SMTP_FROM || 'no-reply@sevasaarthi.org';
     const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login`;
     const roleLabel = params.role === 'NGO' ? 'NGO' : 'College/Institute';
 
@@ -204,13 +187,50 @@ export class EmailService {
       </html>
     `;
 
-    const sender = process.env.SMTP_FROM || 'SevaConnect <onboarding@resend.dev>';
     this.logger.log(`[EmailService] Attempting to send approval email to: ${params.to}`);
 
     try {
+      let brevoError: any = null;
+
+      if (this.brevoApiKey && this.senderEmail) {
+        try {
+          const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+              'api-key': this.brevoApiKey,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              sender: { 
+                name: "SevaConnect Platform", 
+                email: this.senderEmail
+              },
+              to: [
+                { email: params.to }
+              ],
+              subject,
+              htmlContent: html
+            })
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || 'Unknown Brevo error');
+          }
+
+          this.logger.log(`[EmailService] Email successfully sent via Brevo API to ${params.to}`);
+          return { success: true };
+        } catch (err: any) {
+          this.logger.warn(`[EmailService] Failed to send email via Brevo, falling back to Resend: ${err.message}`);
+          brevoError = err;
+        }
+      }
+
       if (this.resendClient) {
         const { data, error } = await this.resendClient.emails.send({
-          from: sender,
+          from: `SevaConnect <${this.senderEmail || 'onboarding@resend.dev'}>`,
           to: params.to,
           subject,
           html,
@@ -222,16 +242,10 @@ export class EmailService {
 
         this.logger.log(`[EmailService] Email successfully sent via Resend API to ${params.to}`);
         return { success: true };
-      } else if (this.transporter) {
-        await this.transporter.sendMail({
-          from: sender,
-          to: params.to,
-          subject,
-          html,
-        });
-        this.logger.log(`[EmailService] Approval email successfully sent via SMTP to ${params.to}`);
-        return { success: true };
       } else {
+        if (brevoError) {
+          return { success: false, error: 'Brevo failed and no Resend key configured. Brevo error: ' + brevoError.message };
+        }
         this.logger.log(`[EmailService MOCK] Sending email to: ${params.to}\nSubject: ${subject}\nPassword: ${params.tempPassword}`);
         return { success: true };
       }
@@ -241,3 +255,4 @@ export class EmailService {
     }
   }
 }
+

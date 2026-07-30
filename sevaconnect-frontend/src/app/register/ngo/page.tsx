@@ -21,6 +21,8 @@ import {
   Trash2,
   RefreshCw
 } from "lucide-react";
+import { validatePassword } from "@/lib/auth";
+import CustomDropdown from "@/components/CustomDropdown";
 import { auth } from "@/lib/api";
 
 type OrgType = "Trust" | "Society" | "Section 8 Company" | "Government Organization" | "Foundation" | "Other" | "";
@@ -601,21 +603,20 @@ export default function NgoRegisterPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Type of Organization *</label>
-                  <select
+                  <CustomDropdown
                     value={orgType}
-                    onChange={(e) => setOrgType(e.target.value as OrgType)}
-                    className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
-                      validationErrors.orgType ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
-                    } focus:outline-none transition-all text-slate-700 bg-white`}
-                  >
-                    <option value="">Select type</option>
-                    <option value="Trust">Trust</option>
-                    <option value="Society">Society</option>
-                    <option value="Section 8 Company">Section 8 Company</option>
-                    <option value="Government Organization">Government Organization</option>
-                    <option value="Foundation">Foundation</option>
-                    <option value="Other">Other</option>
-                  </select>
+                    onChange={(val) => setOrgType(val as OrgType)}
+                    options={[
+                      { label: "Select type", value: "" },
+                      { label: "Trust", value: "Trust" },
+                      { label: "Society", value: "Society" },
+                      { label: "Section 8 Company", value: "Section 8 Company" },
+                      { label: "Government Organization", value: "Government Organization" },
+                      { label: "Foundation", value: "Foundation" },
+                      { label: "Other", value: "Other" }
+                    ]}
+                    className="w-full"
+                  />
                   {validationErrors.orgType && <p className="text-xs text-red-500 font-bold mt-1">{validationErrors.orgType}</p>}
                 </div>
 
@@ -1192,10 +1193,10 @@ export default function NgoRegisterPage() {
               If you have any questions or encounter issues while registering, our team is here to assist you.
             </p>
             <a
-              href="mailto:support@sevaconnect.org"
-              className="block text-center text-xs font-extrabold text-[#15803D] hover:text-green-800 border border-green-200 hover:bg-green-50/30 py-2.5 rounded-xl transition"
+              href="mailto:info@sevasaarthi.in"
+              className="mt-4 inline-block w-full rounded-xl border border-green-200 bg-white px-6 py-3 text-center font-bold text-green-700 shadow-sm transition-all hover:bg-green-50"
             >
-              support@sevaconnect.org
+              info@sevasaarthi.in
             </a>
           </div>
 

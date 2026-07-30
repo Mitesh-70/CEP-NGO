@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { getCachedNgoProfileSync, ngo as ngoApi } from "@/lib/api";
 import {
   Home, Camera, CheckCircle2, MapPin, Calendar, Users, ShieldCheck,
   Building2, Phone, Mail, Globe, FileText, Pencil, Check, X,
@@ -10,86 +11,87 @@ import {
 import { SocialCircle } from "@/components/SocialIcons";
 
 export default function ProfilePage() {
+  const cached = getCachedNgoProfileSync()?.data;
+  const cExtra = cached?.extraFields as any || {};
+
   const [activeTab, setActiveTab] = useState<"about" | "details">("about");
   const [editingField, setEditingField] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
-  const [profileLogoUrl, setProfileLogoUrl] = useState("");
-  const [profileCoverUrl, setProfileCoverUrl] = useState("");
+  const [profileLogoUrl, setProfileLogoUrl] = useState(cExtra.logoUrl || "");
+  const [profileCoverUrl, setProfileCoverUrl] = useState(cExtra.coverUrl || "");
 
-  const [profileName, setProfileName] = useState("Green Earth Foundation");
-  const [profileLocation, setProfileLocation] = useState("Pune, Maharashtra, India");
-  const [profileEst, setProfileEst] = useState("2016");
-  const [profileType, setProfileType] = useState("Trust");
-  const [profileRegNo, setProfileRegNo] = useState("MH/12345/2016");
-  const [profileDesc, setProfileDesc] = useState("We work towards creating a sustainable future by conserving nature, promoting awareness, and empowering communities.");
+  const [profileName, setProfileName] = useState(cached?.name || "Green Earth Foundation");
+  const [profileLocation, setProfileLocation] = useState(cExtra.location || "Pune, Maharashtra, India");
+  const [profileEst, setProfileEst] = useState(cExtra.estYear || "2016");
+  const [profileType, setProfileType] = useState(cExtra.ngoType || "Trust");
+  const [profileRegNo, setProfileRegNo] = useState(cached?.registrationNumber || "MH/12345/2016");
+  const [profileDesc, setProfileDesc] = useState(cExtra.description || "We work towards creating a sustainable future by conserving nature, promoting awareness, and empowering communities.");
   
   // About tab fields
-  const [profileAbout1, setProfileAbout1] = useState("Green Earth Foundation is a non-profit organization dedicated to environmental conservation, climate action, and community development. We believe in creating a balance between people and nature for a better tomorrow.");
-  const [profileAbout2, setProfileAbout2] = useState("Our initiatives focus on tree plantation, waste management, water conservation, renewable energy awareness, and uplifting underprivileged communities through education and skill development.");
-  const [profileVision, setProfileVision] = useState("A sustainable and greener tomorrow for every community.");
-  const [profileMission, setProfileMission] = useState("To empower communities through environmental education.");
+  const [profileAbout1, setProfileAbout1] = useState(cExtra.about1 || "Green Earth Foundation is a non-profit organization dedicated to environmental conservation, climate action, and community development. We believe in creating a balance between people and nature for a better tomorrow.");
+  const [profileAbout2, setProfileAbout2] = useState(cExtra.about2 || "Our initiatives focus on tree plantation, waste management, water conservation, renewable energy awareness, and uplifting underprivileged communities through education and skill development.");
+  const [profileVision, setProfileVision] = useState(cExtra.vision || "A sustainable and greener tomorrow for every community.");
+  const [profileMission, setProfileMission] = useState(cExtra.mission || "To empower communities through environmental education.");
   
-  const [profilePhone, setProfilePhone] = useState("+91 98765 43210");
-  const [profileEmail, setProfileEmail] = useState("info@greenearthfoundation.org");
-  const [profileWebsite, setProfileWebsite] = useState("https://greenfuture.org");
-  const [profileAddress, setProfileAddress] = useState("12, Green Street, Kothrud, Pune, Maharashtra");
+  const [profilePhone, setProfilePhone] = useState(cExtra.phone || "+91 98765 43210");
+  const [profileEmail, setProfileEmail] = useState(cExtra.email || "info@greenearthfoundation.org");
+  const [profileWebsite, setProfileWebsite] = useState(cExtra.website || "https://greenfuture.org");
+  const [profileAddress, setProfileAddress] = useState(cExtra.address || "12, Green Street, Kothrud, Pune, Maharashtra");
   
   // Details tab fields
-  const [profilePan, setProfilePan] = useState("AABTG1234E");
-  const [profile12A, setProfile12A] = useState("AABTG1234EE20216");
-  const [profile80G, setProfile80G] = useState("AABTG1234EF20216");
-  const [profileFcra, setProfileFcra] = useState("123456789");
-  const [profileFocusAreas, setProfileFocusAreas] = useState(["Environment", "Education", "Community Development"]);
-  const [profileBeneficiaries, setProfileBeneficiaries] = useState("Children, Youth, Women, Rural Communities, Environment");
+  const [profilePan, setProfilePan] = useState(cExtra.pan || "AABTG1234E");
+  const [profile12A, setProfile12A] = useState(cExtra.reg12A || "AABTG1234EE20216");
+  const [profile80G, setProfile80G] = useState(cExtra.reg80G || "AABTG1234EF20216");
+  const [profileFcra, setProfileFcra] = useState(cExtra.fcra || "123456789");
+  const [profileFocusAreas, setProfileFocusAreas] = useState(cExtra.focusAreas || ["Environment", "Education", "Community Development"]);
+  const [profileBeneficiaries, setProfileBeneficiaries] = useState(cExtra.beneficiaries || "Children, Youth, Women, Rural Communities, Environment");
 
   // Social media
-  const [profileFacebook, setProfileFacebook] = useState("");
-  const [profileInstagram, setProfileInstagram] = useState("");
-  const [profileLinkedin, setProfileLinkedin] = useState("");
-  const [profileTwitter, setProfileTwitter] = useState("");
-  const [profileYoutube, setProfileYoutube] = useState("");
+  const [profileFacebook, setProfileFacebook] = useState(cExtra.facebook || "");
+  const [profileInstagram, setProfileInstagram] = useState(cExtra.instagram || "");
+  const [profileLinkedin, setProfileLinkedin] = useState(cExtra.linkedin || "");
+  const [profileTwitter, setProfileTwitter] = useState(cExtra.twitter || "");
+  const [profileYoutube, setProfileYoutube] = useState(cExtra.youtube || "");
 
   const loadProfile = () => {
-    import("@/lib/api").then(({ ngo }) => {
-      ngo.getProfile()
-        .then((res) => {
-          const ngoData = res.data;
-          setProfileName(ngoData.name || "");
-          setProfileRegNo(ngoData.registrationNumber || "");
+    ngoApi.getProfile()
+      .then((res) => {
+        const ngoData = res.data;
+        setProfileName(ngoData.name || "");
+        setProfileRegNo(ngoData.registrationNumber || "");
 
-          const extra = ngoData.extraFields || {};
-          setProfileDesc(extra.description || "");
-          setProfileLocation(extra.location || "");
-          setProfileEst(extra.estYear || "");
-          setProfileType(extra.ngoType || "");
-          setProfileAbout1(extra.about1 || "");
-          setProfileAbout2(extra.about2 || "");
-          setProfileVision(extra.vision || "");
-          setProfileMission(extra.mission || "");
-          setProfilePhone(extra.phone || "");
-          setProfileEmail(extra.email || "");
-          setProfileWebsite(extra.website || "");
-          setProfileAddress(extra.address || "");
-          setProfilePan(extra.pan || "");
-          setProfile12A(extra.reg12A || "");
-          setProfile80G(extra.reg80G || "");
-          setProfileFcra(extra.fcra || "");
-          setProfileFocusAreas(extra.focusAreas || []);
-          setProfileBeneficiaries(extra.beneficiaries || "");
-          setProfileLogoUrl(extra.logoUrl || "");
-          setProfileCoverUrl((extra as any).coverUrl || "");
-          setProfileVision((extra as any).vision || "");
-          setProfileMission((extra as any).mission || "");
-          setProfileFacebook((extra as any).facebook || "");
-          setProfileInstagram((extra as any).instagram || "");
-          setProfileLinkedin((extra as any).linkedin || "");
-          setProfileTwitter((extra as any).twitter || "");
-          setProfileYoutube((extra as any).youtube || "");
-        })
-        .catch(() => {
-          // fallback or silent handle
-        });
-    });
+        const extra = ngoData.extraFields || {};
+        setProfileDesc(extra.description || "");
+        setProfileLocation(extra.location || "");
+        setProfileEst(extra.estYear || "");
+        setProfileType(extra.ngoType || "");
+        setProfileAbout1(extra.about1 || "");
+        setProfileAbout2(extra.about2 || "");
+        setProfileVision(extra.vision || "");
+        setProfileMission(extra.mission || "");
+        setProfilePhone(extra.phone || "");
+        setProfileEmail(extra.email || "");
+        setProfileWebsite(extra.website || "");
+        setProfileAddress(extra.address || "");
+        setProfilePan(extra.pan || "");
+        setProfile12A(extra.reg12A || "");
+        setProfile80G(extra.reg80G || "");
+        setProfileFcra(extra.fcra || "");
+        setProfileFocusAreas(extra.focusAreas || []);
+        setProfileBeneficiaries(extra.beneficiaries || "");
+        setProfileLogoUrl(extra.logoUrl || "");
+        setProfileCoverUrl((extra as any).coverUrl || "");
+        setProfileVision((extra as any).vision || "");
+        setProfileMission((extra as any).mission || "");
+        setProfileFacebook((extra as any).facebook || "");
+        setProfileInstagram((extra as any).instagram || "");
+        setProfileLinkedin((extra as any).linkedin || "");
+        setProfileTwitter((extra as any).twitter || "");
+        setProfileYoutube((extra as any).youtube || "");
+      })
+      .catch(() => {
+        // fallback or silent handle
+      });
   };
 
   useEffect(() => {

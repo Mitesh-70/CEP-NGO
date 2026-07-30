@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 import { ProblemStatement } from "@/data/problemStatements";
+import { getCachedCollegeProblemStatementsSync } from "@/lib/api";
+import CustomDropdown from "@/components/CustomDropdown";
 
 const categoryStyles: Record<string, string> = {
   Environment: "bg-green-50 text-green-700",
@@ -88,9 +90,43 @@ function getStatusBadge(status: string) {
 }
 
 export default function CollegeProblemStatementsPage() {
+  const cached = getCachedCollegeProblemStatementsSync();
+  const initData = cached ? cached.map((ps: any) => ({
+    ...ps,
+    id: ps.id,
+    displayId: ps.displayId,
+    title: ps.title,
+    category: ps.category,
+    ngo: ps.ngo || "NGO Partner",
+    location: ps.location,
+    duration: ps.duration,
+    image: ps.extraFields?.image || "",
+    description: ps.description,
+    studentsRequired: ps.studentsRequired,
+    studentsRequiredCount: parseInt(ps.studentsRequired) || 5,
+    status: ps.status === "OPEN" ? "Open" : ps.status === "UNDER_REVIEW" ? "Under Review" : ps.status === "COMPLETED" ? "Completed" : "Assigned",
+    statusColor: ps.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-200" : ps.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-200" : ps.status === "COMPLETED" ? "bg-purple-50 text-purple-700 border border-purple-200" : "bg-blue-50 text-blue-700 border border-blue-200",
+    postedOn: new Date(ps.datePosted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+    applicationDeadline: ps.extraFields?.applicationDeadline ? new Date(ps.extraFields.applicationDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "N/A",
+    expectedStartDate: ps.extraFields?.expectedStartDate ? new Date(ps.extraFields.expectedStartDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "N/A",
+    budget: ps.extraFields?.budget || "N/A",
+    projectReach: ps.extraFields?.projectReach || "N/A",
+    facultyRequired: ps.facultyRequired,
+    skillsRequired: ps.extraFields?.skillsRequired || "N/A",
+    locationAndMode: `${ps.location} (${ps.extraFields?.mode || 'Offline'})`,
+    registered: String(ps.applicationsCount),
+    objective: ps.extraFields?.objective || ps.description.substring(0, 100),
+    requirements: [],
+    deliverables: [],
+    documentsCount: 0,
+    commentsCount: 0,
+    iconType: getIconType(ps.category, ps.title),
+    date: new Date(ps.datePosted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+  })) : [];
+
   const [activeTab, setActiveTab] = useState<"Available" | "Applied">("Available");
-  const [allProblems, setAllProblems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [allProblems, setAllProblems] = useState<any[]>(initData);
+  const [loading, setLoading] = useState(!cached);
 
   // Available Filters
   const [availableSearch, setAvailableSearch] = useState("");
@@ -103,6 +139,7 @@ export default function CollegeProblemStatementsPage() {
   const [selectedStudentRanges, setSelectedStudentRanges] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("Newest First");
   const [bookmarks, setBookmarks] = useState<ProblemStatement[]>([]);
+  const [availablePage, setAvailablePage] = useState(1);
 
   // Selected State
   const [selectedProject, setSelectedProject] = useState<any>(null);
@@ -111,7 +148,7 @@ export default function CollegeProblemStatementsPage() {
   
   // Applied View State
   const [psSearch, setPsSearch] = useState("");
-  const [psFilter, setPsFilter] = useState<"All" | "Applied" | "Under Review" | "Assigned">("All");
+  const [psFilter, setPsFilter] = useState<"All" | "Applied" | "In Progress" | "Completed">("All");
   const [psFilterDropdownOpen, setPsFilterDropdownOpen] = useState(false);
   const [psSelectedStatement, setPsSelectedStatement] = useState<any | null>(null);
 
@@ -134,8 +171,8 @@ export default function CollegeProblemStatementsPage() {
           description: ps.description,
           studentsRequired: ps.studentsRequired,
           studentsRequiredCount: parseInt(ps.studentsRequired) || 5,
-          status: ps.status === "OPEN" ? "Open" : ps.status === "UNDER_REVIEW" ? "Under Review" : "Assigned",
-          statusColor: ps.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-200" : ps.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-purple-50 text-purple-700 border border-purple-200",
+          status: ps.status === "OPEN" ? "Open" : ps.status === "UNDER_REVIEW" ? "Under Review" : ps.status === "COMPLETED" ? "Completed" : "Assigned",
+          statusColor: ps.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-200" : ps.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-200" : ps.status === "COMPLETED" ? "bg-purple-50 text-purple-700 border border-purple-200" : "bg-blue-50 text-blue-700 border border-blue-200",
           postedOn: new Date(ps.datePosted).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
           applicationDeadline: ps.extraFields?.applicationDeadline ? new Date(ps.extraFields.applicationDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "N/A",
           expectedStartDate: ps.extraFields?.expectedStartDate ? new Date(ps.extraFields.expectedStartDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "N/A",
@@ -160,7 +197,7 @@ export default function CollegeProblemStatementsPage() {
         setLoading(false);
       }
     };
-    loadData();
+    if (!cached) loadData();
 
     if (typeof window !== "undefined") {
       const storedBookmarks = localStorage.getItem("bookmarkedStatements");
@@ -269,28 +306,56 @@ Phone: ${phone}`;
     })
     .sort((a, b) => sortBy === "Newest First" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title));
 
-  // Prepare data for Applied Tab
-  const appliedProblemsList = allProblems
-    .filter(ps => ps.myApplicationStatus)
-    .map(ps => ({
-      ...ps,
-      status: ps.myApplicationStatus === 'ASSIGNED' ? 'Assigned' : 'Applied',
-      statusColor: ps.myApplicationStatus === 'ASSIGNED' 
-        ? "bg-green-50 text-green-700 border border-green-200"
-        : "bg-amber-50 text-amber-700 border border-amber-200",
-      dateApplied: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-    }))
-    .sort((a, b) => sortBy === "Newest First" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title))
-    .filter(p => {
-      const matchSearch = p.title.toLowerCase().includes(psSearch.toLowerCase()) || p.description.toLowerCase().includes(psSearch.toLowerCase());
-      const matchFilter = psFilter === "All" || p.status === psFilter;
-      return matchSearch && matchFilter;
-    });
+  const availablePageSize = 12;
+  const totalAvailablePages = Math.ceil(availableProblems.length / availablePageSize);
+  const paginatedAvailable = availableProblems.slice((availablePage - 1) * availablePageSize, availablePage * availablePageSize);
 
-  const appliedList = appliedProblemsList.filter(p => p.status === "Applied" || p.status === "Under Review");
-  const grantedList = appliedProblemsList.filter(p => p.status === "Assigned");
-  const totalApplied = appliedList.length;
-  const totalGranted = grantedList.length;
+  // Prepare data for Applied Tab
+  const allAppliedProblemsList = allProblems
+    .filter(ps => ps.myApplicationStatus)
+    .map(ps => {
+      let mappedStatus = 'Applied';
+      let statusColor = "bg-amber-50 text-amber-700 border border-amber-200";
+
+      if (ps.myApplicationStatus === 'ASSIGNED') {
+        if (ps.status === 'Completed' || ps.status === 'COMPLETED') {
+          mappedStatus = 'Completed';
+          statusColor = "bg-purple-50 text-purple-700 border border-purple-200";
+        } else {
+          mappedStatus = 'Assigned';
+          statusColor = "bg-green-50 text-green-700 border border-green-200";
+        }
+      } else if (ps.myApplicationStatus === 'UNDER_REVIEW') {
+        mappedStatus = 'Under Review';
+        statusColor = "bg-orange-50 text-orange-700 border border-orange-200";
+      } else if (ps.myApplicationStatus === 'COMPLETED' || ps.myApplicationStatus === 'Completed') {
+        mappedStatus = 'Completed';
+        statusColor = "bg-purple-50 text-purple-700 border border-purple-200";
+      }
+
+      return {
+        ...ps,
+        status: mappedStatus,
+        statusColor,
+        dateApplied: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      };
+    })
+    .sort((a, b) => sortBy === "Newest First" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title));
+
+  const totalApplied = allAppliedProblemsList.filter(p => p.status === "Applied" || p.status === "Under Review").length;
+  const totalInProgress = allAppliedProblemsList.filter(p => p.status === "Assigned").length;
+  const totalCompleted = allAppliedProblemsList.filter(p => p.status === "Completed").length;
+
+  const appliedProblemsList = allAppliedProblemsList.filter(p => {
+    const matchSearch = p.title.toLowerCase().includes(psSearch.toLowerCase()) || p.description.toLowerCase().includes(psSearch.toLowerCase());
+    
+    let matchFilter = true;
+    if (psFilter === "Applied") matchFilter = p.status === "Applied" || p.status === "Under Review";
+    else if (psFilter === "In Progress") matchFilter = p.status === "Assigned";
+    else if (psFilter === "Completed") matchFilter = p.status === "Completed";
+    
+    return matchSearch && matchFilter;
+  });
 
   if (selectedProject && !showApplyModal) {
     return (
@@ -343,120 +408,87 @@ Phone: ${phone}`;
           </div>
         </div>
       ) : activeTab === "Available" ? (
-        <div className="flex flex-col md:flex-row gap-8">
-          {/* Sidebar filters */}
-          <aside className="w-full md:w-64 shrink-0 bg-white p-5 rounded-2xl shadow-sm border border-slate-100 h-fit">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-bold text-gray-900">Filters</h3>
-              <button
-                onClick={() => {
-                  setSelectedCategories([]); setSelectedLocations([]); setSelectedDurations([]); setSelectedStudentRanges([]);
-                }}
-                className="text-xs text-blue-700 hover:underline font-bold cursor-pointer"
-              >
-                Clear All
-              </button>
-            </div>
-
-            <div className="mb-6 border-b border-gray-100 pb-5">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search by ID or Title..."
-                  value={availableSearch}
-                  onChange={(e) => setAvailableSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
-                />
-              </div>
-            </div>
-
-            <div className="mb-6">
-              <div className="flex items-center justify-between cursor-default">
-                <p className="text-sm font-bold text-gray-800">Categories</p>
-              </div>
-              <div className="mt-3 space-y-3">
-                <label className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
-                  <input type="checkbox" checked={selectedCategories.length === 0} onChange={() => setSelectedCategories([])} className="h-4 w-4 rounded border-gray-300 accent-blue-700 cursor-pointer" />
-                  All Categories
-                </label>
-                {categories.map((cat) => (
-                  <label key={cat} className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
-                    <input type="checkbox" checked={selectedCategories.includes(cat)} onChange={() => toggleItem(cat, setSelectedCategories)} className="h-4 w-4 rounded border-gray-300 accent-blue-700 cursor-pointer" />
-                    {cat}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-6 border-t border-gray-100 pt-5">
-              <button onClick={() => setLocationOpen(o => !o)} className="flex w-full items-center justify-between cursor-pointer">
-                <p className="text-sm font-bold text-gray-800">Location</p>
-                <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${locationOpen ? "rotate-180" : ""}`} />
-              </button>
-              {locationOpen && (
-                <div className="mt-3 space-y-3">
-                  {locations.map((loc) => (
-                    <label key={loc} className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={selectedLocations.includes(loc)} onChange={() => toggleItem(loc, setSelectedLocations)} className="h-4 w-4 rounded border-gray-300 accent-blue-700 cursor-pointer" />
-                      {loc}
-                    </label>
-                  ))}
-                </div>
-              )}
+        <div className="flex flex-col gap-6">
+          {/* Filters - Capsule Styled */}
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            
+            {/* Search Capsule */}
+            <div className="relative flex-1 min-w-[250px] max-w-[500px]">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search by ID or Title..."
+                value={availableSearch}
+                onChange={(e) => { setAvailableSearch(e.target.value); setAvailablePage(1); }}
+                className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-full text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#1e40af] transition-all bg-white shadow-xs"
+              />
             </div>
             
-            <div className="mb-6 border-t border-gray-100 pt-5">
-              <button onClick={() => setDurationOpen(o => !o)} className="flex w-full items-center justify-between cursor-pointer">
-                <p className="text-sm font-bold text-gray-800">Duration</p>
-                <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${durationOpen ? "rotate-180" : ""}`} />
-              </button>
-              {durationOpen && (
-                <div className="mt-3 space-y-3">
-                  {durations.map((dur) => (
-                    <label key={dur} className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={selectedDurations.includes(dur)} onChange={() => toggleItem(dur, setSelectedDurations)} className="h-4 w-4 rounded border-gray-300 accent-blue-700 cursor-pointer" />
-                      {dur}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Sort Capsule */}
+            <CustomDropdown 
+              value={sortBy} 
+              onChange={val => setSortBy(val)} 
+              options={[
+                { label: "Newest First", value: "Newest First" },
+                { label: "Oldest First", value: "Oldest First" }
+              ]}
+            />
 
-            <div className="border-t border-gray-100 pt-5">
-              <button onClick={() => setStudentOpen(o => !o)} className="flex w-full items-center justify-between cursor-pointer">
-                <p className="text-sm font-bold text-gray-800">Students Needed</p>
-                <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${studentOpen ? "rotate-180" : ""}`} />
-              </button>
-              {studentOpen && (
-                <div className="mt-3 space-y-3">
-                  {studentRanges.map((range) => (
-                    <label key={range.label} className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={selectedStudentRanges.includes(range.label)} onChange={() => toggleItem(range.label, setSelectedStudentRanges)} className="h-4 w-4 rounded border-gray-300 accent-blue-700 cursor-pointer" />
-                      {range.label}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-          </aside>
+            {/* Category Capsule */}
+            <CustomDropdown 
+              value={selectedCategories[0] || ""} 
+              onChange={val => { setSelectedCategories(val ? [val] : []); setAvailablePage(1); }} 
+              options={[
+                { label: "All Categories", value: "" },
+                ...categories.map(cat => ({ label: cat, value: cat }))
+              ]}
+              placeholder="All Categories"
+            />
 
-          {/* Cards */}
-          <div className="flex-1">
-            <div className="mb-5 flex justify-between items-center">
+            {/* Location Capsule */}
+            <CustomDropdown 
+              value={selectedLocations[0] || ""} 
+              onChange={val => { setSelectedLocations(val ? [val] : []); setAvailablePage(1); }} 
+              options={[
+                { label: "All Locations", value: "" },
+                ...locations.map(loc => ({ label: loc, value: loc }))
+              ]}
+              placeholder="All Locations"
+            />
+
+            {/* Duration Capsule */}
+            <CustomDropdown 
+              value={selectedDurations[0] || ""} 
+              onChange={val => { setSelectedDurations(val ? [val] : []); setAvailablePage(1); }} 
+              options={[
+                { label: "All Durations", value: "" },
+                ...durations.map(dur => ({ label: dur, value: dur }))
+              ]}
+              placeholder="All Durations"
+            />
+
+            {/* Student Ranges Capsule */}
+            <CustomDropdown 
+              value={selectedStudentRanges[0] || ""} 
+              onChange={val => { setSelectedStudentRanges(val ? [val] : []); setAvailablePage(1); }} 
+              options={[
+                { label: "All Student Ranges", value: "" },
+                ...studentRanges.map(r => ({ label: r.label, value: r.label }))
+              ]}
+              placeholder="All Student Ranges"
+            />
+
+          </div>
+
+          {/* Cards Grid */}
+          <div>
+            <div className="mb-4 flex justify-between items-center px-1">
               <h2 className="text-xl font-bold text-gray-900">Available ({availableProblems.length})</h2>
-              <div className="flex items-center gap-2 text-sm text-gray-500 font-semibold">
-                Sort by:
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-1.5 text-gray-700 focus:outline-none focus:border-blue-500 shadow-xs cursor-pointer">
-                  <option>Newest First</option>
-                  <option>Oldest First</option>
-                </select>
-              </div>
             </div>
 
             {availableProblems.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {availableProblems.map((ps) => (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+                {paginatedAvailable.map((ps) => (
                   <div key={ps.id} onClick={() => setSelectedProject(ps)} className="overflow-hidden bg-white rounded-2xl border border-gray-100 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer flex flex-col justify-between">
                     <div>
                       <div className="relative h-36 w-full overflow-hidden bg-gray-50">
@@ -505,81 +537,59 @@ Phone: ${phone}`;
       ) : (
         /* Applied Tab Content */
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5 relative overflow-hidden">
-              <div className="h-16 w-16 bg-amber-50 border border-amber-100 rounded-2xl flex items-center justify-center shrink-0 relative z-10"><FileText className="h-8 w-8 text-amber-600" /></div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div 
+              onClick={() => setPsFilter(psFilter === "Applied" ? "All" : "Applied")}
+              className={`bg-white border ${psFilter === "Applied" ? "border-amber-400 ring-2 ring-amber-50" : "border-slate-100 hover:border-amber-200"} cursor-pointer rounded-2xl p-6 shadow-xs flex items-center gap-5 relative overflow-hidden transition-all duration-200`}
+            >
+              <div className="h-16 w-16 bg-amber-50 border border-amber-100 rounded-2xl flex items-center justify-center shrink-0 relative z-10"><FileText className="h-8 w-8 text-amber-500" /></div>
               <div className="relative z-10">
                 <h3 className="text-5xl font-extrabold text-amber-600 leading-none">{totalApplied}</h3>
                 <p className="text-lg font-bold text-gray-800 mt-1">Applied</p>
-                <p className="text-sm text-gray-400 font-medium">Problem statements your college has applied for.</p>
+                <p className="text-sm text-gray-400 font-medium">Pending for approval.</p>
               </div>
               <div className="absolute right-4 bottom-2 opacity-[0.05] pointer-events-none select-none"><Building2 className="h-28 w-28 text-amber-600" /></div>
             </div>
-            <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex items-center gap-5 relative overflow-hidden">
+            
+            <div 
+              onClick={() => setPsFilter(psFilter === "In Progress" ? "All" : "In Progress")}
+              className={`bg-white border ${psFilter === "In Progress" ? "border-blue-400 ring-2 ring-blue-50" : "border-slate-100 hover:border-blue-200"} cursor-pointer rounded-2xl p-6 shadow-xs flex items-center gap-5 relative overflow-hidden transition-all duration-200`}
+            >
+              <div className="h-16 w-16 bg-blue-50 border border-blue-100 rounded-2xl flex items-center justify-center shrink-0 relative z-10"><SlidersHorizontal className="h-8 w-8 text-blue-600" /></div>
+              <div className="relative z-10">
+                <h3 className="text-5xl font-extrabold text-blue-600 leading-none">{totalInProgress}</h3>
+                <p className="text-lg font-bold text-gray-800 mt-1">In Progress</p>
+                <p className="text-sm text-gray-400 font-medium">Assigned to your college.</p>
+              </div>
+              <div className="absolute right-4 bottom-2 opacity-[0.05] pointer-events-none select-none"><Building2 className="h-28 w-28 text-blue-600" /></div>
+            </div>
+
+            <div 
+              onClick={() => setPsFilter(psFilter === "Completed" ? "All" : "Completed")}
+              className={`bg-white border ${psFilter === "Completed" ? "border-green-400 ring-2 ring-green-50" : "border-slate-100 hover:border-green-200"} cursor-pointer rounded-2xl p-6 shadow-xs flex items-center gap-5 relative overflow-hidden transition-all duration-200`}
+            >
               <div className="h-16 w-16 bg-green-50 border border-green-100 rounded-2xl flex items-center justify-center shrink-0 relative z-10"><CheckCircle2 className="h-8 w-8 text-green-600" /></div>
               <div className="relative z-10">
-                <h3 className="text-5xl font-extrabold text-green-600 leading-none">{totalGranted}</h3>
-                <p className="text-lg font-bold text-gray-800 mt-1">Granted / Assigned</p>
-                <p className="text-sm text-gray-400 font-medium">Problem statements approved and assigned to your college.</p>
+                <h3 className="text-5xl font-extrabold text-green-600 leading-none">{totalCompleted}</h3>
+                <p className="text-lg font-bold text-gray-800 mt-1">Completed</p>
+                <p className="text-sm text-gray-400 font-medium">Successfully completed.</p>
               </div>
               <div className="absolute right-4 bottom-2 opacity-[0.05] pointer-events-none select-none"><Building2 className="h-28 w-28 text-green-600" /></div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 items-center bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+          <div className="flex flex-wrap gap-3 items-center bg-white p-4 rounded-2xl border border-slate-100 shadow-xs mb-4">
             <div className="relative flex-grow min-w-[200px]">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input type="text" value={psSearch} onChange={e => setPsSearch(e.target.value)} placeholder="Search applied statements..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-gray-700 font-medium outline-none transition focus:border-[#1e40af] focus:bg-white" />
             </div>
-            <div className="relative">
-              <button onClick={() => setPsFilterDropdownOpen(v => !v)} className="flex items-center gap-2 border border-slate-200 bg-white rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-slate-50 transition shadow-xs cursor-pointer">
-                <SlidersHorizontal className="h-4 w-4 text-gray-500" /> Filter <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${psFilterDropdownOpen ? "rotate-180" : ""}`} />
-              </button>
-              {psFilterDropdownOpen && (
-                <div className="absolute top-full mt-2 right-0 bg-white border border-slate-150 rounded-2xl shadow-xl py-2 z-50 w-44 animate-in fade-in slide-in-from-top-2 duration-150">
-                  {(["All", "Applied", "Under Review", "Assigned"] as const).map(opt => (
-                    <button key={opt} onClick={() => { setPsFilter(opt); setPsFilterDropdownOpen(false); }} className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 transition cursor-pointer ${psFilter === opt ? "text-[#1e40af]" : "text-gray-700"}`}>
-                      <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${opt === "All" ? "bg-blue-400" : opt === "Applied" ? "bg-amber-400" : opt === "Under Review" ? "bg-orange-400" : "bg-green-500"}`} /> {opt}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
 
-          {appliedList.length > 0 && (
+          {appliedProblemsList.length > 0 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-[#1e40af]" /><h3 className="text-base font-bold text-gray-800">Applied Problem Statements ({appliedList.length})</h3></div>
+              <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-[#1e40af]" /><h3 className="text-base font-bold text-gray-800">All Problem Statements ({appliedProblemsList.length})</h3></div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {appliedList.map(ps => {
-                  const { Icon, bg, iconColor, border } = getIconConfig(ps.iconType);
-                  return (
-                    <div key={ps.id} className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className={`h-11 w-11 rounded-xl ${bg} border ${border} flex items-center justify-center shrink-0`}><Icon className={`h-5 w-5 ${iconColor}`} /></div>
-                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${getStatusBadge(ps.status)}`}>{ps.status}</span>
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 text-[15px] leading-snug">{ps.title}</h4>
-                        <div className="flex items-center gap-1.5 mt-1.5"><Calendar className="h-3.5 w-3.5 text-gray-400" /><span className="text-xs text-gray-400 font-semibold">{ps.date}</span></div>
-                      </div>
-                      <p className="text-[13px] text-slate-500 font-medium leading-relaxed line-clamp-3">{ps.description}</p>
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-50 mt-auto">
-                        <div className="flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5 text-gray-400" /><span className="text-xs font-semibold text-gray-500">{ps.ngo}</span></div>
-                        <button onClick={() => setPsSelectedStatement(ps)} className="text-xs font-bold text-[#1e40af] hover:text-blue-800 flex items-center gap-1 transition cursor-pointer">View Details <ArrowRight className="h-3.5 w-3.5" /></button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {grantedList.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-green-600" /><h3 className="text-base font-bold text-gray-800">Granted / Assigned ({grantedList.length})</h3></div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {grantedList.map(ps => {
+                {appliedProblemsList.map(ps => {
                   const { Icon, bg, iconColor, border } = getIconConfig(ps.iconType);
                   return (
                     <div key={ps.id} className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col gap-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -30,6 +30,8 @@ type ProblemStatementWithStatus = ProblemStatement & {
   approvalStatus?: string;
   pendingUpdate?: any;
 };
+
+import { getCachedNgoProblemStatementsSync } from "@/lib/api";
 
 function CardImage({
   src,
@@ -87,8 +89,30 @@ const categoryBgs: Record<string, string> = {
 };
 
 export default function ProblemStatementPage() {
-  const [problems, setProblems] = useState<ProblemStatementWithStatus[]>([]);
-  const [psLoading, setPsLoading] = useState(false);
+  const cached = getCachedNgoProblemStatementsSync();
+  const initProblems = cached ? cached.map((ps: any) => ({
+    id: ps.id,
+    title: ps.title,
+    category: ps.category,
+    location: ps.location,
+    duration: ps.duration,
+    studentsRequired: ps.studentsRequired,
+    facultyRequired: ps.facultyRequired,
+    status: ps.status as ProblemStatement["status"],
+    approvalStatus: ps.approvalStatus,
+    pendingUpdate: ps.pendingUpdate,
+    description: ps.description,
+    datePosted: new Date(ps.datePosted).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+    applicationsCount: ps.applicationsCount,
+    extraFields: ps.extraFields || {},
+  })) : [];
+
+  const [problems, setProblems] = useState<ProblemStatementWithStatus[]>(initProblems);
+  const [psLoading, setPsLoading] = useState(!cached);
 
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
@@ -157,6 +181,22 @@ export default function ProblemStatementPage() {
   const [psFilterOpen, setPsFilterOpen] = useState(false);
   const [psSort, setPsSort] = useState("LATEST");
   const [psSortOpen, setPsSortOpen] = useState(false);
+  const sortDropdownRef = useRef<HTMLDivElement>(null);
+  
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+      if (sortDropdownRef.current && !sortDropdownRef.current.contains(event.target as Node)) {
+        setPsSortOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside, true);
+    document.addEventListener("touchstart", handleClickOutside, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside, true);
+      document.removeEventListener("touchstart", handleClickOutside, true);
+    };
+  }, []);
+
   const [psPage, setPsPage] = useState(1);
 
   const [ngoName, setNgoName] = useState("");
@@ -238,7 +278,15 @@ export default function ProblemStatementPage() {
   };
 
   useEffect(() => {
-    loadProblems();
+    if (!cached) {
+      loadProblems();
+    } else {
+      import("@/lib/api").then(({ auth }) => {
+        auth.me().then(res => {
+          if (res && res.name) setNgoName(res.name);
+        }).catch(() => {});
+      });
+    }
   }, []);
 
   const handleDeleteProblem = async (id: string) => {
@@ -366,139 +414,78 @@ export default function ProblemStatementPage() {
         </div>
       </div>
 
-      <div>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-150 pb-0.5">
-          <div className="border-b-2 border-green-700 pb-3 -mb-0.5 shrink-0 flex items-center gap-3">
-            <span className="font-extrabold text-gray-900 text-[16px] tracking-tight">
-              {psFilter === "ALL"
-                ? "All Problem Statements"
-                : psFilter === "COMPLETED"
-                  ? "Completed Problem Statements"
-                  : psFilter === "ASSIGNED"
-                    ? "Assigned Problem Statements"
-                    : psFilter === "OPEN"
-                      ? "Open Problem Statements"
-                      : "Under Review Statements"}
-            </span>
-            {psFilter !== "ALL" && (
-              <button
-                onClick={() => setPsFilter("ALL")}
-                className="text-xs font-extrabold text-white bg-green-700 hover:bg-green-800 px-3.5 py-1.5 rounded-xl transition cursor-pointer select-none shadow-3xs flex items-center gap-1.5"
-              >
-                Clear Filter
-              </button>
+      <div className="flex flex-col gap-5 border-b border-slate-150 pb-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-grow max-w-2xl">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={psSearchQuery}
+              onChange={(e) => setPsSearchQuery(e.target.value)}
+              placeholder="Search problem statements..."
+              className="w-full rounded-full border border-slate-200 bg-white py-3 pl-11 pr-5 text-sm font-semibold text-gray-700 outline-none transition focus:border-green-700 focus:ring-1 focus:ring-green-100 placeholder-slate-400 shadow-sm"
+            />
+          </div>
+
+          <div className="relative shrink-0" ref={sortDropdownRef}>
+            <button
+              onClick={() => {
+                setPsSortOpen(!psSortOpen);
+                setPsFilterOpen(false);
+              }}
+              className="flex items-center gap-2 px-4 py-3 border border-slate-200 rounded-full bg-white text-sm font-bold text-gray-600 hover:bg-slate-50 transition cursor-pointer select-none shadow-sm"
+            >
+              <span>
+                {psSort === "LATEST" ? "Newest First" : "Oldest First"}
+              </span>
+              <ChevronDown className="h-4 w-4" />
+            </button>
+
+            {psSortOpen && (
+              <div className="absolute right-0 mt-2 w-40 bg-white border border-slate-150 rounded-xl shadow-lg py-1.5 z-40 animate-in fade-in slide-in-from-top-1 duration-100">
+                <button
+                  onClick={() => {
+                    setPsSort("LATEST");
+                    setPsSortOpen(false);
+                  }}
+                  className={`w-full text-left px-4 py-2 text-sm font-bold hover:bg-slate-50 ${psSort === "LATEST" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
+                >
+                  Newest First
+                </button>
+                <button
+                  onClick={() => {
+                    setPsSort("OLDEST");
+                    setPsSortOpen(false);
+                  }}
+                  className={`w-full text-left px-4 py-2 text-sm font-bold hover:bg-slate-50 ${psSort === "OLDEST" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
+                >
+                  Oldest First
+                </button>
+              </div>
             )}
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pb-2 md:pb-0">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                value={psSearchQuery}
-                onChange={(e) => setPsSearchQuery(e.target.value)}
-                placeholder="Search problem statements..."
-                className="rounded-xl border border-slate-200 bg-white py-2 pl-9.5 pr-4 text-xs font-semibold text-gray-700 outline-none transition focus:border-green-700 focus:ring-1 focus:ring-green-100 placeholder-slate-400 w-48 sm:w-56"
-              />
-            </div>
-
-            <div className="relative">
+        <div className="flex w-full items-center overflow-x-auto pb-1 scrollbar-hide">
+          {[
+            { id: "ALL", label: "All", activeColor: "bg-green-100 text-green-700 border-green-200 shadow-3xs" },
+            { id: "OPEN", label: "Open", activeColor: "bg-blue-100 text-blue-700 border-blue-200 shadow-3xs" },
+            { id: "UNDER_REVIEW", label: "Under Review", activeColor: "bg-amber-100 text-amber-700 border-amber-200 shadow-3xs" },
+            { id: "ASSIGNED", label: "Assigned", activeColor: "bg-purple-100 text-purple-700 border-purple-200 shadow-3xs" },
+          ].map((tab) => {
+            const isActive = psFilter === tab.id;
+            return (
               <button
-                onClick={() => {
-                  setPsFilterOpen(!psFilterOpen);
-                  setPsSortOpen(false);
-                }}
-                className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 rounded-xl bg-white text-xs font-bold text-gray-600 hover:bg-slate-50 transition cursor-pointer select-none"
+                key={tab.id}
+                onClick={() => { setPsFilter(tab.id as any); setPsPage(1); }}
+                className={`flex-1 py-2.5 px-4 rounded-lg border text-[15px] font-bold transition-all whitespace-nowrap cursor-pointer select-none text-center ${
+                  isActive ? tab.activeColor : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-slate-100"
+                }`}
               >
-                <Filter className="h-3.5 w-3.5" />
-                <span>Filter</span>
-                <ChevronDown className="h-3 w-3" />
+                {tab.label}
               </button>
-
-              {psFilterOpen && (
-                <div className="absolute right-0 mt-1.5 w-44 bg-white border border-slate-150 rounded-xl shadow-lg py-1.5 z-40 animate-in fade-in slide-in-from-top-1 duration-100">
-                  <button
-                    onClick={() => {
-                      setPsFilter("ALL");
-                      setPsFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2 text-xs font-bold flex items-center gap-2 hover:bg-slate-50 ${psFilter === "ALL" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
-                  >
-                    <span className="h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-white shadow-3xs"></span>
-                    All
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPsFilter("OPEN");
-                      setPsFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2 text-xs font-bold flex items-center gap-2 hover:bg-slate-50 ${psFilter === "OPEN" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
-                  >
-                    <span className="h-2.5 w-2.5 rounded-full bg-blue-500 border-2 border-white shadow-3xs"></span>
-                    Open
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPsFilter("UNDER_REVIEW");
-                      setPsFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2 text-xs font-bold flex items-center gap-2 hover:bg-slate-50 ${psFilter === "UNDER_REVIEW" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
-                  >
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500 border-2 border-white shadow-3xs"></span>
-                    Under Review
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPsFilter("ASSIGNED");
-                      setPsFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2 text-xs font-bold flex items-center gap-2 hover:bg-slate-50 ${psFilter === "ASSIGNED" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
-                  >
-                    <span className="h-2.5 w-2.5 rounded-full bg-purple-500 border-2 border-white shadow-3xs"></span>
-                    Assigned
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setPsSortOpen(!psSortOpen);
-                  setPsFilterOpen(false);
-                }}
-                className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 rounded-xl bg-white text-xs font-bold text-gray-600 hover:bg-slate-50 transition cursor-pointer select-none"
-              >
-                <span>
-                  {psSort === "LATEST" ? "Latest First" : "Oldest First"}
-                </span>
-                <ChevronDown className="h-3 w-3" />
-              </button>
-
-              {psSortOpen && (
-                <div className="absolute right-0 mt-1.5 w-36 bg-white border border-slate-150 rounded-xl shadow-lg py-1.5 z-40 animate-in fade-in slide-in-from-top-1 duration-100">
-                  <button
-                    onClick={() => {
-                      setPsSort("LATEST");
-                      setPsSortOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2 text-xs font-bold hover:bg-slate-50 ${psSort === "LATEST" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
-                  >
-                    Latest First
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPsSort("OLDEST");
-                      setPsSortOpen(false);
-                    }}
-                    className={`w-full text-left px-4 py-2 text-xs font-bold hover:bg-slate-50 ${psSort === "OLDEST" ? "text-green-700 bg-green-50/30" : "text-gray-600"}`}
-                  >
-                    Oldest First
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
 
@@ -510,250 +497,173 @@ export default function ProblemStatementPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {(() => {
-            let filtered = problems.filter((p) => {
-              const matchSearch =
-                p.title.toLowerCase().includes(psSearchQuery.toLowerCase()) ||
-                p.description
-                  .toLowerCase()
-                  .includes(psSearchQuery.toLowerCase());
-              const matchFilter = psFilter === "ALL" || p.status === psFilter;
-              return matchSearch && matchFilter;
-            });
+        (() => {
+          let filtered = problems.filter((p) => {
+            const matchSearch =
+              p.title.toLowerCase().includes(psSearchQuery.toLowerCase()) ||
+              p.description
+                .toLowerCase()
+                .includes(psSearchQuery.toLowerCase());
+            const matchFilter = psFilter === "ALL" || p.status === psFilter;
+            return matchSearch && matchFilter;
+          });
 
-            if (psSort === "LATEST") {
-              filtered = [...filtered].sort(
-                (a, b) =>
-                  new Date(b.datePosted).getTime() -
-                  new Date(a.datePosted).getTime(),
-              );
-            } else {
-              filtered = [...filtered].sort(
-                (a, b) =>
-                  new Date(a.datePosted).getTime() -
-                  new Date(b.datePosted).getTime(),
-              );
-            }
+          if (psSort === "LATEST") {
+            filtered = [...filtered].sort(
+              (a, b) =>
+                new Date(b.datePosted).getTime() -
+                new Date(a.datePosted).getTime(),
+            );
+          } else {
+            filtered = [...filtered].sort(
+              (a, b) =>
+                new Date(a.datePosted).getTime() -
+                new Date(b.datePosted).getTime(),
+            );
+          }
 
-            if (filtered.length === 0) {
-              if (psFilter === "COMPLETED") {
-                return (
+          if (filtered.length === 0) {
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {psFilter === "COMPLETED" ? (
                   <div className="col-span-full flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
-                    <img
-                      src="/images-website/completed_ngo.svg"
-                      alt="No completed problem statements"
-                      className="w-80 max-w-full h-auto mb-6 object-contain"
-                    />
-                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">
-                      Start Your Success Story
-                    </h3>
-                    <p className="text-sm text-gray-500 font-medium max-w-sm">
-                      Every completed problem statement will be added here as
-                      you make an impact.
-                    </p>
+                    <img src="/images-website/completed_ngo.svg" alt="No completed problem statements" className="w-80 max-w-full h-auto mb-6 object-contain" />
+                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">Start Your Success Story</h3>
+                    <p className="text-sm text-gray-500 font-medium max-w-sm">Every completed problem statement will be added here as you make an impact.</p>
                   </div>
-                );
-              } else if (psFilter === "ASSIGNED") {
-                return (
+                ) : psFilter === "ASSIGNED" ? (
                   <div className="col-span-full flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
-                    <img
-                      src="/images-website/assigned_ps_ngo.svg"
-                      alt="No assigned problem statements"
-                      className="w-80 max-w-full h-auto mb-6 object-contain"
-                    />
-                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">
-                      No Assigned Projects Yet
-                    </h3>
-                    <p className="text-sm text-gray-500 font-medium max-w-sm">
-                      Once you assign any problem statement to a team, it will
-                      appear here.
-                    </p>
+                    <img src="/images-website/assigned_ps_ngo.svg" alt="No assigned problem statements" className="w-80 max-w-full h-auto mb-6 object-contain" />
+                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">No Assigned Projects Yet</h3>
+                    <p className="text-sm text-gray-500 font-medium max-w-sm">Once you assign any problem statement to a team, it will appear here.</p>
                   </div>
-                );
-              } else if (psFilter === "UNDER_REVIEW") {
-                return (
+                ) : psFilter === "UNDER_REVIEW" ? (
                   <div className="col-span-full flex flex-col items-center justify-center bg-white border border-slate-100 rounded-2xl p-10 text-center shadow-xs min-h-[400px]">
-                    <img
-                      src="/images-website/review_ngo_ps.svg"
-                      alt="No problem statements under review"
-                      className="w-80 max-w-full h-auto mb-6 object-contain"
-                    />
-                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">
-                      Awaiting Applications
-                    </h3>
-                    <p className="text-sm text-gray-500 font-medium max-w-sm">
-                      Once your problem statements receive applications from
-                      colleges, they'll appear here for your review.
-                    </p>
+                    <img src="/images-website/review_ngo_ps.svg" alt="No problem statements under review" className="w-80 max-w-full h-auto mb-6 object-contain" />
+                    <h3 className="text-xl font-bold text-gray-900 mb-2 uppercase tracking-wide">Awaiting Applications</h3>
+                    <p className="text-sm text-gray-500 font-medium max-w-sm">Once your problem statements receive applications from colleges, they'll appear here for your review.</p>
                   </div>
-                );
-              }
-              return (
-                <div className="col-span-full py-16 text-center text-gray-400 font-semibold bg-white border border-dashed border-slate-200 rounded-2xl">
-                  No problem statements match your filters.
-                </div>
-              );
-            }
-
-            return filtered.map((ps) => {
-              return (
-                <div
-                  key={ps.id}
-                  onClick={() => {
-                    setSelectedProblem(ps);
-                    setShowDetailModal(true);
-                  }}
-                  className="overflow-hidden rounded-xl border border-gray-100 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 duration-200 cursor-pointer flex flex-col justify-between"
-                >
-                  <div className="relative h-32 w-full overflow-hidden bg-gray-50">
-                    <CardImage
-                      src={ps.extraFields?.image || ""}
-                      alt={ps.title}
-                      icon={categoryIcons[ps.category] || BookOpen}
-                      fallbackBg={
-                        categoryBgs[ps.category] ||
-                        "from-green-400 to-green-600"
-                      }
-                    />
+                ) : (
+                  <div className="col-span-full py-16 text-center text-gray-400 font-semibold bg-white border border-dashed border-slate-200 rounded-2xl">
+                    No problem statements match your filters.
                   </div>
-                  <div className="p-4 flex flex-col flex-1">
-                    <div className="flex items-center justify-between mb-2">
-                      <span
-                        className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          categoryStyles[ps.category] ??
-                          "bg-gray-50 text-gray-600"
-                        }`}
-                      >
-                        {ps.category}
-                      </span>
-                    </div>
-                    <h3 className="text-[14px] font-bold leading-snug text-gray-900 min-h-[40px] line-clamp-2">
-                      {ps.title}
-                    </h3>
+                )}
+              </div>
+            );
+          }
 
-                    <div className="mt-2 flex items-center gap-1 text-sm text-gray-500 mb-2">
-                      <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 shrink-0">
-                        <CheckCircle2 className="h-3 w-3 text-green-700" />
+          const pageSize = 12;
+          const totalPages = Math.ceil(filtered.length / pageSize);
+          const paginated = filtered.slice((psPage - 1) * pageSize, psPage * pageSize);
+
+          return (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {paginated.map((ps) => {
+                  return (
+                    <div key={ps.id} onClick={() => { setSelectedProblem(ps); setShowDetailModal(true); }} className="overflow-hidden rounded-xl border border-gray-100 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5 duration-200 cursor-pointer flex flex-col justify-between">
+                      <div className="relative h-32 w-full overflow-hidden bg-gray-50">
+                        <CardImage src={ps.extraFields?.image || ""} alt={ps.title} icon={categoryIcons[ps.category] || BookOpen} fallbackBg={categoryBgs[ps.category] || "from-green-400 to-green-600"} />
                       </div>
-                      <span className="text-xs font-semibold text-gray-700 truncate">
-                        {ngoName || "Your NGO"}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-4 flex-1">
-                      {ps.description}
-                    </p>
-
-                    <div className="mt-auto pt-3 border-t border-gray-100">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-                          <Users className="h-4 w-4 text-gray-400" />
-                          {ps.studentsRequired} Students Req.
-                        </p>
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${
-                            ps.status === "OPEN"
-                              ? "bg-green-50 text-green-700 border border-green-100"
-                              : ps.status === "UNDER_REVIEW"
-                                ? "bg-amber-50 text-amber-700 border border-amber-100"
-                                : ps.status === "ASSIGNED"
-                                  ? "bg-purple-50 text-purple-700 border border-purple-100"
-                                  : "bg-slate-50 text-slate-700"
-                          }`}
-                        >
-                          {ps.status === "UNDER_REVIEW"
-                            ? "Under Review"
-                            : ps.status.toLowerCase()}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between border-t border-dashed border-gray-100 pt-2">
-                        <span className="flex items-center gap-1.5 text-slate-700 font-bold text-[11px]">
-                          <Users className="h-3 w-3 text-gray-400" />
-                          Apps:{" "}
-                          <span className="text-green-700 font-extrabold">
-                            {ps.applicationsCount}
+                      <div className="p-4 flex flex-col flex-1">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${categoryStyles[ps.category] ?? "bg-gray-50 text-gray-600"}`}>
+                            {ps.category}
                           </span>
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {ps.status === "ASSIGNED" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCompleteProblem(ps.id);
-                              }}
-                              className="text-[10px] font-extrabold text-white bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded-md transition shadow-3xs cursor-pointer select-none mr-1"
-                              title="Mark Problem Statement as Completed"
-                            >
-                              Mark Completed
-                            </button>
-                          )}
-                          {ps.status === "COMPLETED" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleReopenProblem(ps.id);
-                              }}
-                              className="text-[10px] font-extrabold text-white bg-green-700 hover:bg-green-800 px-2 py-1 rounded-md transition shadow-3xs cursor-pointer select-none"
-                              title="Reopen Problem Statement"
-                            >
-                              Reopen
-                            </button>
-                          )}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteProblem(ps.id);
-                            }}
-                            className="text-slate-400 hover:text-red-500 p-1 rounded transition cursor-pointer"
-                            title="Delete Statement"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                        </div>
+                        <h3 className="text-[14px] font-bold leading-snug text-gray-900 min-h-[40px] line-clamp-2">
+                          {ps.title}
+                        </h3>
+
+                        <div className="mt-2 flex items-center gap-1 text-sm text-gray-500 mb-2">
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 shrink-0">
+                            <CheckCircle2 className="h-3 w-3 text-green-700" />
+                          </div>
+                          <span className="text-xs font-semibold text-gray-700 truncate">
+                            {ngoName || "Your NGO"}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-4 flex-1">
+                          {ps.description}
+                        </p>
+
+                        <div className="mt-auto pt-3 border-t border-gray-100">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+                              <Users className="h-4 w-4 text-gray-400" />
+                              {ps.studentsRequired} Students Req.
+                            </p>
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide ${ps.status === "OPEN" ? "bg-green-50 text-green-700 border border-green-100" : ps.status === "UNDER_REVIEW" ? "bg-amber-50 text-amber-700 border border-amber-100" : ps.status === "ASSIGNED" ? "bg-purple-50 text-purple-700 border border-purple-100" : "bg-slate-50 text-slate-700"}`}>
+                              {ps.status === "UNDER_REVIEW" ? "Under Review" : ps.status.toLowerCase()}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-dashed border-gray-100 pt-2">
+                            <span className="flex items-center gap-1.5 text-slate-700 font-bold text-[11px]">
+                              <Users className="h-3 w-3 text-gray-400" />
+                              Apps:{" "}
+                              <span className="text-green-700 font-extrabold">
+                                {ps.applicationsCount}
+                              </span>
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {ps.status === "ASSIGNED" && (
+                                <button onClick={(e) => { e.stopPropagation(); handleCompleteProblem(ps.id); }} className="text-[10px] font-extrabold text-white bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded-md transition shadow-3xs cursor-pointer select-none mr-1" title="Mark Problem Statement as Completed">
+                                  Mark Completed
+                                </button>
+                              )}
+                              {ps.status === "COMPLETED" && (
+                                <button onClick={(e) => { e.stopPropagation(); handleReopenProblem(ps.id); }} className="text-[10px] font-extrabold text-white bg-green-700 hover:bg-green-800 px-2 py-1 rounded-md transition shadow-3xs cursor-pointer select-none" title="Reopen Problem Statement">
+                                  Reopen
+                                </button>
+                              )}
+                              <button onClick={(e) => { e.stopPropagation(); handleDeleteProblem(ps.id); }} className="text-slate-400 hover:text-red-500 p-1 rounded transition cursor-pointer" title="Delete Statement">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            });
-          })()}
-        </div>
-      )}
+                  );
+                })}
+              </div>
 
-      <div className="flex items-center justify-center gap-1.5 pt-4 select-none">
-        <button
-          onClick={() => setPsPage(1)}
-          className="h-8.5 w-8.5 rounded-lg border border-slate-100 text-gray-400 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-sm font-semibold"
-        >
-          &lt;
-        </button>
-        <button
-          onClick={() => setPsPage(1)}
-          className={`h-8.5 w-8.5 rounded-lg text-sm font-extrabold flex items-center justify-center transition cursor-pointer ${psPage === 1 ? "bg-green-700 text-white shadow-3xs" : "border border-slate-100 text-gray-600 hover:bg-slate-50"}`}
-        >
-          1
-        </button>
-        <button
-          onClick={() => setPsPage(2)}
-          className={`h-8.5 w-8.5 rounded-lg text-sm font-extrabold flex items-center justify-center transition cursor-pointer ${psPage === 2 ? "bg-green-700 text-white shadow-3xs" : "border border-slate-100 text-gray-600 hover:bg-slate-50"}`}
-        >
-          2
-        </button>
-        <button
-          onClick={() => setPsPage(3)}
-          className={`h-8.5 w-8.5 rounded-lg text-sm font-extrabold flex items-center justify-center transition cursor-pointer ${psPage === 3 ? "bg-green-700 text-white shadow-3xs" : "border border-slate-100 text-gray-600 hover:bg-slate-50"}`}
-        >
-          3
-        </button>
-        <button
-          onClick={() => setPsPage(1)}
-          className="h-8.5 w-8.5 rounded-lg border border-slate-100 text-gray-400 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-sm font-semibold"
-        >
-          &gt;
-        </button>
-      </div>
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-1.5 pt-8 select-none">
+                  <button
+                    onClick={() => setPsPage(Math.max(1, psPage - 1))}
+                    disabled={psPage === 1}
+                    className="h-8.5 w-8.5 rounded-lg border border-slate-100 text-gray-400 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    &lt;
+                  </button>
+                  {Array.from({ length: totalPages }).map((_, idx) => {
+                    const pageNum = idx + 1;
+                    return (
+                      <button
+                        key={pageNum}
+                        onClick={() => setPsPage(pageNum)}
+                        className={`h-8.5 w-8.5 rounded-lg text-sm font-extrabold flex items-center justify-center transition cursor-pointer ${psPage === pageNum ? "bg-green-700 text-white shadow-3xs" : "border border-slate-100 text-gray-600 hover:bg-slate-50"}`}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  })}
+                  <button
+                    onClick={() => setPsPage(Math.min(totalPages, psPage + 1))}
+                    disabled={psPage === totalPages}
+                    className="h-8.5 w-8.5 rounded-lg border border-slate-100 text-gray-400 flex items-center justify-center hover:bg-slate-50 transition cursor-pointer text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    &gt;
+                  </button>
+                </div>
+              )}
+            </>
+          );
+        })()
+      )}
 
       {/* Detail Modal */}
       {showDetailModal && selectedProblem && (

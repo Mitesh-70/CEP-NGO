@@ -24,6 +24,8 @@ import {
   Award
 } from "lucide-react";
 import { auth } from "@/lib/api";
+import { validatePassword } from "@/lib/auth";
+import CustomDropdown from "@/components/CustomDropdown";
 
 type InstType =
   | "Government"
@@ -540,23 +542,22 @@ export default function CollegeRegisterPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Type of Institution *</label>
-                  <select
+                  <CustomDropdown
                     value={instType}
-                    onChange={(e) => setInstType(e.target.value as InstType)}
-                    className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
-                      validationErrors.instType ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
-                    } focus:outline-none transition-all text-slate-700 bg-white`}
-                  >
-                    <option value="">Select type</option>
-                    <option value="Government">Government</option>
-                    <option value="Government Aided">Government Aided</option>
-                    <option value="Private">Private</option>
-                    <option value="Autonomous">Autonomous</option>
-                    <option value="Deemed University">Deemed University</option>
-                    <option value="State University">State University</option>
-                    <option value="Central University">Central University</option>
-                    <option value="Other">Other</option>
-                  </select>
+                    onChange={(val) => setInstType(val as InstType)}
+                    options={[
+                      { label: "Select type", value: "" },
+                      { label: "Government", value: "Government" },
+                      { label: "Government Aided", value: "Government Aided" },
+                      { label: "Private", value: "Private" },
+                      { label: "Autonomous", value: "Autonomous" },
+                      { label: "Deemed University", value: "Deemed University" },
+                      { label: "State University", value: "State University" },
+                      { label: "Central University", value: "Central University" },
+                      { label: "Other", value: "Other" }
+                    ]}
+                    className="w-full"
+                  />
                   {validationErrors.instType && <p className="text-xs text-red-500 font-bold mt-1">{validationErrors.instType}</p>}
                 </div>
 
@@ -625,22 +626,23 @@ export default function CollegeRegisterPage() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">NAAC Accreditation Grade (Optional)</label>
-                  <select
+                  <CustomDropdown
                     value={naacGrade}
-                    onChange={(e) => setNaacGrade(e.target.value as NaacGrade)}
-                    className="w-full text-sm py-3.5 px-4 rounded-xl border border-gray-200 focus:border-[#15803D] focus:ring-green-100 focus:outline-none transition-all text-slate-700 bg-white"
-                  >
-                    <option value="">Select Grade</option>
-                    <option value="A++">A++</option>
-                    <option value="A+">A+</option>
-                    <option value="A">A</option>
-                    <option value="B++">B++</option>
-                    <option value="B+">B+</option>
-                    <option value="B">B</option>
-                    <option value="C">C</option>
-                    <option value="Not Accredited">Not Accredited</option>
-                    <option value="Not Applicable">Not Applicable</option>
-                  </select>
+                    onChange={(val) => setNaacGrade(val as NaacGrade)}
+                    options={[
+                      { label: "Select Grade", value: "" },
+                      { label: "A++", value: "A++" },
+                      { label: "A+", value: "A+" },
+                      { label: "A", value: "A" },
+                      { label: "B++", value: "B++" },
+                      { label: "B+", value: "B+" },
+                      { label: "B", value: "B" },
+                      { label: "C", value: "C" },
+                      { label: "Not Accredited", value: "Not Accredited" },
+                      { label: "Not Applicable", value: "Not Applicable" }
+                    ]}
+                    className="w-full"
+                  />
                 </div>
               </div>
 
@@ -1224,10 +1226,10 @@ export default function CollegeRegisterPage() {
               If you have any questions or require assistance during institutional onboarding, our team is ready to help.
             </p>
             <a
-              href="mailto:support@sevaconnect.org"
-              className="block text-center text-xs font-extrabold text-[#15803D] hover:text-green-800 border border-green-200 hover:bg-green-50/30 py-2.5 rounded-xl transition"
+              href="mailto:info@sevasaarthi.in"
+              className="mt-4 inline-block w-full rounded-xl border border-green-200 bg-white px-6 py-3 text-center font-bold text-green-700 shadow-sm transition-all hover:bg-green-50"
             >
-              support@sevaconnect.org
+              info@sevasaarthi.in
             </a>
           </div>
 

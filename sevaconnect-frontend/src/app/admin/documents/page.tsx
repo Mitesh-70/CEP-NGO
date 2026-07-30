@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { admin, documentApi } from "@/lib/api";
-import { FileText, Search, Filter, CheckCircle, XCircle, Eye, Download } from "lucide-react";
+import { CheckCircle2, CheckCircle, XCircle, FileText, Search, Filter, Eye, Download, AlertTriangle } from "lucide-react";
+import CustomDropdown from "@/components/CustomDropdown";
 
 export default function AdminDocumentsPage() {
   const [documents, setDocuments] = useState<any[]>([]);
@@ -71,16 +72,16 @@ export default function AdminDocumentsPage() {
           </div>
           <div className="flex items-center gap-3 w-full md:w-auto">
             <Filter className="h-4 w-4 text-slate-400" />
-            <select
+            <CustomDropdown
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:border-amber-500"
-            >
-              <option value="">All Statuses</option>
-              <option value="PENDING_VERIFICATION">Pending</option>
-              <option value="ACTIVE">Approved</option>
-              <option value="SUSPENDED">Rejected</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { label: "All Statuses", value: "" },
+                { label: "Pending", value: "PENDING_VERIFICATION" },
+                { label: "Approved", value: "ACTIVE" },
+                { label: "Rejected", value: "SUSPENDED" }
+              ]}
+            />
           </div>
         </div>
 

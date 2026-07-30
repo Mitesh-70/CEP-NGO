@@ -193,16 +193,50 @@ export interface NgoProfileData {
   };
 }
 
+let _ngoProfileCache: NgoProfileData | null = null;
+let _ngoDashboardCache: NgoDashboardData | null = null;
+let _galleryCache: any[] | null = null;
+let _documentsCache: any[] | null = null;
+let _ngoProblemStatementsCache: any[] | null = null;
+let _collegeProblemStatementsCache: any[] | null = null;
+let _chatConversationsCache: any[] | null = null;
+
+export const getCachedNgoProfileSync = () => _ngoProfileCache;
+export const getCachedNgoDashboardSync = () => _ngoDashboardCache;
+export const getCachedGallerySync = () => _galleryCache;
+export const getCachedDocumentsSync = () => _documentsCache;
+export const getCachedNgoProblemStatementsSync = () => _ngoProblemStatementsCache;
+export const getCachedCollegeProblemStatementsSync = () => _collegeProblemStatementsCache;
+export const getCachedChatConversationsSync = () => _chatConversationsCache;
+
 export const ngo = {
-  getDashboard: () => apiFetch<NgoDashboardData>('/api/ngo/dashboard'),
-  getProfile: () => apiFetch<NgoProfileData>('/api/ngo/profile'),
-  updateProfile: (payload: any) =>
-    apiFetch<{ success: boolean; message: string; data: any }>('/api/ngo/profile', {
+  getDashboard: async (forceRefresh = false) => {
+    if (!forceRefresh && _ngoDashboardCache) return _ngoDashboardCache;
+    const res = await apiFetch<NgoDashboardData>('/api/ngo/dashboard');
+    _ngoDashboardCache = res;
+    return res;
+  },
+  getProfile: async (forceRefresh = false) => {
+    if (!forceRefresh && _ngoProfileCache) return _ngoProfileCache;
+    const res = await apiFetch<NgoProfileData>('/api/ngo/profile');
+    _ngoProfileCache = res;
+    return res;
+  },
+  updateProfile: async (payload: any) => {
+    const res = await apiFetch<{ success: boolean; message: string; data: any }>('/api/ngo/profile', {
       method: 'PUT',
       body: JSON.stringify(payload),
-    }),
+    });
+    _ngoProfileCache = null;
+    return res;
+  },
   getGallery: (id: string) => apiFetch<any[]>(`/api/ngo/${id}/gallery`),
-  getMyGallery: () => apiFetch<any[]>('/api/ngo/gallery'),
+  getMyGallery: async (forceRefresh = false) => {
+    if (!forceRefresh && _galleryCache) return _galleryCache;
+    const res = await apiFetch<any[]>('/api/ngo/gallery');
+    _galleryCache = res;
+    return res;
+  },
   createGalleryPost: (formData: FormData) => {
     // We cannot use apiFetch directly because apiFetch defaults to JSON content-type
     const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
@@ -211,6 +245,7 @@ export const ngo = {
       credentials: 'include',
       body: formData,
     }).then(async (res) => {
+      _galleryCache = null;
       if (res.status === 204) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'API request failed');
@@ -223,12 +258,13 @@ export const ngo = {
       credentials: 'include',
       body: formData,
     }).then(async (res) => {
+      _galleryCache = null;
       if (res.status === 204) return;
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'API request failed');
     });
   },
-  deleteGalleryPost: (id: string) => apiFetch<{ success: boolean; message: string }>(`/api/ngo/gallery/${id}`, { method: 'DELETE' }),
+  deleteGalleryPost: (id: string) => apiFetch<{ success: boolean; message: string }>(`/api/ngo/gallery/${id}`, { method: 'DELETE' }).then(res => { _galleryCache = null; return res; }),
 };
 
 // ── Public NGO directory ───────────────────────────────────────────────────
@@ -337,16 +373,34 @@ export interface CollegePublic {
   youtube?: string;
 }
 
+let _collegeProfileCache: CollegeProfileData | null = null;
+let _collegeDashboardCache: any | null = null;
+export const getCachedCollegeProfileSync = () => _collegeProfileCache;
+export const getCachedCollegeDashboardSync = () => _collegeDashboardCache;
+
 export const colleges = {
   getPublic: () => apiFetch<CollegePublic[]>('/api/college/public'),
   getById: (id: string) => apiFetch<CollegePublic>(`/api/college/public/${id}`),
-  getProfile: () => apiFetch<CollegeProfileData>('/api/college/profile'),
-  updateProfile: (payload: any) =>
-    apiFetch<{ success: boolean; message: string; data: any }>('/api/college/profile', {
+  getProfile: async (forceRefresh = false) => {
+    if (!forceRefresh && _collegeProfileCache) return _collegeProfileCache;
+    const res = await apiFetch<CollegeProfileData>('/api/college/profile');
+    _collegeProfileCache = res;
+    return res;
+  },
+  updateProfile: async (payload: any) => {
+    const res = await apiFetch<{ success: boolean; message: string; data: any }>('/api/college/profile', {
       method: 'PUT',
       body: JSON.stringify(payload),
-    }),
-  getDashboard: () => apiFetch('/api/college/dashboard'),
+    });
+    _collegeProfileCache = null;
+    return res;
+  },
+  getDashboard: async (forceRefresh = false) => {
+    if (!forceRefresh && _collegeDashboardCache) return _collegeDashboardCache;
+    const res = await apiFetch('/api/college/dashboard');
+    _collegeDashboardCache = res;
+    return res;
+  },
 };
 
 export interface ChatPartner {
@@ -380,9 +434,31 @@ export interface ChatMessageBackend {
 
 export const chat = {
   getPartners: () => apiFetch<ChatPartner[]>('/api/chat/partners'),
-  getConversations: () => apiFetch<ChatConversation[]>('/api/chat/conversations'),
-  getMessages: (partnerId: string) =>
-    apiFetch<ChatMessageBackend[]>(`/api/chat/messages/${partnerId}`),
+  getConversations: async (forceRefresh = false) => {
+    if (!forceRefresh && _chatConversationsCache) return _chatConversationsCache;
+    const res = await apiFetch<ChatConversation[]>('/api/chat/conversations');
+    _chatConversationsCache = res;
+    return res;
+  },
+  getMessages: async (partnerId: string) => {
+    const res = await apiFetch<ChatMessageBackend[]>(`/api/chat/messages/${partnerId}`);
+    if (_chatConversationsCache) {
+      _chatConversationsCache = _chatConversationsCache.map((c: any) =>
+        c.id === partnerId ? { ...c, unreadCount: 0 } : c
+      );
+      const totalUnread = _chatConversationsCache.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
+      if (_ngoDashboardCache && _ngoDashboardCache.data && _ngoDashboardCache.data.stats) {
+        _ngoDashboardCache.data.stats.unreadMessages = totalUnread;
+      }
+      if (_collegeDashboardCache && _collegeDashboardCache.metrics) {
+        _collegeDashboardCache.metrics.unreadMessagesCount = totalUnread;
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("chatUpdated"));
+      }
+    }
+    return res;
+  },
   sendMessage: (recipientId: string, content: string, attachmentUrl?: string, attachmentName?: string, attachmentSize?: number, attachmentType?: string) =>
     apiFetch<ChatMessageBackend>('/api/chat/messages', {
       method: 'POST',
@@ -455,27 +531,37 @@ export const problemStatements = {
     apiFetch<ProblemStatementBackend>('/api/problem-statements', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
 
   // NGO: list own
-  getMyOwn: () => apiFetch<ProblemStatementBackend[]>('/api/problem-statements/my'),
+  getMyOwn: async (forceRefresh = false) => {
+    if (!forceRefresh && _ngoProblemStatementsCache) return _ngoProblemStatementsCache;
+    const res = await apiFetch<ProblemStatementBackend[]>('/api/problem-statements/my');
+    _ngoProblemStatementsCache = res;
+    return res;
+  },
 
   // Public: list all for landing pages
   getPublic: () => apiFetch<ProblemStatementBackend[]>('/api/problem-statements/public'),
 
   // College: list all
-  getAll: () => apiFetch<ProblemStatementBackend[]>('/api/problem-statements'),
+  getAll: async (forceRefresh = false) => {
+    if (!forceRefresh && _collegeProblemStatementsCache) return _collegeProblemStatementsCache;
+    const res = await apiFetch<ProblemStatementBackend[]>('/api/problem-statements');
+    _collegeProblemStatementsCache = res;
+    return res;
+  },
 
   // NGO: reopen an assigned statement
   reopen: (id: string) =>
     apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}/reopen`, {
       method: 'PATCH',
-    }),
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
   // NGO: mark an assigned statement as completed
   complete: (id: string) =>
     apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}/complete`, {
       method: 'PATCH',
-    }),
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
 
   // NGO: get applications
   getApplications: (id: string) =>
@@ -485,7 +571,7 @@ export const problemStatements = {
   approveApplication: (id: string, appId: string) =>
     apiFetch<{ success: boolean; message: string }>(`/api/problem-statements/${id}/applications/${appId}/approve`, {
       method: 'POST',
-    }),
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
 
   // NGO: update
   update: (id: string, payload: {
@@ -502,13 +588,13 @@ export const problemStatements = {
     apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}`, {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
 
   // NGO: delete
   delete: (id: string) =>
     apiFetch<{ success: boolean; message: string }>(`/api/problem-statements/${id}`, {
       method: 'DELETE',
-    }),
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
 };
 
 export const publicApi = {
@@ -601,8 +687,13 @@ export const documentApi = {
     return apiFetch<any>('/api/document/upload', {
       method: 'POST',
       body: formData,
-    });
+    }).then(res => { _documentsCache = null; return res; });
   },
-  getMyDocuments: () => apiFetch<any>('/api/document'),
+  getMyDocuments: async (forceRefresh = false) => {
+    if (!forceRefresh && _documentsCache) return _documentsCache;
+    const res = await apiFetch<any>('/api/document');
+    _documentsCache = res;
+    return res;
+  },
   getDocumentViewUrl: (id: string, download = false) => apiFetch<{url: string}>(`/api/document/${id}/view${download ? '?download=true' : ''}`),
 };

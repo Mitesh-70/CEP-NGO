@@ -17,8 +17,9 @@ export default function LoginPage() {
   useEffect(() => {
     try {
       const role = localStorage.getItem("userRole");
-      if (role === "COLLEGE") router.replace("/college-portal/profile");
-      else if (role === "NGO") router.replace("/ngo-portal/profile");
+      if (role === "COLLEGE") router.replace("/college-portal/dashboard");
+      else if (role === "NGO") router.replace("/ngo-portal/dashboard");
+      else if (role === "ADMIN") router.replace("/admin/dashboard");
     } catch (_) {}
   }, [router]);
 
@@ -30,9 +31,11 @@ export default function LoginPage() {
       const res: any = await auth.login(email.trim(), password);
       const userRole = res.user?.role || res.role;
       if (userRole === "COLLEGE" || userRole === "COLLEGE_REP") {
-        router.push("/college-portal/profile");
+        router.push("/college-portal/dashboard");
       } else if (userRole === "NGO" || userRole === "NGO_REP") {
-        router.push("/ngo-portal/profile");
+        router.push("/ngo-portal/dashboard");
+      } else if (userRole === "ADMIN") {
+        router.push("/admin/dashboard");
       } else {
         router.push("/");
       }
@@ -66,17 +69,16 @@ export default function LoginPage() {
         }
 
         .login-bg {
-          position: absolute;
+          position: fixed;
           inset: 0;
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
+          width: 100vw;
+          height: 100vh;
+          object-fit: cover;
           object-position: center;
           z-index: 0;
           pointer-events: none;
           user-select: none;
           background-color: #f5faee;
-          transform: scale(1.02);
         }
 
         .login-logo-bar {
@@ -330,7 +332,7 @@ export default function LoginPage() {
       <div className="login-page-root">
         {/* Full-screen nature background */}
         <img
-          src="/images-website/login_bg_nature.png"
+          src="/images-website/login_bg_nature_svg.svg"
           alt=""
           className="login-bg"
         />

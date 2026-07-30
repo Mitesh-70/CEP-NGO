@@ -152,7 +152,15 @@ export class CollegeService {
     const appliedProblems = applications.map(app => {
       let status = 'Applied';
       if (app.status === 'RESERVED') status = 'Under Review';
-      if (app.status === 'ASSIGNED') status = 'Assigned';
+      if (app.status === 'ASSIGNED') {
+         if (app.problemStatement.status === 'COMPLETED') {
+             status = 'Completed';
+         } else {
+             status = 'Assigned';
+         }
+      } else if (app.status === 'COMPLETED') {
+          status = 'Completed';
+      }
       
       return {
         id: app.problemStatement.id,
@@ -164,8 +172,8 @@ export class CollegeService {
     });
 
     const appliedCount = applications.length;
-    const inProgressCount = applications.filter(a => a.status === 'ASSIGNED' || a.status === 'RESERVED').length;
-    const completedCount = applications.filter(a => a.status === 'COMPLETED').length; // Assuming there is a completed status, otherwise 0
+    const inProgressCount = applications.filter(a => (a.status === 'ASSIGNED' || a.status === 'RESERVED') && a.problemStatement.status !== 'COMPLETED').length;
+    const completedCount = applications.filter(a => a.status === 'COMPLETED' || (a.status === 'ASSIGNED' && a.problemStatement.status === 'COMPLETED')).length;
 
     // 2. Fetch unread messages for the repUserId
     const unreadMessagesCount = await this.prisma.message.count({

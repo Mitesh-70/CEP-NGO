@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import CustomDropdown from "@/components/CustomDropdown";
 import {
   ArrowLeft,
   MapPin,
@@ -172,13 +173,19 @@ export default function NGOProblemStatementCreatePage() {
 
                   {/* Tags */}
                   <div className="flex flex-wrap items-center gap-3 mb-5">
-                    <select 
+                    <CustomDropdown 
                       value={category} 
-                      onChange={(e) => setCategory(e.target.value)} 
-                      className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-green-50 text-green-700 border border-green-100 outline-none focus:ring-2 focus:ring-green-600/20 cursor-pointer"
-                    >
-                      <option>Environment</option><option>Education</option><option>Health</option><option>Women Empowerment</option><option>Rural Development</option><option>Water</option><option>Others</option>
-                    </select>
+                      onChange={(val) => setCategory(val)} 
+                      options={[
+                        { label: "Environment", value: "Environment" },
+                        { label: "Education", value: "Education" },
+                        { label: "Health", value: "Health" },
+                        { label: "Women Empowerment", value: "Women Empowerment" },
+                        { label: "Rural Development", value: "Rural Development" },
+                        { label: "Water", value: "Water" },
+                        { label: "Others", value: "Others" }
+                      ]}
+                    />
                     <span className="px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-100">
                       NEW PROJECT
                     </span>

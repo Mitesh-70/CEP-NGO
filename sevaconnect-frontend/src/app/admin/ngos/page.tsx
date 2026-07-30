@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { toast } from "react-hot-toast";
+import CustomDropdown from "@/components/CustomDropdown";
 import { admin } from "@/lib/api";
 import {
   Building2,
@@ -188,16 +190,16 @@ export default function AdminNgosPage() {
           </div>
           <div className="flex items-center gap-3 w-full md:w-auto">
             <Filter className="h-4 w-4 text-slate-400" />
-            <select
+            <CustomDropdown
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:border-[#15803D] bg-white"
-            >
-              <option value="">All Statuses</option>
-              <option value="PENDING">Pending</option>
-              <option value="APPROVED">Approved</option>
-              <option value="REJECTED">Rejected</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { label: "All Statuses", value: "" },
+                { label: "Pending", value: "PENDING" },
+                { label: "Approved", value: "APPROVED" },
+                { label: "Rejected", value: "REJECTED" }
+              ]}
+            />
           </div>
         </div>
 

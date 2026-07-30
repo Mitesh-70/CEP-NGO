@@ -69,7 +69,7 @@ export default function ContactSection() {
                   <div>
                     <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email</h4>
                     <p className="text-sm font-semibold text-slate-700 hover:text-[#2E7D32] transition-colors">
-                      support@sevasaarthi.org
+                      info@sevasaarthi.in
                     </p>
                   </div>
                 </div>

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { admin } from "@/lib/api";
-import { CheckSquare, Filter, CheckCircle, XCircle } from "lucide-react";
+import { CheckSquare, CheckCircle, XCircle, Eye, Filter } from "lucide-react";
+import CustomDropdown from "@/components/CustomDropdown";
 
 export default function AdminPendingUpdatesPage() {
   const [updates, setUpdates] = useState<any[]>([]);
@@ -111,16 +112,16 @@ export default function AdminPendingUpdatesPage() {
         <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-3 w-full md:w-auto">
             <Filter className="h-4 w-4 text-slate-400" />
-            <select
+            <CustomDropdown
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:border-purple-600"
-            >
-              <option value="">All Types</option>
-              <option value="NGO">NGO Updates</option>
-              <option value="COLLEGE">College Updates</option>
-              <option value="PS">Problem Statement Updates</option>
-            </select>
+              onChange={(val) => setTypeFilter(val)}
+              options={[
+                { label: "All Types", value: "" },
+                { label: "NGO Updates", value: "NGO" },
+                { label: "College Updates", value: "COLLEGE" },
+                { label: "Problem Statement Updates", value: "PS" }
+              ]}
+            />
           </div>
         </div>
 

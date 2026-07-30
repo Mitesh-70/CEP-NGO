@@ -87,12 +87,25 @@ export class ProblemStatementService {
 
   // ── 3. List all problem statements visible to colleges (OPEN + UNDER_REVIEW) ──
   async getAllForCollege(isAuthenticated = true, userId?: string) {
+    const whereClause: any = {
+      approvalStatus: 'APPROVED',
+      deletedAt: null,
+    };
+
+    if (isAuthenticated && userId) {
+      whereClause.OR = [
+        { status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] } },
+        { 
+          status: 'COMPLETED', 
+          applications: { some: { college: { repUserId: userId } } } 
+        }
+      ];
+    } else {
+      whereClause.status = { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] };
+    }
+
     const list = await this.prisma.problemStatement.findMany({
-      where: {
-        status: { in: ['OPEN', 'UNDER_REVIEW', 'ASSIGNED'] },
-        approvalStatus: 'APPROVED',
-        deletedAt: null,
-      },
+      where: whereClause,
       include: {
         ngo: true,
         applications: {
@@ -116,7 +129,10 @@ export class ProblemStatementService {
 
     const [_, updated] = await this.prisma.$transaction([
       this.prisma.application.deleteMany({
-        where: { problemStatementId: psId },
+        where: { 
+          problemStatementId: psId,
+          status: { not: 'COMPLETED' }
+        },
       }),
       this.prisma.problemStatement.update({
         where: { id: psId },
@@ -276,9 +292,46 @@ export class ProblemStatementService {
         studentsRequired: dto.studentsRequired,
         facultyRequired: dto.facultyRequired,
         location: dto.location,
-        status: dto.status,
+        status: dto.status as any,
         extraFields: dto.extraFields,
     };
+
+    if (ps.approvalStatus === 'APPROVED') {
+      const updated = await this.prisma.problemStatement.update({
+        where: { id: ps.id },
+        data: proposedData,
+      });
+
+      await this.prisma.adminNotification.create({
+        data: {
+          type: 'PS_UPDATE',
+          title: 'Problem Statement Updated',
+          message: `The problem statement "${ps.title}" was updated by ${ngo.name}.`,
+          entityType: 'ProblemStatement',
+          entityId: ps.id,
+        },
+      });
+
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: userId,
+          action: `Update submitted and applied directly: ${dto.title ?? ps.title}`,
+          entityType: 'ProblemStatement',
+          entityId: ps.id,
+        },
+      });
+
+      // Clear any pending update since changes were applied
+      await this.prisma.pendingProblemStatementUpdate.deleteMany({
+        where: { problemStatementId: ps.id },
+      });
+
+      return {
+        success: true,
+        message: 'Problem statement updated successfully.',
+        data: updated,
+      };
+    }
 
     const pendingUpdate = await this.prisma.pendingProblemStatementUpdate.upsert({
       where: { problemStatementId: ps.id },
@@ -351,12 +404,19 @@ export class ProblemStatementService {
     if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
     if (ps.status !== 'ASSIGNED') throw new ForbiddenException('Only assigned problem statements can be marked as completed');
 
-    const [_, updated] = await this.prisma.$transaction([
+    const [_, __, updated] = await this.prisma.$transaction([
       this.prisma.application.deleteMany({
         where: { 
           problemStatementId: psId,
           status: { not: 'ASSIGNED' }
         },
+      }),
+      this.prisma.application.updateMany({
+        where: {
+          problemStatementId: psId,
+          status: 'ASSIGNED'
+        },
+        data: { status: 'COMPLETED' }
       }),
       this.prisma.problemStatement.update({
         where: { id: psId },

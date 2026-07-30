@@ -64,7 +64,8 @@ export interface ChatMessage {
   sender: "NGO" | "COLLEGE";
   text?: string;
   time: string;
-  type: "text" | "pdf" | "image";
+  timestamp: number;
+  type: "text" | "pdf" | "image" | "excel" | "document";
   fileUrl?: string;
   fileName?: string;
   fileSize?: string;

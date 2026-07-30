@@ -31,7 +31,7 @@ const faqs = [
   {
     question: "How can I get support if I face any issues?",
     answer:
-      "You can reach out to us directly through the Contact Us form, email us at support@sevasaarthi.org, or call our support line during working hours (Mon - Sat: 9:00 AM - 6:00 PM).",
+      "You can reach out to us directly through the Contact Us form, email us at info@sevasaarthi.in, or call our support line during working hours (Mon - Sat: 9:00 AM - 6:00 PM).",
   },
 ];
 

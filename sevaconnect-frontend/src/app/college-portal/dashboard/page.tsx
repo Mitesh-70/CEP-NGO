@@ -7,12 +7,13 @@ import {
   FileText, Users, Award, MessageSquare, Clock,
   User, ChevronRight, CheckCircle, Folder,
 } from "lucide-react";
+import { getCachedCollegeDashboardSync, colleges as collegeApi } from "@/lib/api";
 
 interface AppliedProblem {
   id: string;
   title: string;
   ngo: string;
-  status: "Applied" | "Under Review" | "Assigned";
+  status: "Applied" | "Under Review" | "Assigned" | "Completed";
 }
 
 interface Activity {
@@ -32,18 +33,18 @@ const STATIC_ACTIVITIES: Activity[] = [
 
 export default function CollegeDashboardPage() {
   const router = useRouter();
-  const [appliedProblems, setAppliedProblems] = useState<AppliedProblem[]>([]);
-  const [dashboardData, setDashboardData] = useState<any>(null);
+  const cached = getCachedCollegeDashboardSync();
+  const [appliedProblems, setAppliedProblems] = useState<AppliedProblem[]>(cached?.appliedProblems || []);
+  const [dashboardData, setDashboardData] = useState<any>(cached || null);
   const activities = STATIC_ACTIVITIES;
 
-  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardLoading, setDashboardLoading] = useState(!cached);
 
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const { colleges } = await import("@/lib/api");
-        const res = await colleges.getDashboard() as any;
-        const data = res.data;
+        const res = await collegeApi.getDashboard(true) as any;
+        const data = res.data || res;
         
         // Decrypt message activities
         const myUserId = localStorage.getItem("myUserId") || "";
@@ -224,6 +225,7 @@ export default function CollegeDashboardPage() {
                     <span className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
                       ap.status === "Under Review" ? "bg-blue-50 text-blue-700 border border-blue-100" :
                       ap.status === "Assigned" ? "bg-green-50 text-green-700 border border-green-100" :
+                      ap.status === "Completed" ? "bg-purple-50 text-purple-700 border border-purple-100" :
                       "bg-amber-50 text-amber-700 border border-amber-100"
                     }`}>{ap.status}</span>
                     <ChevronRight className="h-4 w-4 text-gray-400" />

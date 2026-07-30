@@ -5,8 +5,9 @@ import {
   ImageIcon, FileText, MoreHorizontal, Pencil, Trash2, X, Plus, ChevronLeft, ChevronRight, Loader2
 } from "lucide-react";
 import type { GalleryPost, Activity } from "../_shared/types";
-import { ngo } from "@/lib/api";
+import { ngo, getCachedGallerySync } from "@/lib/api";
 import { usePortal } from "../_shared/PortalContext";
+import CustomDropdown from "@/components/CustomDropdown";
 
 const getOptimizedUrl = (url: string, width?: number) => {
   if (!url || !url.includes("cloudinary.com/")) return url;
@@ -15,7 +16,19 @@ const getOptimizedUrl = (url: string, width?: number) => {
 };
 
 export default function GalleryPage() {
-  const [galleryPosts, setGalleryPosts] = useState<GalleryPost[]>([]);
+  const cached = getCachedGallerySync();
+  const initPosts = cached ? cached.map((d: any) => ({
+    id: d.id,
+    author: "",
+    handle: "",
+    date: new Date(d.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+    timestamp: new Date(d.createdAt).getTime(),
+    text: d.caption,
+    images: d.images,
+    type: "photo" as const,
+  })) : [];
+
+  const [galleryPosts, setGalleryPosts] = useState<GalleryPost[]>(initPosts);
   const [newGalleryTitle, setNewGalleryTitle] = useState("");
   const [galleryFilter, setGalleryFilter] = useState<"all" | "photo">("all");
   const [gallerySort, setGallerySort] = useState<"newest" | "oldest">("newest");
@@ -24,14 +37,16 @@ export default function GalleryPage() {
   const [selectedImages, setSelectedImages] = useState<(File | string)[]>([]);
   const [selectedImageUrls, setSelectedImageUrls] = useState<string[]>([]);
   const [zoomedViewer, setZoomedViewer] = useState<{ images: string[], currentIndex: number, isStaged?: boolean } | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!cached);
   const [isPosting, setIsPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
 
   const { backgroundUploads, addBackgroundUpload, removeBackgroundUpload } = usePortal();
 
   useEffect(() => {
-    fetchGallery();
+    if (!cached) {
+      fetchGallery();
+    }
   }, []);
 
   useEffect(() => {
@@ -232,14 +247,14 @@ export default function GalleryPage() {
         <div className="flex items-center justify-between bg-white border border-slate-100 p-4 rounded-2xl shadow-xs">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-400 uppercase">Sort by:</span>
-            <select
+            <CustomDropdown
               value={gallerySort}
-              onChange={e => setGallerySort(e.target.value as "newest" | "oldest")}
-              className="text-sm font-semibold text-gray-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer"
-            >
-              <option value="newest">Latest First</option>
-              <option value="oldest">Oldest First</option>
-            </select>
+              onChange={(val) => setGallerySort(val as "newest" | "oldest")}
+              options={[
+                { label: "Newest First", value: "newest" },
+                { label: "Oldest First", value: "oldest" }
+              ]}
+            />
           </div>
           <span className="text-xs font-bold text-slate-400 uppercase">
             Showing {galleryPosts.filter(p => galleryFilter === "all" || p.type === galleryFilter).length} posts

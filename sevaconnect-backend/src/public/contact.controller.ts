@@ -13,12 +13,12 @@ class ContactDto {
 export class ContactController {
   @Post()
   async submit(@Body() dto: ContactDto) {
-    const brevoApiKey = process.env.BREVO_API_KEY;
-    const resendApiKey = process.env.RESEND_API_KEY;
-    const receiver = process.env.CONTACT_RECEIVER_EMAIL;
+    const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+    const resendApiKey = process.env.RESEND_API_KEY?.trim();
+    const receiver = process.env.EMAIL?.trim();
 
     if (!receiver) {
-      console.warn('CONTACT_RECEIVER_EMAIL is not configured.');
+      console.warn('EMAIL is not configured.');
       return { received: false, emailed: false, message: 'Receiver email is not configured.' };
     }
 
@@ -42,11 +42,12 @@ export class ContactController {
           body: JSON.stringify({
             sender: { 
               name: "SevaConnect Platform", 
-              email: "support@sevasaarthi.org" 
+              email: receiver 
             },
             to: [
               { email: receiver }
             ],
+            replyTo: { email: dto.email, name: dto.name },
             subject: `Contact Form: ${dto.subject}`,
             htmlContent: `
               <h3>New Message from SevaConnect Portal</h3>
@@ -79,8 +80,9 @@ export class ContactController {
       const resend = new Resend(resendApiKey);
       try {
         const { data, error } = await resend.emails.send({
-          from: 'SevaConnect <onboarding@resend.dev>',
+          from: `SevaConnect <${receiver}>`,
           to: [receiver],
+          replyTo: dto.email,
           subject: `Contact Form: ${dto.subject}`,
           html: `
             <h3>New Message from SevaConnect Portal</h3>

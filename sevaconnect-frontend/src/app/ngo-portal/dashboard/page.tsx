@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { usePortal } from "../_shared/PortalContext";
 import { formatRelativeTime } from "../_shared/utils";
 import { User, Users, ImageIcon, Folder, MessageSquare, Clock, FileText } from "lucide-react";
+import { getCachedNgoDashboardSync } from "@/lib/api";
 
 export default function DashboardPage() {
   const router = useRouter();
   const { authorized } = usePortal();
-  const [dashboardData, setDashboardData] = useState<any>(null);
-  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const cached = getCachedNgoDashboardSync();
+  const [dashboardData, setDashboardData] = useState<any>(cached || null);
+  const [dashboardLoading, setDashboardLoading] = useState(!cached);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   const loadDashboard = () => {

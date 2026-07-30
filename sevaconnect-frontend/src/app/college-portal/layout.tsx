@@ -17,7 +17,7 @@ const menuItems = [
   { label: "Profile", icon: User, href: "/college-portal/profile" },
   { label: "Problem Statements", icon: FileText, href: "/college-portal/problem-statements" },
   { label: "Documents", icon: Folder, href: "/college-portal/documents" },
-  { label: "Message / Chat", icon: MessageSquare, href: "/college-portal/chat" },
+  { label: "Message", icon: MessageSquare, href: "/college-portal/chat" },
 ];
 
 export default function CollegePortalLayout({ children }: { children: React.ReactNode }) {
@@ -70,6 +70,15 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
             setMyUserId(me.userId);
             setMyName(me.name || "College Account");
             setMyProfileImage(me.profileImage || "");
+            
+            // Prefetch everything in the background so it loads instantly when needed
+            import("@/lib/api").then(({ colleges, chat, problemStatements, documentApi }) => {
+              colleges.getProfile();
+              colleges.getDashboard();
+              chat.getConversations();
+              problemStatements.getAll();
+              documentApi.getMyDocuments();
+            });
           }
         })
         .catch(() => {
@@ -80,9 +89,9 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
     });
   }, [router]);
 
-  const loadBadge = () => {
+  const loadBadge = (forceRefresh = false) => {
     import("@/lib/api").then(({ chat }) => {
-      chat.getConversations()
+      chat.getConversations(forceRefresh)
         .then((convs: any[]) => {
           const total = convs.reduce((acc: number, c: any) => acc + (c.unreadCount || 0), 0);
           setUnreadCount(total);
@@ -94,8 +103,15 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
   useEffect(() => {
     if (!authorized) return;
     loadBadge();
-    const interval = setInterval(loadBadge, 10000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => loadBadge(true), 30000);
+    
+    const handleChatUpdated = () => loadBadge(false);
+    window.addEventListener("chatUpdated", handleChatUpdated);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("chatUpdated", handleChatUpdated);
+    };
   }, [authorized]);
 
   // Keep notification badge live via socket
@@ -104,7 +120,7 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
     const socket = getSocket();
     const handleNewMessage = (msg: { senderId: string }) => {
       if (msg.senderId === myUserId) return;
-      loadBadge();
+      loadBadge(true);
     };
     socket.on("newMessage", handleNewMessage);
     return () => { socket.off("newMessage", handleNewMessage); };
