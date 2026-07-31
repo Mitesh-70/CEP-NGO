@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
   Building2,
   Calendar,
   CheckCircle2,
@@ -52,12 +51,247 @@ interface GalleryPost {
   createdAt: string;
 }
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function formatPostDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-IN", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function isVideo(url: string): boolean {
+  return /\.(mp4|webm|ogg|mov|avi|mkv)(\?.*)?$/i.test(url);
+}
+
+// ─── Media Grid ───────────────────────────────────────────────────────────────
+
+// Helper: single media tile
+function MediaTile({
+  url,
+  alt,
+  onClick,
+  className = "",
+  overflowCount,
+}: {
+  url: string;
+  alt: string;
+  onClick: () => void;
+  className?: string;
+  overflowCount?: number;
+}) {
+  const video = isVideo(url);
+  return (
+    <div
+      className={`relative overflow-hidden bg-slate-100 ${video ? "" : "cursor-zoom-in group"} ${className}`}
+      onClick={() => !video && onClick()}
+    >
+      {video ? (
+        <video src={url} controls className="w-full h-full object-cover" preload="metadata" />
+      ) : (
+        <img
+          src={url}
+          alt={alt}
+          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+        />
+      )}
+      {!video && (
+        <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+      )}
+      {overflowCount !== undefined && overflowCount > 0 && (
+        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+          <span className="text-white text-2xl font-bold">+{overflowCount}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MediaGrid({
+  media,
+  caption,
+  onImageClick,
+}: {
+  media: string[];
+  caption: string;
+  onImageClick: (images: string[], index: number) => void;
+}) {
+  const count = media.length;
+  if (count === 0) return null;
+
+  const alt = (i: number) => caption || `Media ${i + 1}`;
+  const GAP = "gap-1";
+
+  // ── 1 image: full width 4:3 ──
+  if (count === 1) {
+    return (
+      <div className="rounded-xl overflow-hidden">
+        <MediaTile url={media[0]} alt={alt(0)} onClick={() => onImageClick(media, 0)} className="aspect-[4/3] max-h-[480px] w-full" />
+      </div>
+    );
+  }
+
+  // ── 2 images: two equal columns ──
+  if (count === 2) {
+    return (
+      <div className={`grid grid-cols-2 ${GAP} rounded-xl overflow-hidden`}>
+        {media.map((url, i) => (
+          <MediaTile key={i} url={url} alt={alt(i)} onClick={() => onImageClick(media, i)} className="aspect-square" />
+        ))}
+      </div>
+    );
+  }
+
+  // ── 3 images: one full-width top + two equal bottom ──
+  if (count === 3) {
+    return (
+      <div className={`flex flex-col ${GAP} rounded-xl overflow-hidden`}>
+        <MediaTile url={media[0]} alt={alt(0)} onClick={() => onImageClick(media, 0)} className="aspect-[16/9] w-full" />
+        <div className={`grid grid-cols-2 ${GAP}`}>
+          {media.slice(1).map((url, i) => (
+            <MediaTile key={i} url={url} alt={alt(i + 1)} onClick={() => onImageClick(media, i + 1)} className="aspect-square" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── 4 images: 2x2 grid ──
+  if (count === 4) {
+    return (
+      <div className={`grid grid-cols-2 ${GAP} rounded-xl overflow-hidden`}>
+        {media.map((url, i) => (
+          <MediaTile key={i} url={url} alt={alt(i)} onClick={() => onImageClick(media, i)} className="aspect-square" />
+        ))}
+      </div>
+    );
+  }
+
+  // ── 5 images: two top (large) + three bottom (smaller) ──
+  if (count === 5) {
+    return (
+      <div className={`flex flex-col ${GAP} rounded-xl overflow-hidden`}>
+        <div className={`grid grid-cols-2 ${GAP}`}>
+          {media.slice(0, 2).map((url, i) => (
+            <MediaTile key={i} url={url} alt={alt(i)} onClick={() => onImageClick(media, i)} className="aspect-[4/3]" />
+          ))}
+        </div>
+        <div className={`grid grid-cols-3 ${GAP}`}>
+          {media.slice(2, 5).map((url, i) => (
+            <MediaTile key={i} url={url} alt={alt(i + 2)} onClick={() => onImageClick(media, i + 2)} className="aspect-square" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── 6+ images: two top + bottom row of 3, last tile shows "+N" overflow ──
+  const VISIBLE = 5;
+  const overflow = count - VISIBLE;
+  return (
+    <div className={`flex flex-col ${GAP} rounded-xl overflow-hidden`}>
+      <div className={`grid grid-cols-2 ${GAP}`}>
+        {media.slice(0, 2).map((url, i) => (
+          <MediaTile key={i} url={url} alt={alt(i)} onClick={() => onImageClick(media, i)} className="aspect-[4/3]" />
+        ))}
+      </div>
+      <div className={`grid grid-cols-3 ${GAP}`}>
+        {media.slice(2, VISIBLE).map((url, i) => (
+          <MediaTile
+            key={i}
+            url={url}
+            alt={alt(i + 2)}
+            onClick={() => onImageClick(media, i + 2)}
+            className="aspect-square"
+            overflowCount={i === VISIBLE - 3 ? overflow : undefined}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Single Post Card ─────────────────────────────────────────────────────────
+
+function GalleryPostCard({
+  post,
+  onImageClick,
+}: {
+  post: GalleryPost;
+  onImageClick: (images: string[], index: number) => void;
+}) {
+  const hasMedia = post.images && post.images.length > 0;
+  const formattedDate = formatPostDate(post.createdAt);
+
+  return (
+    <article className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_4px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_16px_rgba(0,0,0,0.10)] transition-shadow duration-200 p-5 sm:p-6">
+      {/* Timestamp */}
+      {formattedDate && (
+        <time
+          dateTime={post.createdAt}
+          className="block text-[11.5px] font-medium text-slate-400 mb-3 tracking-wide"
+        >
+          {formattedDate}
+        </time>
+      )}
+
+      {/* Description / Caption */}
+      {post.caption && (
+        <div className="mb-4">
+          <p className="text-[14px] sm:text-[14.5px] text-slate-700 leading-relaxed whitespace-pre-wrap break-words font-normal">
+            {post.caption}
+          </p>
+        </div>
+      )}
+
+      {/* Media */}
+      {hasMedia && (
+        <MediaGrid
+          media={post.images}
+          caption={post.caption}
+          onImageClick={onImageClick}
+        />
+      )}
+    </article>
+  );
+}
+
+// ─── Skeleton Post Card ───────────────────────────────────────────────────────
+
+function GalleryPostSkeleton({ hasMedia }: { hasMedia?: boolean }) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 animate-pulse">
+      {/* Timestamp skeleton */}
+      <div className="h-3 w-32 bg-slate-200 rounded-full mb-4" />
+      {/* Description skeleton */}
+      <div className="space-y-2 mb-5">
+        <div className="h-3.5 bg-slate-200 rounded-full w-full" />
+        <div className="h-3.5 bg-slate-200 rounded-full w-[90%]" />
+        <div className="h-3.5 bg-slate-200 rounded-full w-[75%]" />
+        <div className="h-3.5 bg-slate-200 rounded-full w-[60%]" />
+      </div>
+      {/* Media skeleton */}
+      {hasMedia && (
+        <div className="aspect-[4/3] sm:aspect-[3/2] max-h-[500px] w-full rounded-xl bg-slate-200" />
+      )}
+    </div>
+  );
+}
+
+// ─── Gallery Section ──────────────────────────────────────────────────────────
+
 function GallerySection({
   ngoId,
-  setZoomedImage,
+  setLightbox,
 }: {
   ngoId: string;
-  setZoomedImage: (src: string) => void;
+  setLightbox: (lb: { images: string[]; index: number }) => void;
 }) {
   const [posts, setPosts] = useState<GalleryPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +303,7 @@ function GallerySection({
         const data = await apiFetch<GalleryPost[]>(`/api/ngo/${ngoId}/gallery`);
         setPosts(data);
       } catch {
-        // gallery endpoint fallback
+        // gallery endpoint fallback — silently fail
       } finally {
         setLoading(false);
       }
@@ -77,53 +311,59 @@ function GallerySection({
     load();
   }, [ngoId]);
 
+  // ── Loading State ──
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-40">
-        <div className="h-6 w-6 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+      <div className="space-y-5 pb-6 max-w-2xl mx-auto">
+        <GalleryPostSkeleton hasMedia />
+        <GalleryPostSkeleton />
+        <GalleryPostSkeleton hasMedia />
       </div>
     );
   }
 
-  const allImages = posts.flatMap((post) => 
-    (post.images || []).map((imgUrl) => ({
-      id: post.id,
-      caption: post.caption,
-      url: imgUrl,
-    }))
+  // ── Empty State ──
+  if (posts.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 px-4 text-center select-none">
+        <div className="w-20 h-20 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center mb-5">
+          <svg
+            className="w-10 h-10 text-emerald-400"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="3" ry="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 9l4-4 4 4 4-4 4 4" />
+            <circle cx="8.5" cy="13.5" r="1.5" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 15l-5-5L7 21" />
+          </svg>
+        </div>
+        <h3 className="text-sm font-bold text-slate-800 mb-1.5">No updates shared yet</h3>
+        <p className="text-[13px] text-slate-400 max-w-[280px] leading-relaxed">
+          This NGO hasn&apos;t published any gallery updates yet. Check back later for photos and stories from their work.
+        </p>
+      </div>
+    );
+  }
+
+  // Sort newest first
+  const sortedPosts = [...posts].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
-  if (allImages.length === 0) {
-    return (
-      <div className="py-10 text-center text-gray-400 font-medium text-xs">
-        <p>No gallery images uploaded yet.</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pb-6">
-      {allImages.map((img, idx) => (
-        <div
-          key={`${img.id}-${idx}`}
-          className="relative aspect-square overflow-hidden rounded-xl border border-gray-100 group cursor-zoom-in bg-gray-50 shadow-2xs"
-          onClick={() => setZoomedImage(img.url)}
-        >
-          <img
-            src={img.url}
-            alt={img.caption || "Gallery image"}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
-          {img.caption && (
-            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-2.5">
-              <p className="text-white text-xs font-medium line-clamp-2">{img.caption}</p>
-            </div>
-          )}
-        </div>
+    <div className="space-y-5 pb-6 max-w-2xl mx-auto">
+      {sortedPosts.map((post) => (
+        <GalleryPostCard key={post.id} post={post} onImageClick={(imgs, idx) => setLightbox({ images: imgs, index: idx })} />
       ))}
     </div>
   );
 }
+
+// ─── Cover Image ──────────────────────────────────────────────────────────────
 
 function CoverImage({ src, alt }: { src: string; alt: string }) {
   const [error, setError] = useState(false);
@@ -136,11 +376,14 @@ function CoverImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
+// ─── Main Export ──────────────────────────────────────────────────────────────
+
 export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
   const style = CATEGORY_STYLES[ngo.category] ?? CATEGORY_STYLES.Others;
   const Icon = style.icon;
-  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
   const [activeTab, setActiveTab] = useState<"about" | "gallery">("about");
+
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -158,7 +401,7 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
     <div className="w-full min-h-screen bg-[#f8f9fa] pb-12 font-sans text-slate-800 animate-in fade-in duration-200">
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5">
 
-        {/* Breadcrumbs matching mockup */}
+        {/* Breadcrumbs */}
         <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 mb-3.5 select-none">
           <button onClick={onBack} className="hover:text-emerald-700 transition-colors cursor-pointer flex items-center gap-1">
             <span>Home</span>
@@ -171,17 +414,17 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
           <span className="text-slate-600 font-semibold truncate max-w-[280px]">{ngo.name}</span>
         </div>
 
-        {/* Outer Card - Compact max-w-6xl */}
+        {/* Outer Card */}
         <div className="w-full bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
 
-          {/* Cover Banner separated by horizontal line */}
+          {/* Cover Banner */}
           <div className="relative h-[210px] sm:h-[240px] w-full bg-[#E5E9E2] border-b border-slate-200">
             <CoverImage src={ngo.coverImage} alt={`${ngo.name} cover`} />
           </div>
 
           {/* Header Block with Logo & Profile Info */}
           <div className="px-6 sm:px-8 pb-0">
-            {/* Circular Overlapping Logo Avatar - Centered directly on the line */}
+            {/* Logo Avatar */}
             <div className="relative -mt-[50px] mb-3.5 z-10">
               <div className="h-[100px] w-[100px] rounded-full border-[4px] border-white shadow-md flex items-center justify-center bg-white overflow-hidden shrink-0">
                 {ngo.logoUrl ? (
@@ -213,7 +456,7 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
                 </div>
               </div>
 
-              {/* Action Buttons with White - Dark Green Theme */}
+              {/* Action Buttons */}
               <div className="flex items-center gap-2.5 shrink-0 pt-1 md:pt-0">
                 {ngo.website && (
                   <a
@@ -231,9 +474,9 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
               </div>
             </div>
 
-            {/* Tabs Header - Only About & Gallery */}
+            {/* Tabs Header */}
             <div className="flex items-center gap-7 border-b border-slate-100">
-              <button 
+              <button
                 className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
                   activeTab === 'about' ? 'border-[#15803d] text-[#15803d]' : 'border-transparent text-slate-500 hover:text-slate-700'
                 }`}
@@ -241,7 +484,7 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
               >
                 About
               </button>
-              <button 
+              <button
                 className={`pb-3 text-sm font-bold border-b-2 transition-colors cursor-pointer ${
                   activeTab === 'gallery' ? 'border-[#15803d] text-[#15803d]' : 'border-transparent text-slate-500 hover:text-slate-700'
                 }`}
@@ -256,7 +499,7 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
           <div className="p-6 sm:p-8 bg-white">
             {activeTab === 'about' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10">
-                
+
                 {/* Left Column: About, Vision, Mission, Focus Areas */}
                 <div className="lg:col-span-7 space-y-6">
                   {/* About Text */}
@@ -300,8 +543,8 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
                     </div>
                     <div className="flex flex-wrap gap-2 pl-7">
                       {focusAreas.map((area, idx) => (
-                        <span 
-                          key={idx} 
+                        <span
+                          key={idx}
                           className="px-3 py-1 bg-emerald-50/70 border border-emerald-100 text-emerald-800 rounded-lg text-xs font-medium"
                         >
                           {area}
@@ -315,7 +558,7 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
                 <div className="lg:col-span-5">
                   <div className="bg-[#fafafa]/90 border border-slate-200/60 rounded-xl p-5 sm:p-6 shadow-2xs">
                     <h3 className="text-sm font-bold text-slate-900 mb-4">Organization Details</h3>
-                    
+
                     <div className="space-y-3.5 text-xs sm:text-[13px]">
                       {/* Established */}
                       <div className="flex items-center justify-between gap-3">
@@ -370,7 +613,7 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
                           <Globe className="h-4 w-4 text-slate-400 shrink-0" />
                           <span>Social Links</span>
                         </div>
-                        
+
                         <div className="flex items-center gap-2.5">
                           <SocialIconList socials={ngo} size="sm" />
                         </div>
@@ -383,32 +626,117 @@ export default function NGODetailView({ ngo, onBack }: NGODetailViewProps) {
             )}
 
             {activeTab === 'gallery' && (
-              <GallerySection ngoId={ngo.id} setZoomedImage={setZoomedImage} />
+              <GallerySection ngoId={ngo.id} setLightbox={setLightbox} />
             )}
           </div>
 
         </div>
       </div>
 
-      {/* Lightbox Modal */}
-      {zoomedImage && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs animate-in fade-in duration-200" 
-          onClick={() => setZoomedImage(null)}
+      {/* Lightbox Carousel */}
+      {lightbox && (
+        <LightboxCarousel
+          images={lightbox.images}
+          index={lightbox.index}
+          onClose={() => setLightbox(null)}
+          onNavigate={(i) => setLightbox(lb => lb ? { ...lb, index: i } : lb)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── Lightbox Carousel ────────────────────────────────────────────────────────
+
+function LightboxCarousel({
+  images,
+  index,
+  onClose,
+  onNavigate,
+}: {
+  images: string[];
+  index: number;
+  onClose: () => void;
+  onNavigate: (i: number) => void;
+}) {
+  const total = images.length;
+  const hasPrev = index > 0;
+  const hasNext = index < total - 1;
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight" && hasNext) onNavigate(index + 1);
+      else if (e.key === "ArrowLeft" && hasPrev) onNavigate(index - 1);
+      else if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [index, hasPrev, hasNext, onNavigate, onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={onClose}
+    >
+      {/* Counter */}
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/40 text-white text-sm font-semibold select-none z-50">
+        {index + 1} / {total}
+      </div>
+
+      {/* Close */}
+      <button
+        onClick={onClose}
+        className="absolute top-4 right-4 h-9 w-9 text-white bg-black/40 hover:bg-black/60 flex items-center justify-center rounded-full transition cursor-pointer z-50 shadow-md"
+        aria-label="Close image viewer"
+      >
+        <X className="h-5 w-5" />
+      </button>
+
+      {/* Prev arrow */}
+      {hasPrev && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onNavigate(index - 1); }}
+          className="absolute left-4 sm:left-6 h-11 w-11 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/65 text-white transition cursor-pointer z-50 shadow-md"
+          aria-label="Previous image"
         >
-          <div className="relative max-w-5xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+          <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+      )}
+
+      {/* Image */}
+      <div className="relative max-w-5xl w-full px-16 sm:px-20" onClick={(e) => e.stopPropagation()}>
+        <img
+          key={index}
+          src={images[index]}
+          alt={`Image ${index + 1} of ${total}`}
+          className="max-w-full max-h-[85vh] mx-auto block rounded-2xl object-contain shadow-2xl border border-white/10 animate-in fade-in duration-150"
+        />
+      </div>
+
+      {/* Next arrow */}
+      {hasNext && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onNavigate(index + 1); }}
+          className="absolute right-4 sm:right-6 h-11 w-11 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/65 text-white transition cursor-pointer z-50 shadow-md"
+          aria-label="Next image"
+        >
+          <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+        </button>
+      )}
+
+      {/* Dot indicators */}
+      {total > 1 && (
+        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-50">
+          {images.map((_, i) => (
             <button
-              onClick={() => setZoomedImage(null)}
-              className="absolute top-4 right-4 h-9 w-9 text-white bg-black/40 hover:bg-black/60 flex items-center justify-center rounded-full transition cursor-pointer z-50 shadow-md"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <img
-              src={zoomedImage}
-              alt="Zoomed asset"
-              className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl border border-white/10"
+              key={i}
+              onClick={(e) => { e.stopPropagation(); onNavigate(i); }}
+              className={`rounded-full transition-all cursor-pointer ${
+                i === index ? "w-5 h-2 bg-white" : "w-2 h-2 bg-white/40 hover:bg-white/70"
+              }`}
+              aria-label={`Go to image ${i + 1}`}
             />
-          </div>
+          ))}
         </div>
       )}
     </div>

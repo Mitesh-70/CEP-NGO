@@ -81,7 +81,7 @@ export default function ContactSection() {
                   </div>
                   <div>
                     <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Phone</h4>
-                    <p className="text-sm font-semibold text-slate-700">+91 98765 43210</p>
+                    <p className="text-sm font-semibold text-slate-700">+91 82628 36148</p>
                   </div>
                 </div>
 

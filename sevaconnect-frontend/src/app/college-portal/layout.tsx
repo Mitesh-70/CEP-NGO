@@ -8,8 +8,8 @@ import { CollegePortalContext } from "./_shared/CollegePortalContext";
 import { formatRelativeTime, eraseCookie } from "./_shared/utils";
 import {
   LayoutDashboard, User, FileText, Folder, MessageSquare, ChevronDown,
-  ChevronRight, LogOut, Home, Menu, Bell, Search, GraduationCap, Heart,
-  PanelLeftClose, PanelLeftOpen, Settings
+  ChevronLeft, ChevronRight, LogOut, Home, Menu, Bell, Search, GraduationCap, Heart,
+  Settings
 } from "lucide-react";
 
 const menuItems = [
@@ -164,15 +164,25 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
         <aside
           className={`${sidebarRetracted ? "w-[80px]" : "w-[260px]"} bg-[#F0F7FF] flex flex-col justify-between p-5 transition-all duration-300 ease-in-out shrink-0 relative`}
         >
+          {/* Toggle Button in top section on boundary between sidebar and main screen */}
+          <button
+            onClick={() => setSidebarRetracted(!sidebarRetracted)}
+            className="absolute -right-4 top-7 z-30 h-8 w-8 rounded-full bg-white border border-slate-200/90 shadow-md hover:shadow-lg flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-slate-50 transition-all duration-200 hover:scale-110 cursor-pointer focus:outline-none"
+            title={sidebarRetracted ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {sidebarRetracted ? (
+              <ChevronRight className="h-4.5 w-4.5 stroke-[2.2]" />
+            ) : (
+              <ChevronLeft className="h-4.5 w-4.5 stroke-[2.2]" />
+            )}
+          </button>
+
           <div className="flex flex-col relative z-10">
             {sidebarRetracted ? (
-              <div className="flex flex-col items-center select-none space-y-4">
+              <div className="flex flex-col items-center select-none">
                 <Link href="/" className="h-10 w-10 flex items-center justify-center overflow-hidden shrink-0">
                   <img src="/images-website/logo.png" alt="SevaSaarthi Logo" className="w-full h-full object-contain" />
                 </Link>
-                <button onClick={() => setSidebarRetracted(false)} className="p-1.5 rounded-lg text-blue-700 hover:bg-blue-100 transition cursor-pointer" title="Expand sidebar">
-                  <PanelLeftOpen className="h-5.5 w-5.5" />
-                </button>
               </div>
             ) : (
               <div className="flex items-center justify-between w-full select-none">
@@ -184,9 +194,6 @@ export default function CollegePortalLayout({ children }: { children: React.Reac
                     <span className="text-2xl font-bold tracking-tight block text-blue-700">Seva<span className="text-gray-900">Saarthi</span></span>
                   </div>
                 </Link>
-                <button onClick={() => setSidebarRetracted(true)} className="p-1.5 rounded-lg text-blue-700 hover:bg-blue-100 transition cursor-pointer" title="Collapse sidebar">
-                  <PanelLeftClose className="h-5.5 w-5.5" />
-                </button>
               </div>
             )}
 

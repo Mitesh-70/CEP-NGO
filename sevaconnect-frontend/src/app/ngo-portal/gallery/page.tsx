@@ -235,14 +235,16 @@ export default function GalleryPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in duration-200 flex-grow">
-      <div className="lg:col-span-8 space-y-6">
-        <div>
-          <h2 className="text-3xl font-extrabold text-gray-900">Gallery</h2>
-          <p className="text-base text-gray-500 mt-1 font-semibold">
-            Share your stories, achievements and impact with the community.
-          </p>
-        </div>
+    <div className="space-y-6 animate-in fade-in duration-200 flex-grow">
+      <div>
+        <h2 className="text-3xl font-extrabold text-gray-900">Gallery</h2>
+        <p className="text-base text-gray-500 mt-1 font-semibold">
+          Share your stories, achievements and impact with the community.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-8 space-y-6">
 
         <div className="flex items-center justify-between bg-white border border-slate-100 p-4 rounded-2xl shadow-xs">
           <div className="flex items-center gap-2">
@@ -463,6 +465,7 @@ export default function GalleryPage() {
             </svg>
           </div>
         </div>
+      </div>
       </div>
 
       {zoomedViewer && (() => {

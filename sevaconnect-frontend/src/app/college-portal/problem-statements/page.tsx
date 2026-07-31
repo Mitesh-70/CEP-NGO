@@ -410,10 +410,10 @@ Phone: ${phone}`;
       ) : activeTab === "Available" ? (
         <div className="flex flex-col gap-6">
           {/* Filters - Capsule Styled */}
-          <div className="flex flex-wrap items-center gap-3 mb-6">
+          <div className="flex items-center gap-3 mb-6 w-full overflow-x-auto pb-2 -mb-2">
             
             {/* Search Capsule */}
-            <div className="relative flex-1 min-w-[250px] max-w-[500px]">
+            <div className="relative flex-[1.5] min-w-[200px] shrink-0">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
                 type="text"
@@ -426,6 +426,7 @@ Phone: ${phone}`;
             
             {/* Sort Capsule */}
             <CustomDropdown 
+              className="flex-1 min-w-[130px]"
               value={sortBy} 
               onChange={val => setSortBy(val)} 
               options={[
@@ -436,6 +437,7 @@ Phone: ${phone}`;
 
             {/* Category Capsule */}
             <CustomDropdown 
+              className="flex-1 min-w-[140px]"
               value={selectedCategories[0] || ""} 
               onChange={val => { setSelectedCategories(val ? [val] : []); setAvailablePage(1); }} 
               options={[
@@ -447,6 +449,7 @@ Phone: ${phone}`;
 
             {/* Location Capsule */}
             <CustomDropdown 
+              className="flex-1 min-w-[130px]"
               value={selectedLocations[0] || ""} 
               onChange={val => { setSelectedLocations(val ? [val] : []); setAvailablePage(1); }} 
               options={[
@@ -458,6 +461,7 @@ Phone: ${phone}`;
 
             {/* Duration Capsule */}
             <CustomDropdown 
+              className="flex-1 min-w-[130px]"
               value={selectedDurations[0] || ""} 
               onChange={val => { setSelectedDurations(val ? [val] : []); setAvailablePage(1); }} 
               options={[
@@ -469,6 +473,7 @@ Phone: ${phone}`;
 
             {/* Student Ranges Capsule */}
             <CustomDropdown 
+              className="flex-1 min-w-[140px]"
               value={selectedStudentRanges[0] || ""} 
               onChange={val => { setSelectedStudentRanges(val ? [val] : []); setAvailablePage(1); }} 
               options={[

@@ -11,7 +11,7 @@ import {
   BadgeCheck,
   Building2,
   ChevronDown,
-  Bookmark,
+  Pin,
   Clock,
   Users,
 } from "lucide-react";
@@ -139,10 +139,14 @@ const CATEGORIES = [
 function NgoCard({
   ngo,
   index,
+  isPinned,
+  onTogglePin,
   onClick,
 }: {
   ngo: NgoPublic;
   index: number;
+  isPinned: boolean;
+  onTogglePin: (id: string) => void;
   onClick: () => void;
 }) {
   const catStyle = categoryStyles[ngo.category] || "bg-gray-50 text-gray-600 border-gray-200";
@@ -154,9 +158,11 @@ function NgoCard({
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay: index * 0.04 }}
+      transition={{ duration: 0.3, delay: Math.min(index * 0.04, 0.5) }}
       onClick={onClick}
-      className="flex flex-col rounded-2xl border border-gray-100 bg-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer overflow-hidden"
+      className={`flex flex-col rounded-2xl border bg-white hover:-translate-y-0.5 transition-all duration-200 cursor-pointer overflow-hidden ${
+        isPinned ? "border-green-400 ring-1 ring-green-400 shadow-[0_0_15px_rgba(34,197,94,0.3)] hover:shadow-[0_0_20px_rgba(34,197,94,0.4)]" : "border-gray-100 shadow-sm hover:shadow-md"
+      }`}
     >
       <div className={`relative h-32 w-full overflow-hidden flex items-center justify-center bg-gradient-to-br ${catBg}`}>
         {displayImage && !imgErr ? (
@@ -164,9 +170,30 @@ function NgoCard({
         ) : (
           <Building2 className="h-12 w-12 text-white/90" />
         )}
-        <button onClick={(e) => { e.stopPropagation(); /* toggle bookmark for NGOs */ }} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 shadow-sm hover:bg-white transition-colors cursor-pointer">
-          <Bookmark className="h-4 w-4 text-gray-600" />
+        {/* Pin toggle button */}
+        <button
+          onClick={(e) => { e.stopPropagation(); onTogglePin(ngo.id); }}
+          title={isPinned ? "Unpin NGO" : "Pin NGO to top"}
+          className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg shadow-sm transition-all duration-200 cursor-pointer ${
+            isPinned
+              ? "bg-[#15803D] hover:bg-[#166534]"
+              : "bg-white/90 hover:bg-white"
+          }`}
+        >
+          <Pin
+            className={`h-4 w-4 transition-transform duration-200 ${
+              isPinned
+                ? "text-white fill-white -rotate-45"
+                : "text-gray-500 hover:text-[#15803D] -rotate-45"
+            }`}
+          />
         </button>
+        {/* Pinned badge */}
+        {isPinned && (
+          <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-[#15803D] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
+            <Pin className="h-2.5 w-2.5 fill-white -rotate-45" /> Pinned
+          </span>
+        )}
       </div>
 
       <div className="p-4 flex flex-col flex-1">
@@ -175,7 +202,7 @@ function NgoCard({
             {ngo.category || "NGO"}
           </span>
         </div>
-        
+
         <h3 className="text-[15px] font-bold text-gray-900 leading-snug line-clamp-2 mb-2">{ngo.name}</h3>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mb-3">
@@ -190,9 +217,9 @@ function NgoCard({
             </span>
           )}
           {ngo.estYear && (
-             <span className="flex items-center gap-1">
-               <Clock className="h-3.5 w-3.5" /> Est. {ngo.estYear}
-             </span>
+            <span className="flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" /> Est. {ngo.estYear}
+            </span>
           )}
         </div>
 
@@ -201,7 +228,6 @@ function NgoCard({
         </p>
 
         <div className="mt-auto pt-3 border-t border-gray-100">
-          {/* Social icons row */}
           {(ngo.facebook || ngo.instagram || ngo.linkedin || ngo.twitter || ngo.youtube) && (
             <div className="mb-3">
               <SocialIconList socials={ngo} size="sm" />
@@ -226,11 +252,39 @@ function NgoCard({
 
 // ── Page ───────────────────────────────────────────────────────────────────
 
+const LS_KEY = "pinnedNgoIds";
+
 export default function NGOsPage() {
   const [ngoList, setNgoList] = useState<NgoPublic[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  
+
+  // ── Pin state (persisted in localStorage) ──────────────────────────────
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const stored = localStorage.getItem(LS_KEY);
+      return stored ? new Set<string>(JSON.parse(stored)) : new Set<string>();
+    } catch {
+      return new Set<string>();
+    }
+  });
+
+  const togglePin = (id: string) => {
+    setPinnedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify([...next]));
+      } catch { /* storage unavailable */ }
+      return next;
+    });
+  };
+
   // Sidebar filters state
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [locationOpen, setLocationOpen] = useState(true);
@@ -291,8 +345,9 @@ export default function NGOsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Filtered + pinned-first sort
   const filteredNGOs = useMemo(() => {
-    return ngoList.filter((ngo) => {
+    const matched = ngoList.filter((ngo) => {
       const matchesSearch =
         ngo.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         ngo.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -307,7 +362,21 @@ export default function NGOsPage() {
 
       return matchesSearch && matchesCategory && matchesLocation;
     });
-  }, [searchQuery, selectedCategories, selectedLocations, ngoList]);
+
+    // Pinned NGOs always float to the top
+    matched.sort((a, b) => {
+      const aPinned = pinnedIds.has(a.id) ? 0 : 1;
+      const bPinned = pinnedIds.has(b.id) ? 0 : 1;
+      return aPinned - bPinned;
+    });
+
+    return matched;
+  }, [searchQuery, selectedCategories, selectedLocations, ngoList, pinnedIds]);
+
+  const pinnedCount = useMemo(
+    () => filteredNGOs.filter((n) => pinnedIds.has(n.id)).length,
+    [filteredNGOs, pinnedIds]
+  );
 
   return (
     <div className="min-h-screen bg-white">
@@ -455,15 +524,18 @@ export default function NGOsPage() {
                     Showing {filteredNGOs.length} of {ngoList.length} NGO
                     {ngoList.length !== 1 ? "s" : ""}
                   </p>
+
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                     {filteredNGOs.map((ngo, index) => (
-                      <NgoCard
-                        key={ngo.id}
-                        ngo={ngo}
-                        index={index}
-                        onClick={() => handleSelectNGO(ngo)}
-                      />
-                    ))}
+                        <NgoCard
+                          key={ngo.id}
+                          ngo={ngo}
+                          index={index}
+                          isPinned={pinnedIds.has(ngo.id)}
+                          onTogglePin={togglePin}
+                          onClick={() => handleSelectNGO(ngo)}
+                        />
+                      ))}
                   </div>
                 </>
               )}

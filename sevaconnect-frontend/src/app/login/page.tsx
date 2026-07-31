@@ -174,8 +174,8 @@ export default function LoginPage() {
 
         .login-input {
           width: 100%;
-          background: rgba(255, 255, 255, 0.62);
-          border: 1.5px solid rgba(255,255,255,0.75);
+          background: rgba(255, 255, 255, 0.9);
+          border: 1.5px solid rgba(0, 0, 0, 0.08);
           border-radius: 9999px;
           padding: 15px 26px;
           font-size: 15px;
@@ -187,7 +187,7 @@ export default function LoginPage() {
           box-sizing: border-box;
           backdrop-filter: blur(10px);
           -webkit-backdrop-filter: blur(10px);
-          box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+          box-shadow: 0 2px 12px rgba(0,0,0,0.06);
         }
 
         .login-input::placeholder {
@@ -332,7 +332,7 @@ export default function LoginPage() {
       <div className="login-page-root">
         {/* Full-screen nature background */}
         <img
-          src="/images-website/login_bg_nature_svg.svg"
+          src="/images-website/login_bg_nature.png"
           alt=""
           className="login-bg"
         />
@@ -372,7 +372,7 @@ export default function LoginPage() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="college@sevasaarthi.org"
+                  placeholder=""
                 />
               </div>
 

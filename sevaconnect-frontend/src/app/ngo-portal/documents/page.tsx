@@ -42,10 +42,11 @@ export default function DocumentsPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in duration-150">
-      <div className="lg:col-span-8 space-y-4">
-        <h3 className="text-xl font-bold text-gray-900">Uploaded Verification Documents</h3>
-        {loading ? (
+    <div className="space-y-4 animate-in fade-in duration-150 flex-grow">
+      <h3 className="text-xl font-bold text-gray-900">Uploaded Verification Documents</h3>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-8 space-y-4">
+          {loading ? (
           <div className="flex flex-col items-center justify-center min-h-[400px]">
             <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
           </div>
@@ -136,6 +137,7 @@ export default function DocumentsPage() {
           <p className="text-xs text-gray-400 mt-1 font-semibold">Supports PDF, DOC, DOCX up to 10MB</p>
         </div>
       </div>
+    </div>
     </div>
   );
 }
