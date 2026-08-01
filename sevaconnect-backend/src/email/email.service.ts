@@ -254,5 +254,92 @@ export class EmailService {
       return { success: false, error: err.message };
     }
   }
-}
 
+  async sendPasswordResetEmail(params: {
+    to: string;
+    otp: string;
+  }): Promise<{ success: boolean; error?: string }> {
+    const subject = `Your SevaSaarthi Password Reset OTP`;
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Password Reset Request</h2>
+        <p>Hello,</p>
+        <p>We received a request to reset your password for SevaSaarthi.</p>
+        <p>Your One-Time Password (OTP) is:</p>
+        <div style="background-color: #f4f4f4; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 5px; margin: 20px 0;">
+          ${params.otp}
+        </div>
+        <p>This OTP is valid for 10 minutes. If you did not request a password reset, please ignore this email.</p>
+        <p>Best regards,<br>The SevaSaarthi Team</p>
+      </div>
+    `;
+
+    this.logger.log(`[EmailService] Attempting to send password reset email to: ${params.to}`);
+
+    try {
+      let brevoError: any = null;
+
+      if (this.brevoApiKey && this.senderEmail) {
+        try {
+          const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+              'api-key': this.brevoApiKey,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              sender: { 
+                name: "SevaConnect Platform", 
+                email: this.senderEmail
+              },
+              to: [
+                { email: params.to }
+              ],
+              subject,
+              htmlContent: html
+            })
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || 'Unknown Brevo error');
+          }
+
+          this.logger.log(`[EmailService] Email successfully sent via Brevo API to ${params.to}`);
+          return { success: true };
+        } catch (err: any) {
+          this.logger.warn(`[EmailService] Failed to send email via Brevo, falling back to Resend: ${err.message}`);
+          brevoError = err;
+        }
+      }
+
+      if (this.resendClient) {
+        const { data, error } = await this.resendClient.emails.send({
+          from: `SevaConnect <${this.senderEmail || 'onboarding@resend.dev'}>`,
+          to: params.to,
+          subject,
+          html,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        this.logger.log(`[EmailService] Email successfully sent via Resend API to ${params.to}`);
+        return { success: true };
+      } else {
+        if (brevoError) {
+          return { success: false, error: 'Brevo failed and no Resend key configured. Brevo error: ' + brevoError.message };
+        }
+        this.logger.log(`[EmailService MOCK] Sending email to: ${params.to}\nSubject: ${subject}\nOTP: ${params.otp}`);
+        return { success: true };
+      }
+    } catch (err: any) {
+      this.logger.error(`[EmailService] Failed to send email to ${params.to}: ${err.message}`, err.stack);
+      return { success: false, error: err.message };
+    }
+  }
+}

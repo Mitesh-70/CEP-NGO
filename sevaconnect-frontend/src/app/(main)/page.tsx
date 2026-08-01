@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import {
   FileText,
   Users,
@@ -169,10 +167,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
-      {/* Sticky header always visible */}
-      <Header />
-
+    <>
       {/* Detail view replaces home content when a project is selected */}
       {selectedProject ? (
         <ProblemStatementDetailView
@@ -351,7 +346,6 @@ export default function Home() {
           </section>
         </main>
       )}
-      <Footer />
-    </div>
+    </>
   );
 }

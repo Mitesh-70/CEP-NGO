@@ -75,6 +75,16 @@ export class AdminController {
     return this.adminService.listColleges(status, search, Number(page || 1), Number(limit || 10));
   }
 
+  @Get('college/export')
+  async exportColleges(@Query('format') format: 'csv' | 'xlsx', @Res() res: Response) {
+    const buffer = await this.adminService.exportColleges(format);
+    const contentType = format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const ext = format;
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename=colleges-export.${ext}`);
+    res.send(buffer);
+  }
+
   @Get('college/:id')
   getCollegeDetail(@Param('id') id: string) {
     return this.adminService.getCollegeDetail(id);
@@ -109,6 +119,16 @@ export class AdminController {
     @Query('limit') limit?: string,
   ) {
     return this.adminService.listProblemStatements(status, search, Number(page || 1), Number(limit || 10));
+  }
+
+  @Get('problem-statements/export')
+  async exportProblemStatements(@Query('format') format: 'csv' | 'xlsx', @Query('status') status: ApprovalStatus | undefined, @Res() res: Response) {
+    const buffer = await this.adminService.exportProblemStatements(format, status);
+    const contentType = format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const ext = format;
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename=problem-statements-export.${ext}`);
+    res.send(buffer);
   }
 
   @Get('problem-statements/:id')
@@ -216,6 +236,14 @@ export class AdminController {
     @Query('limit') limit?: string,
   ) {
     return this.adminService.listDocuments(status, Number(page || 1), Number(limit || 10));
+  }
+
+  @Get('document/export-active')
+  async exportActiveDocuments(@Res() res: Response) {
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename=active-documents.zip');
+    const archive = await this.adminService.exportActiveDocuments();
+    archive.pipe(res);
   }
 
   @Patch('document/:id/approve')

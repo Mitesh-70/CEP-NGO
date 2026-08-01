@@ -3,8 +3,6 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Search, MapPin, ChevronDown, Building2, BadgeCheck, GraduationCap } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import type { CollegePublic } from "@/lib/api";
 import { SocialIconList } from "@/components/SocialIcons";
 
@@ -87,9 +85,7 @@ export default function CollegesPage() {
   }, [searchQuery, collegeList]);
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
-
+    <>
       {/* Page header */}
       <section className="border-b border-gray-100 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-10 px-8 py-10">
@@ -221,7 +217,6 @@ export default function CollegesPage() {
           )}
         </div>
       </div>
-      <Footer />
-    </div>
+    </>
   );
 }

@@ -185,7 +185,8 @@ export class ChatService {
             const existing = await this.prisma.application.findFirst({
               where: {
                 collegeId: senderUser.college.id,
-                problemStatementId: ps.id
+                problemStatementId: ps.id,
+                status: { notIn: ['COMPLETED', 'WITHDRAWN'] }
               }
             });
             if (!existing) {

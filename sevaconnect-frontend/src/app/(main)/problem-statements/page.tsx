@@ -17,8 +17,6 @@ import {
   Stethoscope,
   Lock,
 } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
@@ -246,10 +244,7 @@ export default function ProblemStatementsPage() {
     });
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
-
-      {/* Inline detail view replaces the listing when a project is selected */}
+    <>
       {selectedProject ? (
         <ProblemStatementDetailView
           project={selectedProject}
@@ -284,7 +279,7 @@ export default function ProblemStatementsPage() {
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-7xl gap-8 px-8 py-5">        
+      <div className="mx-auto flex w-full max-w-7xl gap-8 px-8 py-5">
         {/* Sidebar filters */}
         <aside className="w-64 shrink-0">
           <div className="flex items-center justify-between mb-8">
@@ -524,7 +519,6 @@ export default function ProblemStatementsPage() {
       </div>
         </>
       )}
-      <Footer />
-    </div>
+    </>
   );
 }

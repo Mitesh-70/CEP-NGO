@@ -7,7 +7,9 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import ms, { StringValue } from 'ms';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../email/email.service';
 import { RegisterDto } from './dto/register.dto';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/forgot-password.dto';
 import { EncryptionService } from './encryption.service';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private encryptionService: EncryptionService,
+    private emailService: EmailService,
   ) {}
 
   // ── Validate credentials ──────────────────────────────────────────────
@@ -290,5 +293,64 @@ export class AuthService {
       },
     });
     return { success: true, message: 'Password updated successfully.' };
+  }
+
+  // ── Forgot Password ──────────────────────────────────────────────────────
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    
+    // Always return success to prevent email enumeration
+    if (!user) {
+      return { success: true, message: 'If this email exists, an OTP has been sent.' };
+    }
+
+    // Generate 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetOtp: otp,
+        resetOtpExpiry: expiry,
+      },
+    });
+
+    await this.emailService.sendPasswordResetEmail({
+      to: user.email,
+      otp,
+    });
+
+    return { success: true, message: 'If this email exists, an OTP has been sent.' };
+  }
+
+  // ── Reset Password ───────────────────────────────────────────────────────
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    
+    if (!user) {
+      throw new UnauthorizedException('Invalid email or OTP');
+    }
+
+    if (
+      user.resetOtp !== dto.otp || 
+      !user.resetOtpExpiry || 
+      user.resetOtpExpiry < new Date()
+    ) {
+      throw new UnauthorizedException('Invalid or expired OTP');
+    }
+
+    const passwordHash = await argon2.hash(dto.newPassword);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        resetOtp: null,
+        resetOtpExpiry: null,
+      },
+    });
+
+    return { success: true, message: 'Password has been reset successfully.' };
   }
 }

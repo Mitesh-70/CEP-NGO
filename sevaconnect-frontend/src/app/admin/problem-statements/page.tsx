@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { admin } from "@/lib/api";
-import { CheckCircle2, XCircle, FileText, Search, Filter, Eye } from "lucide-react";
+import { CheckCircle2 as CheckCircle, XCircle, FileText, Search, Filter, Eye, Download } from "lucide-react";
 import CustomDropdown from "@/components/CustomDropdown";
 
 export default function AdminProblemStatementsPage() {
@@ -46,6 +46,20 @@ export default function AdminProblemStatementsPage() {
     }
   };
 
+  const handleExport = async (format: "csv" | "xlsx") => {
+    try {
+      const blob = await admin.exportProblemStatements(format, statusFilter || "ALL");
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `problem-statements-export.${format}`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert("Export failed: " + err.message);
+    }
+  };
+
   return (
     <div className="w-full">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
@@ -54,6 +68,20 @@ export default function AdminProblemStatementsPage() {
             <FileText className="h-6 w-6 text-amber-500" /> Problem Statements
           </h1>
           <p className="text-slate-500 mt-1 text-sm">Review and approve problem statements before they are published.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => handleExport("csv")}
+            className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+          >
+            <Download className="h-4 w-4" /> CSV
+          </button>
+          <button
+            onClick={() => handleExport("xlsx")}
+            className="px-4 py-2 bg-[#107C41] text-white rounded-xl text-sm font-semibold hover:bg-[#0c6132] flex items-center gap-2 cursor-pointer transition"
+          >
+            <Download className="h-4 w-4" /> Excel
+          </button>
         </div>
       </div>
 

@@ -117,4 +117,13 @@ export class StorageService {
     });
     return getSignedUrl(this.s3, command, { expiresIn: expiresInSeconds });
   }
+
+  async getDocumentStream(key: string) {
+    const command = new GetObjectCommand({ 
+      Bucket: process.env.STORAGE_BUCKET || process.env.R2_BUCKET, 
+      Key: key,
+    });
+    const response = await this.s3.send(command);
+    return response.Body as NodeJS.ReadableStream;
+  }
 }

@@ -13,8 +13,6 @@ import {
   FolderHeart,
   BadgeCheck
 } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
 
@@ -68,8 +66,7 @@ export default function BookmarksPage() {
   const bookmarkedProjects = bookmarks;
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
+    <>
 
       {selectedProject ? (
         <ProblemStatementDetailView
@@ -207,7 +204,6 @@ export default function BookmarksPage() {
           </div>
         </>
       )}
-      <Footer />
-    </div>
+    </>
   );
 }

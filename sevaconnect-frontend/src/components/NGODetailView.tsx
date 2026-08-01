@@ -70,6 +70,14 @@ function isVideo(url: string): boolean {
   return /\.(mp4|webm|ogg|mov|avi|mkv)(\?.*)?$/i.test(url);
 }
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const getOptimizedUrl = (url: string, width?: number) => {
+  if (!url || !url.includes("cloudinary.com/")) return url;
+  const transforms = width ? `w_${width},q_auto,f_auto` : `q_auto,f_auto`;
+  return url.replace("/upload/", `/upload/${transforms}/`);
+};
+
 // ─── Media Grid ───────────────────────────────────────────────────────────────
 
 // Helper: single media tile
@@ -96,9 +104,10 @@ function MediaTile({
         <video src={url} controls className="w-full h-full object-cover" preload="metadata" />
       ) : (
         <img
-          src={url}
+          src={getOptimizedUrl(url, 600)}
           alt={alt}
-          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+          loading="lazy"
+          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 bg-slate-200"
         />
       )}
       {!video && (

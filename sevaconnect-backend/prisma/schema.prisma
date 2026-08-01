@@ -47,6 +47,8 @@ model User {
   status             VerificationStatus @default(PENDING_VERIFICATION)
   mustChangePassword Boolean            @default(true)
   profileImage       String?
+  resetOtp           String?
+  resetOtpExpiry     DateTime?
   ngo                Ngo?
   college            College?
   createdAt          DateTime           @default(now())

@@ -22,8 +22,6 @@ import {
   BookMarked,
   Phone,
 } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import type { CollegePublic } from "@/lib/api";
 import { SocialIconList } from "@/components/SocialIcons";
 
@@ -101,30 +99,22 @@ export default function CollegeDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white">
-        <Header />
-        <div className="flex flex-col items-center justify-center py-40 gap-3 text-slate-400">
-          <div className="h-8 w-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm font-semibold">Loading college details…</span>
-        </div>
-        <Footer />
+      <div className="flex flex-col items-center justify-center py-40 gap-3 text-slate-400 bg-white min-h-[50vh]">
+        <div className="h-8 w-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+        <span className="text-sm font-semibold">Loading college details…</span>
       </div>
     );
   }
 
   if (error || !college) {
     return (
-      <div className="min-h-screen bg-white">
-        <Header />
-        <div className="flex flex-col items-center justify-center py-40 gap-4 text-slate-400">
-          <Building2 className="h-14 w-14 text-gray-200" />
-          <p className="font-semibold text-gray-500">{error || "College not found."}</p>
-          <button onClick={() => router.push("/colleges")}
-            className="px-5 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition">
-            Back to Colleges
-          </button>
-        </div>
-        <Footer />
+      <div className="flex flex-col items-center justify-center py-40 gap-4 text-slate-400 bg-white min-h-[50vh]">
+        <Building2 className="h-14 w-14 text-gray-200" />
+        <p className="font-semibold text-gray-500">{error || "College not found."}</p>
+        <button onClick={() => router.push("/colleges")}
+          className="px-5 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition">
+          Back to Colleges
+        </button>
       </div>
     );
   }
@@ -135,11 +125,8 @@ export default function CollegeDetailPage() {
   const focusAreas = college.focusAreas ?? [];
 
   return (
-    <div className="min-h-screen bg-[#f8f9fa] font-sans text-slate-800">
-      <Header />
-
+    <div className="bg-[#f8f9fa] font-sans text-slate-800 flex-1 w-full h-full pb-16">
       <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-16">
-
         {/* Breadcrumbs matching NGO layout */}
         <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-400 mb-3.5 select-none">
           <Link href="/" className="hover:text-blue-600 transition-colors flex items-center gap-1">
@@ -466,8 +453,6 @@ export default function CollegeDetailPage() {
 
         </div>
       </div>
-
-      <Footer />
     </div>
   );
 }

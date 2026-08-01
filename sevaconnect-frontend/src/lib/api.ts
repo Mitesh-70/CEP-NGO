@@ -138,6 +138,18 @@ export const auth = {
   logout: () =>
     apiFetch<{ success: boolean }>('/api/auth/logout', { method: 'POST' }),
 
+  forgotPassword: (email: string) =>
+    apiFetch<{ success: boolean; message: string }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (payload: { email: string; otp: string; newPassword: string }) =>
+    apiFetch<{ success: boolean; message: string }>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   me: () => apiFetch<MeResponse>('/api/auth/me'),
 
   uploadProfileImage: (file: File) => {
@@ -459,11 +471,13 @@ export const chat = {
     }
     return res;
   },
-  sendMessage: (recipientId: string, content: string, attachmentUrl?: string, attachmentName?: string, attachmentSize?: number, attachmentType?: string) =>
-    apiFetch<ChatMessageBackend>('/api/chat/messages', {
+  sendMessage: (recipientId: string, content: string, attachmentUrl?: string, attachmentName?: string, attachmentSize?: number, attachmentType?: string) => {
+    _chatConversationsCache = null;
+    return apiFetch<ChatMessageBackend>('/api/chat/messages', {
       method: 'POST',
       body: JSON.stringify({ recipientId, content, attachmentUrl, attachmentName, attachmentSize, attachmentType }),
-    }),
+    });
+  },
   uploadAttachment: (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
@@ -634,6 +648,11 @@ export const admin = {
   rejectCollege: (id: string, reason: string) => apiFetch<any>(`/api/admin/college/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
   editCollege: (id: string, payload: any) => apiFetch<any>(`/api/admin/college/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteCollege: (id: string) => apiFetch<any>(`/api/admin/college/${id}`, { method: 'DELETE' }),
+  exportColleges: async (format: 'csv' | 'xlsx') => {
+    const res = await fetch(`${BASE_URL}/api/admin/college/export?format=${format}`, { credentials: 'include' });
+    if (!res.ok) throw new Error('Export failed');
+    return res.blob();
+  },
 
   getProblemStatements: (params?: any) => {
     const q = new URLSearchParams(params || {}).toString();
@@ -644,6 +663,14 @@ export const admin = {
   rejectProblemStatement: (id: string, reason: string) => apiFetch<any>(`/api/admin/problem-statements/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
   editProblemStatement: (id: string, payload: any) => apiFetch<any>(`/api/admin/problem-statements/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteProblemStatement: (id: string) => apiFetch<any>(`/api/admin/problem-statements/${id}`, { method: 'DELETE' }),
+  exportProblemStatements: async (format: 'csv' | 'xlsx', status?: string) => {
+    const q = new URLSearchParams();
+    q.set('format', format);
+    if (status && status !== 'ALL') q.set('status', status);
+    const res = await fetch(`${BASE_URL}/api/admin/problem-statements/export?${q.toString()}`, { credentials: 'include' });
+    if (!res.ok) throw new Error('Export failed');
+    return res.blob();
+  },
 
   getPendingUpdates: (type?: string, page?: number) => {
     const q = new URLSearchParams();
@@ -678,6 +705,11 @@ export const admin = {
   },
   approveDocument: (id: string) => apiFetch<any>(`/api/admin/document/${id}/approve`, { method: 'PATCH' }),
   rejectDocument: (id: string, reason: string) => apiFetch<any>(`/api/admin/document/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  exportActiveDocuments: async () => {
+    const res = await fetch(`${BASE_URL}/api/admin/document/export-active`, { credentials: 'include' });
+    if (!res.ok) throw new Error('Export failed');
+    return res.blob();
+  },
 };
 
 export const documentApi = {

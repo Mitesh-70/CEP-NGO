@@ -221,8 +221,7 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
                   <Link
                     key={item.href}
                     href={item.href}
-                    title={sidebarRetracted ? item.label : undefined}
-                    className={`relative flex items-center rounded-xl text-[15px] font-semibold transition-all duration-150 cursor-pointer ${
+                    className={`group relative flex items-center rounded-xl text-[15px] font-semibold transition-all duration-150 cursor-pointer ${
                       sidebarRetracted ? "w-11 h-11 justify-center mx-auto" : "w-full py-3 px-4 gap-3.5"
                     } ${isActive ? "bg-[#E2F5E1] text-[#15803D]" : "text-gray-600 hover:bg-[#E8F5E9] hover:text-[#15803D]"}`}
                   >
@@ -233,6 +232,12 @@ export default function NgoPortalLayout({ children }: { children: React.ReactNod
                       )}
                     </div>
                     {!sidebarRetracted && item.label}
+                    {sidebarRetracted && (
+                      <div className="absolute left-full ml-4 px-2.5 py-1.5 bg-slate-800 text-white text-xs font-bold rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all whitespace-nowrap z-[100] shadow-md pointer-events-none">
+                        {item.label}
+                        <div className="absolute top-1/2 -left-1 -translate-y-1/2 border-[5px] border-transparent border-r-slate-800"></div>
+                      </div>
+                    )}
                   </Link>
                 );
               })}

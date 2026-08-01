@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { auth } from "@/lib/api";
@@ -11,10 +12,20 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    // Load remembered credentials if present
+    const savedEmail = localStorage.getItem("rememberedEmail");
+    const savedPassword = localStorage.getItem("rememberedPassword");
+    if (savedEmail && savedPassword) {
+      setEmail(savedEmail);
+      setPassword(savedPassword);
+      setRememberMe(true);
+    }
+
     try {
       const role = localStorage.getItem("userRole");
       if (role === "COLLEGE") router.replace("/college-portal/dashboard");
@@ -28,6 +39,13 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
+      if (rememberMe) {
+        localStorage.setItem("rememberedEmail", email.trim());
+        localStorage.setItem("rememberedPassword", password);
+      } else {
+        localStorage.removeItem("rememberedEmail");
+        localStorage.removeItem("rememberedPassword");
+      }
       const res: any = await auth.login(email.trim(), password);
       const userRole = res.user?.role || res.role;
       if (userRole === "COLLEGE" || userRole === "COLLEGE_REP") {
@@ -220,10 +238,28 @@ export default function LoginPage() {
           line-height: 1;
         }
 
-        .login-forgot {
+        .login-actions {
           display: flex;
-          justify-content: flex-end;
+          align-items: center;
+          justify-content: space-between;
           margin-top: -6px;
+        }
+
+        .login-remember {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
+          color: #5a6e60;
+          font-family: 'Inter', sans-serif;
+          cursor: pointer;
+        }
+
+        .login-remember input[type="checkbox"] {
+          accent-color: #15803D;
+          width: 15px;
+          height: 15px;
+          cursor: pointer;
         }
 
         .login-forgot a {
@@ -331,10 +367,14 @@ export default function LoginPage() {
 
       <div className="login-page-root">
         {/* Full-screen nature background */}
-        <img
+        <Image
           src="/images-website/login_bg_nature.png"
-          alt=""
+          alt="Login Background"
+          fill
+          priority
+          quality={85}
           className="login-bg"
+          sizes="100vw"
         />
 
         {/* Logo — top-left */}
@@ -400,9 +440,19 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Forgot password */}
-              <div className="login-forgot">
-                <Link href="/forgot-password">Forgot Password?</Link>
+              {/* Remember me & Forgot password */}
+              <div className="login-actions">
+                <label className="login-remember">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                  />
+                  <span>Remember me</span>
+                </label>
+                <div className="login-forgot">
+                  <Link href="/forgot-password">Forgot Password?</Link>
+                </div>
               </div>
 
               {/* Error */}

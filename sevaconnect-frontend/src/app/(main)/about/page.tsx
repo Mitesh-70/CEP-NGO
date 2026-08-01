@@ -1,6 +1,4 @@
 import { Metadata } from "next";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import HeroSection from "@/components/about/HeroSection";
 import OurValues from "@/components/about/OurValues";
 import MissionVision from "@/components/about/MissionVision";
@@ -15,19 +13,15 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between">
-      <div>
-        <Header />
-        <main className="bg-white pb-20">
-          <HeroSection />
-          <OurValues />
-          <MissionVision />
-          <ImpactMetrics />
-          <FAQSection />
-          <ContactSection />
-        </main>
-      </div>
-      <Footer />
-    </div>
+    <>
+      <main className="bg-white pb-20">
+        <HeroSection />
+        <OurValues />
+        <MissionVision />
+        <ImpactMetrics />
+        <FAQSection />
+        <ContactSection />
+      </main>
+    </>
   );
 }

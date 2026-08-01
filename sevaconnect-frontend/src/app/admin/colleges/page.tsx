@@ -25,6 +25,7 @@ import {
   Clock,
   Award,
   GraduationCap,
+  Download,
 } from "lucide-react";
 
 export default function AdminCollegesPage() {
@@ -104,6 +105,20 @@ export default function AdminCollegesPage() {
     }
   };
 
+  const handleExport = async (format: "csv" | "xlsx") => {
+    try {
+      const blob = await admin.exportColleges(format);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `colleges-export.${format}`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert("Export failed: " + err.message);
+    }
+  };
+
   return (
     <div className="w-full relative">
       {/* Header */}
@@ -115,6 +130,20 @@ export default function AdminCollegesPage() {
           <p className="text-slate-500 mt-1 text-sm">
             Review pending college registration applications and manage registered institutions.
           </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => handleExport("csv")}
+            className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+          >
+            <Download className="h-4 w-4" /> CSV
+          </button>
+          <button
+            onClick={() => handleExport("xlsx")}
+            className="px-4 py-2 bg-[#107C41] text-white rounded-xl text-sm font-semibold hover:bg-[#0c6132] flex items-center gap-2 cursor-pointer transition"
+          >
+            <Download className="h-4 w-4" /> Excel
+          </button>
         </div>
       </div>
 

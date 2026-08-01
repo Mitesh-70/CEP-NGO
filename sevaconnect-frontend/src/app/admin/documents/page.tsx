@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { admin, documentApi } from "@/lib/api";
-import { CheckCircle2, CheckCircle, XCircle, FileText, Search, Filter, Eye, Download, AlertTriangle } from "lucide-react";
+import { CheckCircle2, CheckCircle, XCircle, FileText, Search, Filter, Eye, Download, AlertTriangle, Archive } from "lucide-react";
 import CustomDropdown from "@/components/CustomDropdown";
 
 export default function AdminDocumentsPage() {
@@ -46,6 +46,20 @@ export default function AdminDocumentsPage() {
     }
   };
 
+  const handleExportActiveDocuments = async () => {
+    try {
+      const blob = await admin.exportActiveDocuments();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `active-documents.zip`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert("Export failed: " + err.message);
+    }
+  };
+
   return (
     <div className="w-full">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
@@ -54,6 +68,14 @@ export default function AdminDocumentsPage() {
             <FileText className="h-6 w-6 text-amber-500" /> Document Management
           </h1>
           <p className="text-slate-500 mt-1 text-sm">Review uploaded NGO and College documents.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExportActiveDocuments}
+            className="px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-semibold hover:bg-amber-600 flex items-center gap-2 cursor-pointer transition"
+          >
+            <Archive className="h-4 w-4" /> Export Folder (ZIP)
+          </button>
         </div>
       </div>
 

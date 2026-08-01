@@ -15,8 +15,6 @@ import {
   Clock,
   Users,
 } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 import NGODetailView from "@/components/NGODetailView";
 import type { NGO } from "@/types/ngo";
 import { SocialIconList } from "@/components/SocialIcons";
@@ -379,9 +377,7 @@ export default function NGOsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-white">
-      <Header />
-
+    <>
       {/* ── Detail view ── */}
       {selectedNGO ? (
         <NGODetailView ngo={selectedNGO} onBack={handleBack} />
@@ -421,8 +417,7 @@ export default function NGOsPage() {
             </div>
           </section>
 
-          {/* Content */}
-          <div className="mx-auto flex max-w-7xl gap-8 px-8 pb-14 pt-6">
+          <div className="mx-auto flex w-full max-w-7xl gap-8 px-8 pb-14 pt-6">
             {/* Sidebar filters */}
             <aside className="w-64 shrink-0">
               <div className="flex items-center justify-between mb-8">
@@ -543,7 +538,6 @@ export default function NGOsPage() {
           </div>
         </>
       )}
-      <Footer />
-    </div>
+    </>
   );
 }

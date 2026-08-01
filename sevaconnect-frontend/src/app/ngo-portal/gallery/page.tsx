@@ -39,6 +39,7 @@ export default function GalleryPage() {
   const [zoomedViewer, setZoomedViewer] = useState<{ images: string[], currentIndex: number, isStaged?: boolean } | null>(null);
   const [isLoading, setIsLoading] = useState(!cached);
   const [isPosting, setIsPosting] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
 
   const { backgroundUploads, addBackgroundUpload, removeBackgroundUpload } = usePortal();
@@ -180,6 +181,8 @@ export default function GalleryPage() {
   const handleDeletePost = async (id: string) => {
     if (!confirm("Are you sure you want to delete this post?")) return;
     
+    setDeletingPostId(id);
+    setActivePostMenuId(null);
     try {
       await ngo.deleteGalleryPost(id);
       setGalleryPosts(prev => prev.filter(post => post.id !== id));
@@ -187,7 +190,7 @@ export default function GalleryPage() {
       console.error("Failed to delete post:", err);
       alert("Failed to delete post.");
     } finally {
-      setActivePostMenuId(null);
+      setDeletingPostId(null);
     }
   };
 
@@ -235,7 +238,21 @@ export default function GalleryPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 flex-grow">
+    <div className="space-y-6 animate-in fade-in duration-200 flex-grow relative">
+      <style>{`
+        @keyframes loading-dots {
+          0% { content: "."; }
+          33% { content: ".."; }
+          66%, 100% { content: "..."; }
+        }
+        .animate-typing-dots::after {
+          content: ".";
+          animation: loading-dots 1.5s infinite steps(1);
+          display: inline-block;
+          width: 1em;
+          text-align: left;
+        }
+      `}</style>
       <div>
         <h2 className="text-3xl font-extrabold text-gray-900">Gallery</h2>
         <p className="text-base text-gray-500 mt-1 font-semibold">
@@ -318,7 +335,14 @@ export default function GalleryPage() {
               .filter(p => galleryFilter === "all" || p.type === galleryFilter)
               .sort((a, b) => (gallerySort === "newest" ? b.timestamp - a.timestamp : a.timestamp - b.timestamp))
               .map((post, postIndex) => (
-                <div key={post.id} className="bg-white border border-slate-100 rounded-2xl p-5 md:p-6 shadow-xs relative">
+                <div key={post.id} className="bg-white border border-slate-100 rounded-2xl p-5 md:p-6 shadow-xs relative overflow-hidden">
+                  {deletingPostId === post.id && (
+                    <div className="absolute inset-0 bg-white/70 backdrop-blur-sm z-50 flex items-center justify-center rounded-2xl">
+                      <span className="text-red-600 font-bold text-lg flex items-center">
+                        Deleting<span className="animate-typing-dots"></span>
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-3">
                       <div className="leading-snug">

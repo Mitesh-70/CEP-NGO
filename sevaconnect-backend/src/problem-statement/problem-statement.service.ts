@@ -443,12 +443,22 @@ export class ProblemStatementService {
 
   // ── Helper: format a PS row into a consistent API shape ──────────────────
   private formatPs(ps: any, ngoName: string, requestUserId?: string) {
-    let myApplicationStatus = null;
+    let myApplications: any[] = [];
     if (requestUserId && ps.applications) {
-      const myApp = ps.applications.find((app: any) => app.college?.repUserId === requestUserId);
-      if (myApp) {
-        myApplicationStatus = myApp.status;
-      }
+      myApplications = ps.applications
+        .filter((app: any) => app.college?.repUserId === requestUserId)
+        .map((app: any) => ({
+           id: app.id,
+           status: app.status,
+           createdAt: app.createdAt
+        }))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+
+    let myApplicationStatus = null;
+    if (myApplications.length > 0) {
+      const activeApp = myApplications.find((a: any) => a.status !== 'COMPLETED' && a.status !== 'WITHDRAWN');
+      myApplicationStatus = activeApp ? activeApp.status : myApplications[0].status;
     }
 
     return {
@@ -469,6 +479,7 @@ export class ProblemStatementService {
       ngo: ngoName,
       ngoRepUserId: ps.ngo?.repUserId,
       myApplicationStatus,
+      myApplications,
       extraFields: ps.extraFields || {},
     };
   }

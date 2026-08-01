@@ -4,6 +4,8 @@ import * as ExcelJS from 'exceljs';
 import { ApprovalStatus } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { EncryptionService } from '../auth/encryption.service';
+import { StorageService } from '../storage/storage.service';
+import archiver from 'archiver';
 
 @Injectable()
 export class AdminService {
@@ -13,6 +15,7 @@ export class AdminService {
     private prisma: PrismaService,
     private emailService: EmailService,
     private encryptionService: EncryptionService,
+    private storageService: StorageService,
   ) {}
 
   // ── Stats & Dashboard ────────────────────────────────────────────────
@@ -418,7 +421,121 @@ export class AdminService {
     }
   }
 
-  // Same logic can be applied to exportColleges, exportProblemStatements...
+  async exportColleges(format: 'csv' | 'xlsx') {
+    const colleges = await this.prisma.college.findMany({ where: { deletedAt: null }, include: { rep: true } });
+    
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Colleges');
+    
+    worksheet.columns = [
+      { header: 'ID', key: 'id', width: 25 },
+      { header: 'Name', key: 'name', width: 30 },
+      { header: 'Email', key: 'email', width: 30 },
+      { header: 'University', key: 'affiliatedUniversity', width: 30 },
+      { header: 'Status', key: 'status', width: 15 },
+      { header: 'Registered On', key: 'createdAt', width: 25 }
+    ];
+
+    colleges.forEach(c => {
+      worksheet.addRow({ id: c.id, name: c.name, email: c.rep.email, affiliatedUniversity: c.affiliatedUniversity, status: c.approvalStatus, createdAt: c.createdAt.toISOString() });
+    });
+
+    if (format === 'csv') {
+      const buffer = await workbook.csv.writeBuffer();
+      return buffer as unknown as Buffer;
+    } else {
+      const buffer = await workbook.xlsx.writeBuffer();
+      return buffer as unknown as Buffer;
+    }
+  }
+
+  async exportProblemStatements(format: 'csv' | 'xlsx', status?: ApprovalStatus) {
+    const where: any = { deletedAt: null };
+    if (status) where.approvalStatus = status;
+
+    const pss = await this.prisma.problemStatement.findMany({ where, include: { ngo: true } });
+    
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('ProblemStatements');
+    
+    worksheet.columns = [
+      { header: 'ID', key: 'id', width: 25 },
+      { header: 'Title', key: 'title', width: 30 },
+      { header: 'Category', key: 'category', width: 25 },
+      { header: 'NGO', key: 'ngoName', width: 30 },
+      { header: 'Status', key: 'status', width: 15 },
+      { header: 'Duration', key: 'duration', width: 15 },
+      { header: 'Location', key: 'location', width: 20 },
+      { header: 'Posted On', key: 'createdAt', width: 25 }
+    ];
+
+    pss.forEach(ps => {
+      worksheet.addRow({ 
+        id: ps.id, 
+        title: ps.title, 
+        category: ps.category, 
+        ngoName: ps.ngo.name, 
+        status: ps.approvalStatus, 
+        duration: ps.duration,
+        location: ps.location,
+        createdAt: ps.createdAt.toISOString() 
+      });
+    });
+
+    if (format === 'csv') {
+      const buffer = await workbook.csv.writeBuffer();
+      return buffer as unknown as Buffer;
+    } else {
+      const buffer = await workbook.xlsx.writeBuffer();
+      return buffer as unknown as Buffer;
+    }
+  }
+
+  async exportActiveDocuments() {
+    const documents = await this.prisma.document.findMany({ 
+      where: { verificationStatus: 'ACTIVE' },
+      include: { ngo: true, college: true }
+    });
+
+    // @ts-ignore: archiver is callable in JS but types are missing it
+    const archive = archiver('zip', {
+      zlib: { level: 9 } // Sets the compression level.
+    });
+
+    // Create a background task to append files
+    const appendFiles = async () => {
+      for (const doc of documents) {
+        try {
+          const stream = await this.storageService.getDocumentStream(doc.fileUrl);
+          
+          let prefix = 'other';
+          let orgName = 'unknown';
+          if (doc.ngoId && doc.ngo) {
+            prefix = 'ngo';
+            orgName = doc.ngo.name.replace(/[^a-zA-Z0-9]/g, '_');
+          } else if (doc.collegeId && doc.college) {
+            prefix = 'college';
+            orgName = doc.college.name.replace(/[^a-zA-Z0-9]/g, '_');
+          }
+          const safeFileName = doc.name.replace(/[^a-zA-Z0-9.\-]/g, '_');
+          
+          archive.append(stream, { name: `${prefix}/${orgName}/${doc.id}_${safeFileName}` });
+        } catch (err: any) {
+          if (err.Code === 'NoSuchKey' || err.name === 'NoSuchKey') {
+            this.logger.warn(`Document ${doc.id} (${doc.name}) is missing from storage. Skipping.`);
+          } else {
+            this.logger.error(`Failed to append document ${doc.id} to archive:`, err);
+          }
+        }
+      }
+      archive.finalize();
+    };
+
+    // Start appending files asynchronously
+    appendFiles();
+
+    return archive;
+  }
 
   // ── Pending NGO Registrations ─────────────────────────────────────────
   async listPendingNgoRegistrations(status?: ApprovalStatus, search?: string, page = 1, limit = 20) {

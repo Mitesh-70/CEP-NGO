@@ -293,7 +293,13 @@ Phone: ${phone}`;
 
   // Prepare data for Available Tab
   const availableProblems = allProblems
-    .filter(ps => !ps.myApplicationStatus)
+    .filter(ps => {
+      if (ps.status !== "OPEN" && ps.status !== "Open") return false;
+      const hasActiveApp = ps.myApplications && ps.myApplications.some((app: any) => app.status !== 'COMPLETED' && app.status !== 'WITHDRAWN');
+      if (hasActiveApp) return false;
+      if (!ps.myApplications && ps.myApplicationStatus && ps.myApplicationStatus !== 'COMPLETED' && ps.myApplicationStatus !== 'Completed') return false;
+      return true;
+    })
     .filter(ps => {
       const matchesSearch = availableSearch === "" || ps.displayId?.includes(availableSearch) || ps.title.toLowerCase().includes(availableSearch.toLowerCase());
       const matchesCategory = selectedCategories.length === 0 || selectedCategories.includes(ps.category);
@@ -312,7 +318,18 @@ Phone: ${phone}`;
 
   // Prepare data for Applied Tab
   const allAppliedProblemsList = allProblems
-    .filter(ps => ps.myApplicationStatus)
+    .flatMap(ps => {
+      if (!ps.myApplications || ps.myApplications.length === 0) {
+        if (ps.myApplicationStatus) return [{ ...ps, applicationRefId: ps.id }];
+        return [];
+      }
+      return ps.myApplications.map((app: any) => ({
+        ...ps,
+        applicationRefId: app.id,
+        myApplicationStatus: app.status,
+        dateApplied: new Date(app.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      }));
+    })
     .map(ps => {
       let mappedStatus = 'Applied';
       let statusColor = "bg-amber-50 text-amber-700 border border-amber-200";
@@ -337,7 +354,7 @@ Phone: ${phone}`;
         ...ps,
         status: mappedStatus,
         statusColor,
-        dateApplied: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        dateApplied: ps.dateApplied || new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
       };
     })
     .sort((a, b) => sortBy === "Newest First" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title));
@@ -597,14 +614,14 @@ Phone: ${phone}`;
                 {appliedProblemsList.map(ps => {
                   const { Icon, bg, iconColor, border } = getIconConfig(ps.iconType);
                   return (
-                    <div key={ps.id} className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col gap-3">
+                    <div key={ps.applicationRefId || ps.id} className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col gap-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className={`h-11 w-11 rounded-xl ${bg} border ${border} flex items-center justify-center shrink-0`}><Icon className={`h-5 w-5 ${iconColor}`} /></div>
                         <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${getStatusBadge(ps.status)}`}>{ps.status}</span>
                       </div>
                       <div>
                         <h4 className="font-bold text-gray-900 text-[15px] leading-snug">{ps.title}</h4>
-                        <div className="flex items-center gap-1.5 mt-1.5"><Calendar className="h-3.5 w-3.5 text-gray-400" /><span className="text-xs text-gray-400 font-semibold">{ps.date}</span></div>
+                        <div className="flex items-center gap-1.5 mt-1.5"><Calendar className="h-3.5 w-3.5 text-gray-400" /><span className="text-xs text-gray-400 font-semibold">{ps.dateApplied}</span></div>
                       </div>
                       <p className="text-[13px] text-slate-500 font-medium leading-relaxed line-clamp-3">{ps.description}</p>
                       <div className="flex items-center justify-between pt-1 border-t border-slate-50 mt-auto">
