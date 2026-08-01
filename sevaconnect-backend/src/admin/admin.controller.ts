@@ -17,6 +17,11 @@ export class AdminController {
     return this.adminService.getStats();
   }
 
+  @Get('analytics')
+  getAnalytics(@Query('range') range?: '7d' | '30d' | '6m' | '1y') {
+    return this.adminService.getAnalytics(range || '1y');
+  }
+
   // ── NGO Endpoints ──────────────────────────────────────────────────
   @Get('ngo')
   listNgos(

@@ -30,7 +30,7 @@ export default function LoginPage() {
       const role = localStorage.getItem("userRole");
       if (role === "COLLEGE") router.replace("/college-portal/dashboard");
       else if (role === "NGO") router.replace("/ngo-portal/dashboard");
-      else if (role === "ADMIN") router.replace("/admin/dashboard");
+      else if (role === "ADMIN") router.replace("/admin/analytics");
     } catch (_) {}
   }, [router]);
 
@@ -53,7 +53,7 @@ export default function LoginPage() {
       } else if (userRole === "NGO" || userRole === "NGO_REP") {
         router.push("/ngo-portal/dashboard");
       } else if (userRole === "ADMIN") {
-        router.push("/admin/dashboard");
+        router.push("/admin/analytics");
       } else {
         router.push("/");
       }

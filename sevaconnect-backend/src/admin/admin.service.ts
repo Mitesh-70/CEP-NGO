@@ -56,6 +56,176 @@ export class AdminService {
     };
   }
 
+  // ── Analytics Dashboard ─────────────────────────────────────────────
+  async getAnalytics(range: '7d' | '30d' | '6m' | '1y' = '1y') {
+    const now = new Date();
+
+    // ── 1. KPI counts ─────────────────────────────────────────────────
+    const [totalNgos, approvedNgos, totalColleges, approvedColleges, totalPs, openPs, assignedPs, underReviewPs, completedPs, pendingNgoReg, pendingCollegeReg, pendingPsReview] = await Promise.all([
+      this.prisma.ngo.count({ where: { deletedAt: null } }),
+      this.prisma.ngo.count({ where: { approvalStatus: 'APPROVED', deletedAt: null } }),
+      this.prisma.college.count({ where: { deletedAt: null } }),
+      this.prisma.college.count({ where: { approvalStatus: 'APPROVED', deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { status: 'OPEN', deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { status: 'ASSIGNED', deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { status: 'UNDER_REVIEW', deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { status: 'COMPLETED', deletedAt: null } }),
+      this.prisma.pendingNgoRegistration.count({ where: { status: 'PENDING' } }),
+      this.prisma.pendingCollegeRegistration.count({ where: { status: 'PENDING' } }),
+      this.prisma.problemStatement.count({ where: { approvalStatus: 'PENDING', deletedAt: null } }),
+    ]);
+
+    // ── 2. Month-over-month trends ────────────────────────────────────
+    const monthAgo = new Date(now); monthAgo.setMonth(monthAgo.getMonth() - 1);
+    const [ngosThisMonth, collegesThisMonth, psThisMonth] = await Promise.all([
+      this.prisma.ngo.count({ where: { createdAt: { gte: monthAgo }, deletedAt: null } }),
+      this.prisma.college.count({ where: { createdAt: { gte: monthAgo }, deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { createdAt: { gte: monthAgo }, deletedAt: null } }),
+    ]);
+
+    // ── 3. Growth chart data ──────────────────────────────────────────
+    let periods: { label: string; start: Date; end: Date }[] = [];
+
+    if (range === '7d') {
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        d.setHours(0, 0, 0, 0);
+        const end = new Date(d); end.setHours(23, 59, 59, 999);
+        periods.push({ label: d.toLocaleDateString('en-IN', { weekday: 'short' }), start: d, end });
+      }
+    } else if (range === '30d') {
+      for (let i = 29; i >= 0; i -= 3) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        d.setHours(0, 0, 0, 0);
+        const end = new Date(d); end.setDate(end.getDate() + 2); end.setHours(23, 59, 59, 999);
+        periods.push({ label: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), start: d, end });
+      }
+    } else if (range === '6m') {
+      for (let i = 5; i >= 0; i--) {
+        const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+        periods.push({ label: start.toLocaleDateString('en-IN', { month: 'short' }), start, end });
+      }
+    } else {
+      for (let i = 11; i >= 0; i--) {
+        const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+        periods.push({ label: start.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }), start, end });
+      }
+    }
+
+    // Get all records created within range, then bin them
+    const rangeStart = periods[0].start;
+    const [allNgos, allColleges, allPs] = await Promise.all([
+      this.prisma.ngo.findMany({ where: { createdAt: { gte: rangeStart }, deletedAt: null }, select: { createdAt: true } }),
+      this.prisma.college.findMany({ where: { createdAt: { gte: rangeStart }, deletedAt: null }, select: { createdAt: true } }),
+      this.prisma.problemStatement.findMany({ where: { createdAt: { gte: rangeStart }, deletedAt: null }, select: { createdAt: true } }),
+    ]);
+
+    // For cumulative growth: get baseline counts before range
+    const [baseNgos, baseColleges, basePs] = await Promise.all([
+      this.prisma.ngo.count({ where: { createdAt: { lt: rangeStart }, deletedAt: null } }),
+      this.prisma.college.count({ where: { createdAt: { lt: rangeStart }, deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { createdAt: { lt: rangeStart }, deletedAt: null } }),
+    ]);
+
+    const chartData = periods.map(p => {
+      const ngosInPeriod = allNgos.filter(x => x.createdAt >= p.start && x.createdAt <= p.end).length;
+      const collegesInPeriod = allColleges.filter(x => x.createdAt >= p.start && x.createdAt <= p.end).length;
+      const psInPeriod = allPs.filter(x => x.createdAt >= p.start && x.createdAt <= p.end).length;
+      return { label: p.label, ngos: ngosInPeriod, colleges: collegesInPeriod, problemStatements: psInPeriod };
+    });
+
+    // Accumulate for cumulative display
+    let runNgo = baseNgos, runCollege = baseColleges, runPs = basePs;
+    const cumulativeChartData = chartData.map(d => {
+      runNgo += d.ngos; runCollege += d.colleges; runPs += d.problemStatements;
+      return { label: d.label, NGOs: runNgo, Colleges: runCollege, 'Problem Statements': runPs };
+    });
+
+    // ── 4. Category distribution ──────────────────────────────────────
+    const categoryCounts: Record<string, number> = {};
+    const allPsCategories = await this.prisma.problemStatement.findMany({ where: { deletedAt: null }, select: { category: true } });
+    allPsCategories.forEach(ps => {
+      const cat = ps.category || 'Other';
+      categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+    });
+    const categoryData = Object.entries(categoryCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count, pct: Math.round(count / totalPs * 100) || 0 }));
+
+    // ── 5. Portal Insights ────────────────────────────────────────────
+    // New NGOs this week
+    const weekAgo = new Date(now); weekAgo.setDate(weekAgo.getDate() - 7);
+    const twoWeeksAgo = new Date(now); twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+    const [newNgosThisWeek, newNgosPrevWeek, newPsThisMonth, approvedThisMonth, rejectedThisMonth] = await Promise.all([
+      this.prisma.ngo.count({ where: { createdAt: { gte: weekAgo }, deletedAt: null } }),
+      this.prisma.ngo.count({ where: { createdAt: { gte: twoWeeksAgo, lt: weekAgo }, deletedAt: null } }),
+      this.prisma.problemStatement.count({ where: { createdAt: { gte: monthAgo }, deletedAt: null } }),
+      this.prisma.ngo.count({ where: { approvalStatus: 'APPROVED', createdAt: { gte: monthAgo } } }),
+      this.prisma.ngo.count({ where: { approvalStatus: 'REJECTED', createdAt: { gte: monthAgo } } }),
+    ]);
+
+    const weeklyNgoGrowthPct = newNgosPrevWeek > 0 ? Math.round(((newNgosThisWeek - newNgosPrevWeek) / newNgosPrevWeek) * 100) : 0;
+
+    // Approval rate
+    const totalDecisions = approvedThisMonth + rejectedThisMonth;
+    const approvalRate = totalDecisions > 0 ? Math.round((approvedThisMonth / totalDecisions) * 100) : 100;
+
+    // Completion rate
+    const completionRate = totalPs > 0 ? Math.round((completedPs / totalPs) * 100) : 0;
+
+    // Verified organisations
+    const totalOrgs = totalNgos + totalColleges;
+    const verifiedOrgs = approvedNgos + approvedColleges;
+    const verifiedPct = totalOrgs > 0 ? Math.round((verifiedOrgs / totalOrgs) * 100) : 0;
+
+    // Most active NGO category
+    const mostActiveCategory = categoryData.length > 0 ? categoryData[0].name : 'N/A';
+
+    return {
+      kpi: {
+        totalNgos,
+        approvedNgos,
+        ngosThisMonth,
+        totalColleges,
+        approvedColleges,
+        collegesThisMonth,
+        totalPs,
+        psThisMonth,
+        pendingActions: {
+          ngoRegistrations: pendingNgoReg,
+          collegeRegistrations: pendingCollegeReg,
+          problemStatements: pendingPsReview,
+        },
+      },
+      psStatus: {
+        total: totalPs,
+        open: openPs,
+        assigned: assignedPs,
+        underReview: underReviewPs,
+        completed: completedPs,
+      },
+      chartData: cumulativeChartData,
+      categoryData,
+      insights: {
+        newNgosThisWeek,
+        weeklyNgoGrowthPct,
+        approvalRate,
+        completionRate,
+        verifiedPct,
+        mostActiveCategory,
+        newPsThisMonth,
+        approvedThisMonth,
+        rejectedThisMonth,
+      },
+    };
+  }
+
   // ── NGO Operations ────────────────────────────────────────────────────
   async listNgos(status?: ApprovalStatus, search?: string, location?: string, page = 1, limit = 10) {
     const where: any = { deletedAt: null };

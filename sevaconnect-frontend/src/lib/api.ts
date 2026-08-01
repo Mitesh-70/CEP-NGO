@@ -620,10 +620,32 @@ export const publicApi = {
   getStats: () => apiFetch<{ success: boolean; data: { problemStatementsCount: number; ngosCount: number; collegesCount: number; studentsImpactedCount: number } }>('/api/public/stats'),
 };
 
+// ── Admin Users ────────────────────────────────────────────────────────────
+export const adminUsers = {
+  getUsers: (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    return apiFetch<any>(`/api/admin/users?${q}`);
+  },
+  updateUserStatus: (id: string, status: string) => 
+    apiFetch<any>(`/api/admin/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  editUser: (id: string, payload: any) =>
+    apiFetch<any>(`/api/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteUser: (id: string) => 
+    apiFetch<any>(`/api/admin/users/${id}`, { method: 'DELETE' }),
+  exportUsers: async (params?: any) => {
+    const q = new URLSearchParams(params || {}).toString();
+    const res = await fetch(`${BASE_URL}/api/admin/users/export?${q}`, { credentials: 'include' });
+    if (!res.ok) throw new Error('Export failed');
+    return res.blob();
+  },
+};
+
 // ── Admin ──────────────────────────────────────────────────────────────────
 export const admin = {
   getStats: () => apiFetch<any>('/api/admin/dashboard/stats'),
-  
+  getAnalytics: (range?: '7d' | '30d' | '6m' | '1y') =>
+    apiFetch<any>(`/api/admin/analytics${range ? `?range=${range}` : ''}`),
+
   getNgos: (params?: any) => {
     const q = new URLSearchParams(params || {}).toString();
     return apiFetch<any>(`/api/admin/ngo?${q}`);

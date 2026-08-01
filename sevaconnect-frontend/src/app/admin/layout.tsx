@@ -11,14 +11,13 @@ import {
 import { admin, auth } from "@/lib/api";
 
 const menuItems = [
-  { label: "Dashboard", icon: LayoutDashboard, href: "/admin/dashboard" },
+  { label: "Dashboard", icon: LayoutDashboard, href: "/admin/analytics" },
   { label: "NGOs", icon: Building2, href: "/admin/ngos" },
   { label: "Colleges", icon: School, href: "/admin/colleges" },
   { label: "Problem Statements", icon: FileText, href: "/admin/problem-statements" },
   { label: "Pending Updates", icon: CheckSquare, href: "/admin/pending-updates" },
   { label: "Users", icon: Users, href: "/admin/users" },
   { label: "Documents", icon: FileText, href: "/admin/documents" },
-  { label: "Analytics", icon: FileBarChart, href: "/admin/analytics" },
   { label: "Audit Log", icon: History, href: "/admin/audit-log" },
 ];
 
