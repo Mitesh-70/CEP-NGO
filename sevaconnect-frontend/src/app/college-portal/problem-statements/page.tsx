@@ -427,7 +427,7 @@ Phone: ${phone}`;
       ) : activeTab === "Available" ? (
         <div className="flex flex-col gap-6">
           {/* Filters - Capsule Styled */}
-          <div className="flex items-center gap-3 mb-6 w-full overflow-x-auto pb-2 -mb-2">
+          <div className="flex flex-wrap items-center gap-3 mb-6 w-full pb-2 -mb-2">
             
             {/* Search Capsule */}
             <div className="relative flex-[1.5] min-w-[200px] shrink-0">
@@ -610,27 +610,45 @@ Phone: ${phone}`;
           {appliedProblemsList.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-[#1e40af]" /><h3 className="text-base font-bold text-gray-800">All Problem Statements ({appliedProblemsList.length})</h3></div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {appliedProblemsList.map(ps => {
-                  const { Icon, bg, iconColor, border } = getIconConfig(ps.iconType);
-                  return (
-                    <div key={ps.applicationRefId || ps.id} className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className={`h-11 w-11 rounded-xl ${bg} border ${border} flex items-center justify-center shrink-0`}><Icon className={`h-5 w-5 ${iconColor}`} /></div>
-                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${getStatusBadge(ps.status)}`}>{ps.status}</span>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+                {appliedProblemsList.map(ps => (
+                  <div key={ps.applicationRefId || ps.id} onClick={() => setPsSelectedStatement(ps)} className="overflow-hidden bg-white rounded-2xl border border-gray-100 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 cursor-pointer flex flex-col justify-between">
+                    <div>
+                      <div className="relative h-36 w-full overflow-hidden bg-gray-50">
+                        <CardImage src={ps.image} alt={ps.title} icon={categoryIcons[ps.category] || BookOpen} fallbackBg={categoryBgs[ps.category] || "from-blue-400 to-blue-600"} />
                       </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900 text-[15px] leading-snug">{ps.title}</h4>
-                        <div className="flex items-center gap-1.5 mt-1.5"><Calendar className="h-3.5 w-3.5 text-gray-400" /><span className="text-xs text-gray-400 font-semibold">{ps.dateApplied}</span></div>
-                      </div>
-                      <p className="text-[13px] text-slate-500 font-medium leading-relaxed line-clamp-3">{ps.description}</p>
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-50 mt-auto">
-                        <div className="flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5 text-gray-400" /><span className="text-xs font-semibold text-gray-500">{ps.ngo}</span></div>
-                        <button onClick={() => setPsSelectedStatement(ps)} className="text-xs font-bold text-[#1e40af] hover:text-blue-800 flex items-center gap-1 transition cursor-pointer">View Details <ArrowRight className="h-3.5 w-3.5" /></button>
+                      <div className="p-4">
+                        <div className="flex items-center justify-between">
+                          <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${categoryStyles[ps.category] ?? "bg-gray-50 text-gray-600"}`}>
+                            {ps.category}
+                          </span>
+                          <span className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ps.statusColor || "bg-gray-50 text-gray-600"}`}>
+                            {ps.status}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 text-[15px] font-bold leading-snug text-gray-900 min-h-[44px] line-clamp-2">
+                          {ps.displayId && <span className="mr-2 bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded border border-blue-200">#{ps.displayId}</span>}
+                          {ps.title}
+                        </h3>
+                        <div className="mt-2.5 flex items-center gap-1.5 text-sm text-gray-500">
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-50 shrink-0">
+                            <Building2 className="h-3 w-3 text-blue-700" />
+                          </div>
+                          <span className="text-xs font-bold text-gray-700 truncate">{ps.ngo}</span>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between text-[11px] font-bold text-gray-400">
+                          <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0" />{ps.location}</span>
+                          <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 shrink-0" />{ps.duration}</span>
+                        </div>
                       </div>
                     </div>
-                  );
-                })}
+                    <div className="p-4 pt-0">
+                      <div className="pt-3 border-t border-gray-100 text-center text-xs font-bold text-[#1e40af] flex items-center justify-center gap-1.5 group">
+                        View Details <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

@@ -2,6 +2,8 @@ import {
   ConflictException,
   Injectable,
   UnauthorizedException,
+  NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
@@ -283,7 +285,15 @@ export class AuthService {
     return { profileImage: profileImageUrl };
   }
 
-  async changePassword(userId: string, newPassword: string) {
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('User not found');
+
+    const isMatch = await argon2.verify(user.passwordHash, currentPassword);
+    if (!isMatch) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
     const passwordHash = await argon2.hash(newPassword);
     await this.prisma.user.update({
       where: { id: userId },
@@ -299,14 +309,13 @@ export class AuthService {
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     
-    // Always return success to prevent email enumeration
     if (!user) {
-      return { success: true, message: 'If this email exists, an OTP has been sent.' };
+      throw new NotFoundException('USER NOT REGISTERED!');
     }
 
     // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiry = new Date(Date.now() + 30 * 1000); // 30 seconds
 
     await this.prisma.user.update({
       where: { id: user.id },
@@ -316,12 +325,54 @@ export class AuthService {
       },
     });
 
+    // Automatically remove OTP from database after 30 seconds
+    setTimeout(async () => {
+      try {
+        const currentUser = await this.prisma.user.findUnique({ where: { id: user.id } });
+        // Only clear if the OTP hasn't been overwritten by a newer request
+        if (currentUser && currentUser.resetOtp === otp) {
+          // If verifyOtp extended the expiry, don't delete it here
+          if (currentUser.resetOtpExpiry && currentUser.resetOtpExpiry <= new Date(Date.now() + 5000)) {
+            await this.prisma.user.update({
+              where: { id: user.id },
+              data: { resetOtp: null, resetOtpExpiry: null },
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Error clearing expired OTP:', err);
+      }
+    }, 30 * 1000);
+
     await this.emailService.sendPasswordResetEmail({
       to: user.email,
       otp,
     });
 
-    return { success: true, message: 'If this email exists, an OTP has been sent.' };
+    return { success: true, message: 'OTP sent successfully.' };
+  }
+
+  // ── Verify OTP ───────────────────────────────────────────────────────────
+  async verifyOtp(email: string, otp: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+
+    if (!user) {
+      throw new NotFoundException('USER NOT REGISTERED!');
+    }
+
+    if (user.resetOtp !== otp || !user.resetOtpExpiry || user.resetOtpExpiry < new Date()) {
+      throw new BadRequestException('Invalid or expired OTP');
+    }
+
+    // OTP verified successfully. Extend the expiry to give them time to reset password.
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetOtpExpiry: new Date(Date.now() + 5 * 60 * 1000), // 5 minutes
+      },
+    });
+
+    return { success: true, message: 'OTP verified successfully.' };
   }
 
   // ── Reset Password ───────────────────────────────────────────────────────

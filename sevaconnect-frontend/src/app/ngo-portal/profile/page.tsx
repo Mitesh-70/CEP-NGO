@@ -412,7 +412,7 @@ export default function ProfilePage() {
                         {profileFocusAreas.length === 0 ? (
                           <span className="text-[13px] text-gray-400 italic">No focus areas added. Click pencil to add.</span>
                         ) : (
-                          profileFocusAreas.map((area, idx) => (
+                          profileFocusAreas.map((area: string, idx: number) => (
                             <span key={idx} className="px-4 py-1 bg-green-50 border border-green-100 text-green-700 rounded-full text-xs font-bold">
                               {area}
                             </span>
@@ -564,7 +564,7 @@ export default function ProfilePage() {
                            {profileFocusAreas.length === 0 ? (
                              <span className="text-[13px] text-gray-400 italic">No focus areas added. Click pencil to add.</span>
                            ) : (
-                             profileFocusAreas.map((area, idx) => (
+                             profileFocusAreas.map((area: string, idx: number) => (
                                <span key={idx} className="px-2 py-0.5 bg-transparent border-none text-gray-900 text-[14px] font-bold">
                                  {area}{idx < profileFocusAreas.length - 1 ? ',' : ''}
                                </span>

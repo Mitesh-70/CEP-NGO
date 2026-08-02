@@ -153,6 +153,12 @@ export const auth = {
       body: JSON.stringify({ email }),
     }),
 
+  verifyOtp: (email: string, otp: string) =>
+    apiFetch<{ success: boolean; message: string }>('/api/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp }),
+    }),
+
   resetPassword: (payload: { email: string; otp: string; newPassword: string }) =>
     apiFetch<{ success: boolean; message: string }>('/api/auth/reset-password', {
       method: 'POST',
@@ -160,6 +166,12 @@ export const auth = {
     }),
 
   me: () => apiFetch<MeResponse>('/api/auth/me'),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiFetch<{ success: boolean; message: string }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 
   uploadProfileImage: (file: File) => {
     const formData = new FormData();
@@ -578,6 +590,11 @@ export const problemStatements = {
   // NGO: reopen an assigned statement
   reopen: (id: string) =>
     apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}/reopen`, {
+      method: 'PATCH',
+    }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
+  // NGO: mark a statement as assigned
+  assign: (id: string) =>
+    apiFetch<ProblemStatementBackend>(`/api/problem-statements/${id}/assign`, {
       method: 'PATCH',
     }).then(res => { _ngoProblemStatementsCache = null; _collegeProblemStatementsCache = null; return res; }),
   // NGO: mark an assigned statement as completed

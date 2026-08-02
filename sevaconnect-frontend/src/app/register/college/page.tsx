@@ -24,7 +24,6 @@ import {
   Award
 } from "lucide-react";
 import { auth } from "@/lib/api";
-import { validatePassword } from "@/lib/auth";
 import CustomDropdown from "@/components/CustomDropdown";
 
 type InstType =

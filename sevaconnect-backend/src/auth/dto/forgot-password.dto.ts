@@ -19,3 +19,13 @@ export class ResetPasswordDto {
   @MinLength(6)
   newPassword: string;
 }
+
+export class VerifyOtpDto {
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @IsString()
+  @IsNotEmpty()
+  otp: string;
+}

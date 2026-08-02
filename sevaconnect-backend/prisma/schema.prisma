@@ -355,3 +355,53 @@ model PendingCollegeRegistration {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// ── Monitoring and Audit Log Extension ─────────────────────────────────────
+
+model Incident {
+  id          String   @id @default(cuid())
+  title       String
+  date        DateTime @default(now())
+  status      String   @default("INVESTIGATING") // INVESTIGATING, RESOLVED
+  updates     IncidentUpdate[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model IncidentUpdate {
+  id         String   @id @default(cuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  status     String
+  message    String
+  createdAt  DateTime @default(now())
+}
+
+model SystemEvent {
+  id         String   @id @default(cuid())
+  type       String   // HEARTBEAT, NGO_APPROVED, PS_CREATED, EMAIL_DELIVERED, etc.
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+}
+
+model EmailQuota {
+  id        String   @id @default(cuid())
+  provider  String   @unique // BREVO, RESEND
+  date      DateTime @default(now())
+  count     Int      @default(0)
+  limit     Int
+  updatedAt DateTime @updatedAt
+}
+
+model ErrorLog {
+  id            String   @id @default(cuid())
+  context       String
+  message       String
+  recipient     String?
+  sender        String?
+  providerUsed  String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
+}

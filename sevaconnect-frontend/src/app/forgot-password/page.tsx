@@ -1,21 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { auth } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
-  const [step, setStep] = useState<"email" | "otp">("email");
+  const [step, setStep] = useState<"email" | "otp" | "reset">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [timer, setTimer] = useState(30);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (step === "otp" && timer > 0) {
+      interval = setInterval(() => {
+        setTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [step, timer]);
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,10 +38,49 @@ export default function ForgotPasswordPage() {
 
     try {
       const res = await auth.forgotPassword(email.trim());
-      setSuccess(res.message);
       setStep("otp");
+      setTimer(30);
+      setSuccess(`Enter the OTP sent to ${email.trim()}`);
     } catch (err: any) {
-      setError(err.message || "Failed to send OTP.");
+      if (err.message === "USER NOT REGISTERED!") {
+        setError("USER NOT REGISTERED!");
+      } else {
+        setError(err.message || "Failed to send OTP.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (timer > 0) return;
+    setError(null);
+    setSuccess(null);
+    setLoading(true);
+
+    try {
+      await auth.forgotPassword(email.trim());
+      setTimer(30);
+      setSuccess(`Enter the OTP sent to ${email.trim()}`);
+    } catch (err: any) {
+      setError(err.message || "Failed to resend OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      await auth.verifyOtp(email.trim(), otp.trim());
+      setStep("reset");
+      setSuccess(null);
+      setError(null);
+    } catch (err: any) {
+      setError(err.message || "Invalid or expired OTP.");
     } finally {
       setLoading(false);
     }
@@ -38,6 +90,12 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -83,6 +141,7 @@ export default function ForgotPasswordPage() {
           width: 80%;
           max-width: 500px;
           aspect-ratio: 4/3;
+          mix-blend-mode: multiply;
         }
 
         .fp-right {
@@ -112,13 +171,13 @@ export default function ForgotPasswordPage() {
         }
 
         .fp-logo-img {
-          width: 36px;
-          height: 36px;
+          width: 72px;
+          height: 72px;
           object-fit: contain;
         }
 
         .fp-logo-text {
-          font-size: 20px;
+          font-size: 36px;
           font-weight: 800;
           color: #1a1a1a;
           letter-spacing: -0.5px;
@@ -126,8 +185,8 @@ export default function ForgotPasswordPage() {
 
         .fp-form-container {
           width: 100%;
-          max-width: 440px;
-          margin-top: 60px;
+          max-width: 480px;
+          margin-top: 50px;
         }
 
         .fp-title-row {
@@ -143,16 +202,16 @@ export default function ForgotPasswordPage() {
         }
 
         .fp-title {
-          font-size: 26px;
+          font-size: 24px;
           font-weight: 700;
           color: #111827;
           margin: 0;
         }
 
         .fp-subtitle {
-          font-size: 14px;
+          font-size: 20px;
           color: #374151;
-          margin-bottom: 24px;
+          margin-bottom: 32px;
           font-weight: 500;
         }
 
@@ -160,19 +219,20 @@ export default function ForgotPasswordPage() {
           display: flex;
           flex-direction: column;
           gap: 6px;
-          margin-bottom: 20px;
+          margin-bottom: 24px;
+          position: relative;
         }
 
         .fp-input {
           width: 100%;
           background: #ffffff;
-          border: 1px solid #e5e7eb;
-          border-radius: 4px;
-          padding: 12px 16px;
-          font-size: 14px;
+          border: 1px solid #3b82f6; 
+          border-radius: 9999px;
+          padding: 16px 28px;
+          font-size: 18px;
           color: #111827;
           outline: none;
-          transition: border-color 0.2s;
+          transition: border-color 0.2s, box-shadow 0.2s;
         }
 
         .fp-input::placeholder {
@@ -180,21 +240,40 @@ export default function ForgotPasswordPage() {
         }
 
         .fp-input:focus {
-          border-color: #3b82f6;
+          box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        .fp-password-toggle {
+          position: absolute;
+          right: 20px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: #6b7280;
+          cursor: pointer;
+          background: none;
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 4px;
+        }
+
+        .fp-password-toggle:hover {
+          color: #374151;
         }
 
         .fp-btn {
           width: 100%;
-          padding: 14px 0;
+          padding: 16px 0;
           background: #2196F3;
           color: #fff;
           font-weight: 600;
-          font-size: 15px;
-          border-radius: 4px;
+          font-size: 18px;
+          border-radius: 9999px;
           border: none;
           cursor: pointer;
           transition: background 0.2s;
-          margin-bottom: 12px;
+          margin-bottom: 16px;
         }
 
         .fp-btn:hover:not(:disabled) {
@@ -208,29 +287,31 @@ export default function ForgotPasswordPage() {
 
         .fp-info-text {
           text-align: center;
-          font-size: 13px;
+          font-size: 16px;
           color: #6b7280;
           margin-top: 8px;
         }
 
         .fp-error {
-          padding: 12px;
+          padding: 14px;
           background: #fef2f2;
           color: #dc2626;
-          border-radius: 6px;
-          font-size: 13px;
-          margin-bottom: 20px;
+          border-radius: 8px;
+          font-size: 15px;
+          margin-bottom: 24px;
           text-align: center;
+          font-weight: 600;
         }
 
         .fp-success {
-          padding: 12px;
+          padding: 14px;
           background: #f0fdf4;
           color: #16a34a;
-          border-radius: 6px;
-          font-size: 13px;
-          margin-bottom: 20px;
+          border-radius: 8px;
+          font-size: 15px;
+          margin-bottom: 24px;
           text-align: center;
+          font-weight: 600;
         }
 
         .fp-footer {
@@ -238,7 +319,7 @@ export default function ForgotPasswordPage() {
           bottom: 40px;
           width: 100%;
           text-align: center;
-          font-size: 12px;
+          font-size: 14px;
           color: #9ca3af;
         }
 
@@ -283,7 +364,7 @@ export default function ForgotPasswordPage() {
           <div className="fp-form-container">
             <div className="fp-title-row">
               <Link href="/login">
-                <ChevronLeft className="fp-back-icon" size={24} strokeWidth={2.5} />
+                <ChevronLeft className="fp-back-icon" size={32} strokeWidth={2.5} />
               </Link>
               <h1 className="fp-title">Forgot Password</h1>
             </div>
@@ -291,10 +372,10 @@ export default function ForgotPasswordPage() {
             {error && <div className="fp-error">{error}</div>}
             {success && <div className="fp-success">{success}</div>}
 
-            {step === "email" ? (
+            {step === "email" && (
               <form onSubmit={handleSendOtp}>
                 <p className="fp-subtitle">
-                  Enter the email address you used to register with SevaSaarthi.
+                  Enter your SevaSaarthi account mail id
                 </p>
 
                 <div className="fp-field">
@@ -311,14 +392,12 @@ export default function ForgotPasswordPage() {
                 <button type="submit" className="fp-btn" disabled={loading}>
                   {loading ? "Sending..." : "Send Confirmation"}
                 </button>
-                <div className="fp-info-text">you'll receive an otp</div>
+                <div className="fp-info-text">You'll receive an OTP on this email</div>
               </form>
-            ) : (
-              <form onSubmit={handleResetPassword}>
-                <p className="fp-subtitle">
-                  We've sent an OTP to <strong>{email}</strong>. Enter it below along with your new password.
-                </p>
+            )}
 
+            {step === "otp" && (
+              <form onSubmit={handleVerifyOtp}>
                 <div className="fp-field">
                   <input
                     type="text"
@@ -330,19 +409,70 @@ export default function ForgotPasswordPage() {
                   />
                 </div>
 
+                <button type="submit" className="fp-btn" disabled={loading}>
+                  {loading ? "Verifying..." : "Confirm Identity"}
+                </button>
+
+                <div className="text-center mt-2 text-sm text-gray-600 font-medium">
+                  {timer > 0 ? (
+                    <span>Resend OTP in {timer}s</span>
+                  ) : (
+                    <button 
+                      type="button" 
+                      onClick={handleResendOtp}
+                      disabled={loading}
+                      className="text-black hover:text-gray-800 underline bg-transparent border-none cursor-pointer"
+                    >
+                      Resend OTP
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+
+            {step === "reset" && (
+              <form onSubmit={handleResetPassword}>
                 <div className="fp-field">
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
                     className="fp-input"
                     placeholder="Enter new password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
+                  <button 
+                    type="button" 
+                    className="fp-password-toggle"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+
+                <div className="fp-field">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    className="fp-input"
+                    placeholder="Confirm password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                  />
+                  <button 
+                    type="button" 
+                    className="fp-password-toggle"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                  {confirmPassword.length > 0 && newPassword !== confirmPassword && (
+                    <div className="text-red-500 text-sm mt-1 pl-2 font-medium">Passwords don't match</div>
+                  )}
                 </div>
 
                 <button type="submit" className="fp-btn" disabled={loading}>
-                  {loading ? "Resetting..." : "Reset Password"}
+                  {loading ? "Resetting..." : "Confirm Password"}
                 </button>
               </form>
             )}

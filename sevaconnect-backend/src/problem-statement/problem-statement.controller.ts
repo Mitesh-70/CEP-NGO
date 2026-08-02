@@ -85,6 +85,16 @@ export class ProblemStatementController {
     return this.service.reopen(id, user.userId);
   }
 
+  // ── NGO: Mark a problem statement as assigned ───────────────────────────────
+  @Patch(':id/assign')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NGO_REP')
+  @ApiOperation({ summary: 'NGO: mark a problem statement as assigned directly' })
+  assign(@Req() req: Request, @Param('id') id: string) {
+    const user = req.user as { userId: string };
+    return this.service.assign(id, user.userId);
+  }
+
   // ── NGO: Mark an assigned problem statement as completed ──────────────────
   @Patch(':id/complete')
   @UseGuards(JwtAuthGuard, RolesGuard)

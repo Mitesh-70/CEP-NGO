@@ -118,7 +118,38 @@ export class ProblemStatementService {
     return list.map((ps) => this.formatPs(ps, isAuthenticated ? ps.ngo.name : 'Log in to view NGO details', userId));
   }
 
-  // ── 4. Reopen an ASSIGNED problem statement ──────────────────────────────
+  // ── 4. Assign a problem statement directly ───────────────────────────────
+  async assign(psId: string, userId: string) {
+    const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: userId } });
+    if (!ngo) throw new NotFoundException('NGO profile not found');
+
+    const ps = await this.prisma.problemStatement.findUnique({ where: { id: psId } });
+    if (!ps) throw new NotFoundException('Problem statement not found');
+    if (ps.ngoId !== ngo.id) throw new ForbiddenException('Not your problem statement');
+
+    const updated = await this.prisma.problemStatement.update({
+      where: { id: psId },
+      data: { status: 'ASSIGNED' },
+      include: { applications: true },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: userId,
+        action: `Assigned: ${ps.title}`,
+        entityType: 'ProblemStatement',
+        entityId: ps.id,
+        metadata: {
+          title: 'Problem Statement Assigned',
+          description: `"${ps.title}" was marked as assigned manually`,
+        },
+      },
+    });
+
+    return this.formatPs(updated, ngo.name);
+  }
+
+  // ── 4a. Reopen an ASSIGNED problem statement ──────────────────────────────
   async reopen(psId: string, userId: string) {
     const ngo = await this.prisma.ngo.findUnique({ where: { repUserId: userId } });
     if (!ngo) throw new NotFoundException('NGO profile not found');

@@ -15,6 +15,7 @@ import { PublicModule } from './public/public.module';
 import { AdminModule } from './admin/admin.module';
 import { EmailModule } from './email/email.module';
 import { DocumentModule } from './document/document.module';
+import { MonitoringModule } from './monitoring/monitoring.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { DocumentModule } from './document/document.module';
     AdminModule,
     EmailModule,
     DocumentModule,
+    MonitoringModule,
   ],
   controllers: [AppController],
   providers: [AppService],

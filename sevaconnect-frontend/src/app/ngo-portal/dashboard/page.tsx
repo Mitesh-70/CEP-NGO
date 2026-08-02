@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { usePortal } from "../_shared/PortalContext";
 import { formatRelativeTime } from "../_shared/utils";
-import { User, Users, ImageIcon, Folder, MessageSquare, Clock, FileText } from "lucide-react";
-import { getCachedNgoDashboardSync } from "@/lib/api";
+import { User, Users, ImageIcon, Folder, MessageSquare, Clock, FileText, Settings, Eye, EyeOff, X, CheckCircle } from "lucide-react";
+import { getCachedNgoDashboardSync, auth as authApi } from "@/lib/api";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -14,6 +14,36 @@ export default function DashboardPage() {
   const [dashboardData, setDashboardData] = useState<any>(cached || null);
   const [dashboardLoading, setDashboardLoading] = useState(!cached);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
+
+  // Change password modal state
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState(false);
+
+  const handleChangePassword = async () => {
+    setPwError(null);
+    if (!pwCurrent) { setPwError("Please enter your current password."); return; }
+    if (pwNew.length < 6) { setPwError("New password must be at least 6 characters."); return; }
+    if (pwNew !== pwConfirm) { setPwError("Passwords do not match."); return; }
+    setPwLoading(true);
+    try {
+      await authApi.changePassword(pwCurrent, pwNew);
+      setPwSuccess(true);
+      setPwCurrent(""); setPwNew(""); setPwConfirm("");
+      setTimeout(() => { setShowPasswordModal(false); setPwSuccess(false); }, 1800);
+    } catch (err: any) {
+      setPwError(err.message || "Failed to change password.");
+    } finally {
+      setPwLoading(false);
+    }
+  };
 
   const loadDashboard = () => {
     import("@/lib/api").then(({ ngo }) => {
@@ -135,28 +165,33 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-1">
           <div>
             <h2 className="text-3xl font-bold text-gray-900">
               Welcome back, <span className="text-green-700">{dashboardData?.ngo?.name || "NGO Partner"}</span>! 👋
             </h2>
             <p className="text-base text-gray-500 mt-1.5 font-semibold">Here&apos;s what&apos;s happening with your organization today.</p>
           </div>
-          <a href="/ngo-portal/profile" className="flex items-center justify-between gap-5 border border-slate-100 hover:border-slate-200 hover:bg-slate-50 rounded-xl p-3.5 bg-[#fcfdfc] transition cursor-pointer shrink-0 w-full sm:w-auto">
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 bg-green-50 rounded-lg flex items-center justify-center text-green-700">
-                <User className="h-6 w-6" />
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Profile icon + name — no box */}
+            <a
+              href="/ngo-portal/profile"
+              className="flex items-center gap-2.5 text-gray-700 hover:text-green-700 transition cursor-pointer group"
+            >
+              <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-600 group-hover:bg-green-100 transition">
+                <User className="h-4 w-4" />
               </div>
-              <div className="text-left">
-                <h4 className="text-sm font-bold text-gray-800 leading-tight">
-                  {dashboardData?.ngo?.profileCompletion === 100 ? "Profile Complete" : `${dashboardData?.ngo?.profileCompletion ?? 0}% Complete`}
-                </h4>
-                <p className="text-xs text-gray-400 font-semibold mt-0.5">
-                  {dashboardData?.ngo?.profileCompletion === 100 ? "Your profile is up to date" : "Keep your organization information up to date"}
-                </p>
-              </div>
-            </div>
-          </a>
+              <span className="text-sm font-bold">{dashboardData?.ngo?.name || "NGO Partner"}</span>
+            </a>
+            {/* Gear icon — Change Password, no box */}
+            <button
+              onClick={() => { setShowPasswordModal(true); setPwError(null); setPwSuccess(false); }}
+              title="Change Password"
+              className="text-gray-400 hover:text-green-700 transition cursor-pointer"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -265,6 +300,93 @@ export default function DashboardPage() {
           </svg>
         </div>
       </div>
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShowPasswordModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 transition cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h2 className="text-2xl font-bold text-gray-900 mb-1">Change Password</h2>
+            <p className="text-sm text-gray-500 mb-6">Enter your current password and set a new one.</p>
+
+            {pwSuccess ? (
+              <div className="flex flex-col items-center gap-3 py-6">
+                <CheckCircle className="h-12 w-12 text-green-500" />
+                <p className="text-green-700 font-bold text-base">Password changed successfully!</p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* Current Password */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">Current Password</label>
+                  <div className="relative">
+                    <input
+                      type={showCurrent ? "text" : "password"}
+                      value={pwCurrent}
+                      onChange={e => setPwCurrent(e.target.value)}
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition"
+                      placeholder="Enter current password"
+                    />
+                    <button type="button" onClick={() => setShowCurrent(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer">
+                      {showCurrent ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+                {/* New Password */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">New Password</label>
+                  <div className="relative">
+                    <input
+                      type={showNew ? "text" : "password"}
+                      value={pwNew}
+                      onChange={e => setPwNew(e.target.value)}
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition"
+                      placeholder="At least 6 characters"
+                    />
+                    <button type="button" onClick={() => setShowNew(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer">
+                      {showNew ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+                {/* Confirm Password */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">Confirm New Password</label>
+                  <div className="relative">
+                    <input
+                      type={showConfirm ? "text" : "password"}
+                      value={pwConfirm}
+                      onChange={e => setPwConfirm(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleChangePassword()}
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition"
+                      placeholder="Repeat new password"
+                    />
+                    <button type="button" onClick={() => setShowConfirm(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer">
+                      {showConfirm ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {pwError && (
+                  <p className="text-sm text-red-600 font-semibold">{pwError}</p>
+                )}
+
+                <button
+                  onClick={handleChangePassword}
+                  disabled={pwLoading}
+                  className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition cursor-pointer"
+                >
+                  {pwLoading ? "Changing..." : "Change Password"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

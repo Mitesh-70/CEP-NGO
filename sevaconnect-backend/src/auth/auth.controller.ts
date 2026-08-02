@@ -17,7 +17,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { ForgotPasswordDto, ResetPasswordDto } from './dto/forgot-password.dto';
+import { ForgotPasswordDto, ResetPasswordDto, VerifyOtpDto } from './dto/forgot-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth-guards';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -31,14 +31,14 @@ export class AuthController {
     private readonly storageService: StorageService,
   ) {}
 
-  // ── POST /auth/register ───────────────────────────────────────────────
+  // -- POST /auth/register -----------------------------------------------
   @Post('register')
   @ApiOperation({ summary: 'Register a new NGO or College representative' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
-  // ── POST /auth/login ──────────────────────────────────────────────────
+  // -- POST /auth/login --------------------------------------------------
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login and receive JWT cookies' })
@@ -52,7 +52,6 @@ export class AuthController {
 
     const isProd = process.env.NODE_ENV === 'production';
 
-    // HttpOnly access token — read by JwtStrategy on every protected request
     res.cookie('access_token', accessToken, {
       httpOnly: true,
       sameSite: isProd ? 'strict' : 'lax',
@@ -60,7 +59,6 @@ export class AuthController {
       maxAge: accessMaxAge,
     });
 
-    // HttpOnly refresh token — only sent to /auth/refresh
     res.cookie('refresh_token', refreshToken, {
       httpOnly: true,
       sameSite: isProd ? 'strict' : 'lax',
@@ -76,7 +74,7 @@ export class AuthController {
     };
   }
 
-  // ── POST /auth/logout ─────────────────────────────────────────────────
+  // -- POST /auth/logout -------------------------------------------------
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Clear JWT cookies and log out' })
@@ -86,7 +84,7 @@ export class AuthController {
     return { success: true };
   }
 
-  // ── POST /auth/refresh ────────────────────────────────────────────────
+  // -- POST /auth/refresh ------------------------------------------------
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
@@ -113,7 +111,7 @@ export class AuthController {
     return { success: true };
   }
 
-  // ── POST /auth/register-logo ──────────────────────────────────────────
+  // -- POST /auth/register-logo ------------------------------------------
   @Post('register-logo')
   @UseInterceptors(FileInterceptor('image'))
   @ApiOperation({ summary: 'Upload logo for registration (unauthenticated)' })
@@ -132,7 +130,7 @@ export class AuthController {
     return { success: true, logoUrl: (result as any).secure_url };
   }
 
-  // ── POST /auth/profile-image ───────────────────────────────────────────
+  // -- POST /auth/profile-image -------------------------------------------
   @Post('profile-image')
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('image'))
@@ -147,7 +145,6 @@ export class AuthController {
 
     const user = req.user as { userId: string; role: string };
     
-    // Upload to Cloudinary
     const result = await this.storageService.uploadImage(
       file.buffer,
       'profile-images',
@@ -155,13 +152,12 @@ export class AuthController {
 
     const imageUrl = (result as any).secure_url;
 
-    // Save URL to user record
     await this.authService.updateProfileImage(user.userId, imageUrl);
 
     return { success: true, profileImage: imageUrl };
   }
 
-  // ── GET /auth/me ──────────────────────────────────────────────────────
+  // -- GET /auth/me ------------------------------------------------------
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Return the current authenticated user info' })
@@ -170,7 +166,7 @@ export class AuthController {
     return this.authService.getMe(user.userId);
   }
 
-  // ── POST /auth/change-password ─────────────────────────────────────────
+  // -- POST /auth/change-password -----------------------------------------
   @Post('change-password')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Update/change temporary password' })
@@ -179,10 +175,10 @@ export class AuthController {
     @Body() dto: ChangePasswordDto,
   ) {
     const user = req.user as { userId: string; role: string };
-    return this.authService.changePassword(user.userId, dto.newPassword);
+    return this.authService.changePassword(user.userId, dto.currentPassword, dto.newPassword);
   }
 
-  // ── POST /auth/forgot-password ─────────────────────────────────────────
+  // -- POST /auth/forgot-password -----------------------------------------
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request a password reset OTP' })
@@ -190,7 +186,15 @@ export class AuthController {
     return this.authService.forgotPassword(dto);
   }
 
-  // ── POST /auth/reset-password ──────────────────────────────────────────
+  // -- POST /auth/verify-otp ----------------------------------------------
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify OTP for password reset' })
+  verifyOtp(@Body() dto: VerifyOtpDto) {
+    return this.authService.verifyOtp(dto.email, dto.otp);
+  }
+
+  // -- POST /auth/reset-password ------------------------------------------
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password using OTP' })

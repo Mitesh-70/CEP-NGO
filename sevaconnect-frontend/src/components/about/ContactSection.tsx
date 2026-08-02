@@ -93,8 +93,8 @@ export default function ContactSection() {
                   <div>
                     <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Address</h4>
                     <p className="text-sm font-semibold text-slate-700 leading-relaxed">
-                      123 Green Street, Kothrud,<br />
-                      Pune, Maharashtra - 411038
+                      PCET Boys' Hostel, Nigdi,<br />
+                      Pune, Maharashtra - 411044
                     </p>
                   </div>
                 </div>

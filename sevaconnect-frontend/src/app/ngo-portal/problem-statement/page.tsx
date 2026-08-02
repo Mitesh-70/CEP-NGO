@@ -238,6 +238,20 @@ export default function ProblemStatementPage() {
     }
   };
 
+  const handleAssignProblem = async (psId: string) => {
+    if (!window.confirm("Are you sure you want to mark this problem statement as Assigned? This will stop further applications.")) return;
+    try {
+      const { problemStatements: psApi } = await import("@/lib/api");
+      await psApi.assign(psId);
+      setProblems((prev) => prev.map((p) => (p.id === psId ? { ...p, status: "ASSIGNED" } : p)));
+      if (selectedProblem?.id === psId) {
+        setSelectedProblem({ ...selectedProblem, status: "ASSIGNED" });
+      }
+    } catch (err) {
+      alert("Failed to mark as assigned.");
+    }
+  };
+
   const loadProblems = async () => {
     setPsLoading(true);
     try {
@@ -690,21 +704,25 @@ export default function ProblemStatementPage() {
               <X className="h-4 w-4" />
             </button>
             <div className="mb-6">
-              <span
-                className={`px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wide inline-block mb-3 ${
-                  selectedProblem.status === "OPEN"
-                    ? "bg-green-50 text-green-700 border border-green-100"
-                    : selectedProblem.status === "UNDER_REVIEW"
-                      ? "bg-amber-50 text-amber-700 border border-amber-100"
-                      : selectedProblem.status === "ASSIGNED"
-                        ? "bg-purple-50 text-purple-700 border border-purple-100"
-                        : "bg-slate-50 text-slate-700"
-                }`}
-              >
-                {selectedProblem.status === "UNDER_REVIEW"
-                  ? "Under Review"
-                  : selectedProblem.status.toLowerCase()}
-              </span>
+              {(selectedProblem.status === "OPEN" || selectedProblem.status === "UNDER_REVIEW") ? (
+                <button
+                  onClick={() => handleAssignProblem(selectedProblem.id)}
+                  className="px-2.5 py-1.5 rounded-md text-xs font-extrabold uppercase tracking-wide bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm cursor-pointer inline-block mb-3"
+                  title="Mark as Assigned to stop new applications"
+                >
+                  Mark Assigned
+                </button>
+              ) : (
+                <span
+                  className={`px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wide inline-block mb-3 ${
+                    selectedProblem.status === "ASSIGNED"
+                      ? "bg-purple-50 text-purple-700 border border-purple-100"
+                      : "bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  {selectedProblem.status.toLowerCase()}
+                </span>
+              )}
               {(selectedProblem.approvalStatus === "REJECTED" ||
                 selectedProblem.pendingUpdate?.status === "REJECTED") && (
                 <span className="px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wide inline-block mb-3 ml-2 bg-red-50 text-red-700 border border-red-100">

@@ -21,7 +21,6 @@ import {
   Trash2,
   RefreshCw
 } from "lucide-react";
-import { validatePassword } from "@/lib/auth";
 import CustomDropdown from "@/components/CustomDropdown";
 import { auth } from "@/lib/api";
 

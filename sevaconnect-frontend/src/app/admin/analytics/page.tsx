@@ -11,8 +11,9 @@ import {
   Building2, School, FileText, Eye, Activity, TrendingUp,
   TrendingDown, RefreshCw, ArrowRight, CheckCircle2, Clock,
   Users, AlertCircle, BarChart3, Shield, Star, Zap,
+  Settings, CheckCircle, EyeOff, X,
 } from "lucide-react";
-import { admin } from "@/lib/api";
+import { admin, auth as authApi } from "@/lib/api";
 
 // ── Types ─────────────────────────────────────────────────────────────────
 type Range = "7d" | "30d" | "6m" | "1y";
@@ -225,6 +226,36 @@ export default function AdminAnalyticsPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Change password modal state
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState(false);
+
+  const handleChangePassword = async () => {
+    setPwError(null);
+    if (!pwCurrent) { setPwError("Please enter your current password."); return; }
+    if (pwNew.length < 6) { setPwError("New password must be at least 6 characters."); return; }
+    if (pwNew !== pwConfirm) { setPwError("Passwords do not match."); return; }
+    setPwLoading(true);
+    try {
+      await authApi.changePassword(pwCurrent, pwNew);
+      setPwSuccess(true);
+      setPwCurrent(""); setPwNew(""); setPwConfirm("");
+      setTimeout(() => { setShowPasswordModal(false); setPwSuccess(false); }, 1800);
+    } catch (err: any) {
+      setPwError(err.message || "Failed to change password.");
+    } finally {
+      setPwLoading(false);
+    }
+  };
+
   const fetchData = useCallback(async (r: Range, silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
@@ -296,6 +327,13 @@ export default function AdminAnalyticsPage() {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
+          </button>
+          <button
+            onClick={() => { setShowPasswordModal(true); setPwError(null); setPwSuccess(false); }}
+            title="Change Password"
+            className="text-gray-400 hover:text-slate-900 transition cursor-pointer flex items-center justify-center p-2 rounded-lg hover:bg-slate-100"
+          >
+            <Settings className="h-5 w-5" />
           </button>
         </div>
       </div>
@@ -665,6 +703,93 @@ export default function AdminAnalyticsPage() {
           />
         </div>
       </div>
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShowPasswordModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 transition cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h2 className="text-2xl font-bold text-gray-900 mb-1">Change Password</h2>
+            <p className="text-sm text-gray-500 mb-6">Enter your current password and set a new one.</p>
+
+            {pwSuccess ? (
+              <div className="flex flex-col items-center gap-3 py-6">
+                <CheckCircle className="h-12 w-12 text-emerald-500" />
+                <p className="text-emerald-700 font-bold text-base">Password changed successfully!</p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* Current Password */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">Current Password</label>
+                  <div className="relative">
+                    <input
+                      type={showCurrent ? "text" : "password"}
+                      value={pwCurrent}
+                      onChange={e => setPwCurrent(e.target.value)}
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-100 transition"
+                      placeholder="Enter current password"
+                    />
+                    <button type="button" onClick={() => setShowCurrent(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer">
+                      {showCurrent ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+                {/* New Password */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">New Password</label>
+                  <div className="relative">
+                    <input
+                      type={showNew ? "text" : "password"}
+                      value={pwNew}
+                      onChange={e => setPwNew(e.target.value)}
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-100 transition"
+                      placeholder="At least 6 characters"
+                    />
+                    <button type="button" onClick={() => setShowNew(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer">
+                      {showNew ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+                {/* Confirm Password */}
+                <div>
+                  <label className="block text-sm font-bold text-gray-700 mb-1.5">Confirm New Password</label>
+                  <div className="relative">
+                    <input
+                      type={showConfirm ? "text" : "password"}
+                      value={pwConfirm}
+                      onChange={e => setPwConfirm(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleChangePassword()}
+                      className="w-full border border-slate-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-100 transition"
+                      placeholder="Repeat new password"
+                    />
+                    <button type="button" onClick={() => setShowConfirm(v => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer">
+                      {showConfirm ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {pwError && (
+                  <p className="text-sm text-red-600 font-semibold">{pwError}</p>
+                )}
+
+                <button
+                  onClick={handleChangePassword}
+                  disabled={pwLoading}
+                  className="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition cursor-pointer"
+                >
+                  {pwLoading ? "Changing..." : "Change Password"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

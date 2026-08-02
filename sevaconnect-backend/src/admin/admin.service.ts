@@ -6,6 +6,7 @@ import { EmailService } from '../email/email.service';
 import { EncryptionService } from '../auth/encryption.service';
 import { StorageService } from '../storage/storage.service';
 import archiver from 'archiver';
+import { MonitoringService } from '../monitoring/monitoring.service';
 
 @Injectable()
 export class AdminService {
@@ -16,6 +17,7 @@ export class AdminService {
     private emailService: EmailService,
     private encryptionService: EncryptionService,
     private storageService: StorageService,
+    private monitoringService: MonitoringService,
   ) {}
 
   // ── Stats & Dashboard ────────────────────────────────────────────────
@@ -560,6 +562,14 @@ export class AdminService {
     });
     await this.prisma.notification.create({
       data: { userId: userIdToNotify, type: notifType, title, message }
+    });
+    await this.prisma.systemEvent.create({
+      data: {
+        type: action,
+        entityType,
+        entityId,
+        metadata: { title, message }
+      }
     });
   }
 

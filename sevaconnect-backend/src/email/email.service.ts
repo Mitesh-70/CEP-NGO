@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
+import { MonitoringService } from '../monitoring/monitoring.service';
 
 @Injectable()
 export class EmailService {
@@ -8,7 +9,7 @@ export class EmailService {
   private brevoApiKey: string | null = null;
   private senderEmail: string | null = null;
 
-  constructor() {
+  constructor(private monitoringService: MonitoringService) {
     this.resendClient = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY.trim()) : null;
     this.brevoApiKey = process.env.BREVO_API_KEY ? process.env.BREVO_API_KEY.trim() : null;
     this.senderEmail = process.env.EMAIL ? process.env.EMAIL.trim() : null;
@@ -221,6 +222,8 @@ export class EmailService {
           }
 
           this.logger.log(`[EmailService] Email successfully sent via Brevo API to ${params.to}`);
+          await this.monitoringService.trackEmail('BREVO');
+          await this.monitoringService.logEvent('EMAIL_DELIVERED', 'EMAIL', params.to, { provider: 'BREVO', type: 'APPROVAL', sender: this.senderEmail });
           return { success: true };
         } catch (err: any) {
           this.logger.warn(`[EmailService] Failed to send email via Brevo, falling back to Resend: ${err.message}`);
@@ -241,9 +244,13 @@ export class EmailService {
         }
 
         this.logger.log(`[EmailService] Email successfully sent via Resend API to ${params.to}`);
+        await this.monitoringService.trackEmail('RESEND');
+        await this.monitoringService.logEvent('EMAIL_DELIVERED', 'EMAIL', params.to, { provider: 'RESEND', type: 'APPROVAL', sender: this.senderEmail });
         return { success: true };
       } else {
         if (brevoError) {
+          await this.monitoringService.logError('Email Delivery Failed', brevoError.message, params.to, this.senderEmail || undefined, 'BREVO');
+          await this.monitoringService.logEvent('EMAIL_FAILED', 'EMAIL', params.to, { provider: 'BREVO', type: 'APPROVAL', error: brevoError.message, sender: this.senderEmail });
           return { success: false, error: 'Brevo failed and no Resend key configured. Brevo error: ' + brevoError.message };
         }
         this.logger.log(`[EmailService MOCK] Sending email to: ${params.to}\nSubject: ${subject}\nPassword: ${params.tempPassword}`);
@@ -251,6 +258,8 @@ export class EmailService {
       }
     } catch (err: any) {
       this.logger.error(`[EmailService] Failed to send email to ${params.to}: ${err.message}`, err.stack);
+      await this.monitoringService.logError('Email Delivery Exception', err.message, params.to, this.senderEmail || undefined, this.resendClient ? 'RESEND' : 'BREVO');
+      await this.monitoringService.logEvent('EMAIL_FAILED', 'EMAIL', params.to, { type: 'APPROVAL', error: err.message, sender: this.senderEmail });
       return { success: false, error: err.message };
     }
   }
@@ -309,6 +318,8 @@ export class EmailService {
           }
 
           this.logger.log(`[EmailService] Email successfully sent via Brevo API to ${params.to}`);
+          await this.monitoringService.trackEmail('BREVO');
+          await this.monitoringService.logEvent('EMAIL_DELIVERED', 'EMAIL', params.to, { provider: 'BREVO', type: 'OTP', sender: this.senderEmail });
           return { success: true };
         } catch (err: any) {
           this.logger.warn(`[EmailService] Failed to send email via Brevo, falling back to Resend: ${err.message}`);
@@ -329,9 +340,13 @@ export class EmailService {
         }
 
         this.logger.log(`[EmailService] Email successfully sent via Resend API to ${params.to}`);
+        await this.monitoringService.trackEmail('RESEND');
+        await this.monitoringService.logEvent('EMAIL_DELIVERED', 'EMAIL', params.to, { provider: 'RESEND', type: 'OTP', sender: this.senderEmail });
         return { success: true };
       } else {
         if (brevoError) {
+          await this.monitoringService.logError('Email Delivery Failed', brevoError.message, params.to, this.senderEmail || undefined, 'BREVO');
+          await this.monitoringService.logEvent('EMAIL_FAILED', 'EMAIL', params.to, { provider: 'BREVO', type: 'OTP', error: brevoError.message, sender: this.senderEmail });
           return { success: false, error: 'Brevo failed and no Resend key configured. Brevo error: ' + brevoError.message };
         }
         this.logger.log(`[EmailService MOCK] Sending email to: ${params.to}\nSubject: ${subject}\nOTP: ${params.otp}`);
@@ -339,6 +354,8 @@ export class EmailService {
       }
     } catch (err: any) {
       this.logger.error(`[EmailService] Failed to send email to ${params.to}: ${err.message}`, err.stack);
+      await this.monitoringService.logError('Email Delivery Exception', err.message, params.to, this.senderEmail || undefined, this.resendClient ? 'RESEND' : 'BREVO');
+      await this.monitoringService.logEvent('EMAIL_FAILED', 'EMAIL', params.to, { type: 'OTP', error: err.message, sender: this.senderEmail });
       return { success: false, error: err.message };
     }
   }
