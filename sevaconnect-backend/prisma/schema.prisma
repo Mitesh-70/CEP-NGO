@@ -18,6 +18,12 @@ enum VerificationStatus {
   SUSPENDED
 }
 
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ProblemStatementStatus {
   OPEN
   UNDER_REVIEW
@@ -34,14 +40,18 @@ enum ApplicationStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  role         Role
-  status       VerificationStatus @default(PENDING_VERIFICATION)
-  ngo          Ngo?
-  college      College?
-  createdAt    DateTime @default(now())
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  passwordHash       String
+  role               Role
+  status             VerificationStatus @default(PENDING_VERIFICATION)
+  mustChangePassword Boolean            @default(true)
+  profileImage       String?
+  resetOtp           String?
+  resetOtpExpiry     DateTime?
+  ngo                Ngo?
+  college            College?
+  createdAt          DateTime           @default(now())
 }
 
 model Ngo {
@@ -51,9 +61,15 @@ model Ngo {
   name               String
   registrationNumber String
   domainCategory     String
-  verificationStatus VerificationStatus @default(PENDING_VERIFICATION)
+  approvalStatus     ApprovalStatus @default(PENDING)
+  rejectionReason    String?
+  deletedAt          DateTime?
+  deletedBy          String?
   extraFields        Json?
   problemStatements  ProblemStatement[]
+  galleryPosts       GalleryPost[]
+  documents          Document[]
+  pendingUpdate      PendingNgoUpdate?
   createdAt          DateTime @default(now())
 }
 
@@ -63,9 +79,15 @@ model College {
   rep                 User     @relation(fields: [repUserId], references: [id])
   name                String
   affiliatedUniversity String
-  verificationStatus  VerificationStatus @default(PENDING_VERIFICATION)
+  approvalStatus      ApprovalStatus @default(PENDING)
+  rejectionReason     String?
+  deletedAt           DateTime?
+  deletedBy           String?
+  extraFields         Json?
   departments         Department[]
   applications        Application[]
+  documents           Document[]
+  pendingUpdate       PendingCollegeUpdate?
   createdAt           DateTime @default(now())
 }
 
@@ -78,6 +100,7 @@ model Department {
 
 model ProblemStatement {
   id               String   @id @default(cuid())
+  displayId        String?  @unique
   ngoId            String
   ngo              Ngo      @relation(fields: [ngoId], references: [id])
   title            String
@@ -89,8 +112,14 @@ model ProblemStatement {
   location         String
   maxTeamsAllowed  Int      @default(1)
   status           ProblemStatementStatus @default(OPEN)
+  approvalStatus   ApprovalStatus @default(PENDING)
+  approvedAt       DateTime?
+  rejectionReason  String?
+  deletedAt        DateTime?
+  deletedBy        String?
   extraFields      Json?
   applications     Application[]
+  pendingUpdate    PendingProblemStatementUpdate?
   createdAt        DateTime @default(now())
 }
 
@@ -112,4 +141,267 @@ model AuditLog {
   entityId   String
   metadata   Json?
   createdAt  DateTime @default(now())
+}
+
+model GalleryPost {
+  id        String   @id @default(cuid())
+  ngoId     String
+  ngo       Ngo      @relation(fields: [ngoId], references: [id])
+  caption   String
+  images    String[]
+  createdAt DateTime @default(now())
+}
+
+model Document {
+  id                 String             @id @default(cuid())
+  name               String
+  fileUrl            String
+  verificationStatus VerificationStatus @default(PENDING_VERIFICATION)
+  ngoId              String?
+  ngo                Ngo?               @relation(fields: [ngoId], references: [id])
+  collegeId          String?
+  college            College?           @relation(fields: [collegeId], references: [id])
+  createdAt          DateTime           @default(now())
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  recipientId String
+  content     String
+  attachmentUrl   String?
+  attachmentName  String?
+  attachmentSize  Int?
+  attachmentType  String?
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model PendingNgoUpdate {
+  id           String         @id @default(cuid())
+  ngoId        String         @unique
+  ngo          Ngo            @relation(fields: [ngoId], references: [id], onDelete: Cascade)
+  proposedData Json
+  status       ApprovalStatus @default(PENDING)
+  reviewNote   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reviewedAt   DateTime?
+}
+
+model PendingCollegeUpdate {
+  id           String         @id @default(cuid())
+  collegeId    String         @unique
+  college      College        @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  proposedData Json
+  status       ApprovalStatus @default(PENDING)
+  reviewNote   String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reviewedAt   DateTime?
+}
+
+model PendingProblemStatementUpdate {
+  id                 String           @id @default(cuid())
+  problemStatementId String           @unique
+  problemStatement   ProblemStatement @relation(fields: [problemStatementId], references: [id], onDelete: Cascade)
+  proposedData       Json
+  status             ApprovalStatus   @default(PENDING)
+  reviewNote         String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  reviewedAt         DateTime?
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminId     String
+  action      String
+  entityType  String
+  entityId    String
+  previousVal Json?
+  newVal      Json?
+  note        String?
+  createdAt   DateTime @default(now())
+}
+
+model AdminNotification {
+  id         String   @id @default(cuid())
+  type       String
+  title      String
+  message    String
+  entityType String
+  entityId   String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+// ── Pending Registration Staging Tables ─────────────────────────────────────
+
+model PendingNgoRegistration {
+  id              String         @id @default(cuid())
+  status          ApprovalStatus @default(PENDING)
+  rejectionReason String?
+  reviewedAt      DateTime?
+  reviewedByAdminId String?
+
+  // Auth reference (used to create User on approval)
+  submittedEmail        String         @unique
+  passwordHash          String
+  encryptedTempPassword String?
+
+  // Email Audit Tracking
+  approvalEmailSent          Boolean   @default(false)
+  approvalEmailSentAt        DateTime?
+  approvalEmailFailureReason String?
+
+  // Step 1 — Organisation Information
+  ngoName             String
+  registrationNumber  String
+  estYear             String
+  orgType             String
+  areasOfWork         String[]
+  otherAreaOfWork     String?
+  officialEmail       String
+  panNumber           String?
+  website             String?
+  socialLinks         String?
+  logoUrl             String?
+
+  // Step 2 — Representative Information
+  repName         String
+  designation     String
+  repEmail        String
+  mobileNumber    String
+  officeAddress   String
+  city            String
+  state           String
+  pinCode         String
+
+  // Step 3 — Collaboration Preferences
+  communicationPreferences String[]
+  simultaneousCollab       String
+
+  // Step 4 — Consent & Declaration
+  consentTruth    Boolean
+  consentDisplay  Boolean
+  consentContact  Boolean
+  consentPrivacy  Boolean
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PendingCollegeRegistration {
+  id              String         @id @default(cuid())
+  status          ApprovalStatus @default(PENDING)
+  rejectionReason String?
+  reviewedAt      DateTime?
+  reviewedByAdminId String?
+
+  // Auth reference (used to create User on approval)
+  submittedEmail        String         @unique
+  passwordHash          String
+  encryptedTempPassword String?
+
+  // Email Audit Tracking
+  approvalEmailSent          Boolean   @default(false)
+  approvalEmailSentAt        DateTime?
+  approvalEmailFailureReason String?
+
+  // Step 1 — Institution Information
+  collegeName          String
+  institutionType      String
+  affiliatedUniversity String
+  estYear              String
+  departments          String[]
+  otherDepartment      String?
+  naacGrade            String?
+  nirfRanking          Int?
+  website              String
+  logoUrl              String?
+
+  // Step 2 — Representative Information
+  repName         String
+  designation     String
+  repEmail        String
+  mobileNumber    String
+  officeAddress   String
+  city            String
+  state           String
+  pinCode         String
+
+  // Step 3 — Collaboration Preferences
+  communicationPreferences String[]
+  simultaneousCollab       String
+  interdisciplinaryCollab  String
+
+  // Step 4 — Consent & Declaration
+  consentTruth    Boolean
+  consentDisplay  Boolean
+  consentContact  Boolean
+  consentPrivacy  Boolean
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ── Monitoring and Audit Log Extension ─────────────────────────────────────
+
+model Incident {
+  id          String   @id @default(cuid())
+  title       String
+  date        DateTime @default(now())
+  status      String   @default("INVESTIGATING") // INVESTIGATING, RESOLVED
+  updates     IncidentUpdate[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model IncidentUpdate {
+  id         String   @id @default(cuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  status     String
+  message    String
+  createdAt  DateTime @default(now())
+}
+
+model SystemEvent {
+  id         String   @id @default(cuid())
+  type       String   // HEARTBEAT, NGO_APPROVED, PS_CREATED, EMAIL_DELIVERED, etc.
+  entityType String?
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+}
+
+model EmailQuota {
+  id        String   @id @default(cuid())
+  provider  String   @unique // BREVO, RESEND
+  date      DateTime @default(now())
+  count     Int      @default(0)
+  limit     Int
+  updatedAt DateTime @updatedAt
+}
+
+model ErrorLog {
+  id            String   @id @default(cuid())
+  context       String
+  message       String
+  recipient     String?
+  sender        String?
+  providerUsed  String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
 }

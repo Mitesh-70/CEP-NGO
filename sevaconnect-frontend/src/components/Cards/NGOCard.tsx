@@ -142,9 +142,13 @@ export default function NGOCard({ ngo, index = 0 }: NGOCardProps) {
 
         {/* Logo circle sits on the outer wrapper — never clipped */}
         <div
-          className={`absolute -bottom-5 left-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border-2 border-white shadow-md ${style.iconBg}`}
+          className={`absolute -bottom-5 left-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border-2 border-white shadow-md ${style.iconBg} bg-white overflow-hidden`}
         >
-          <Icon className={`h-5 w-5 ${style.iconColor}`} />
+          {ngo.logoUrl ? (
+            <img src={ngo.logoUrl} alt={ngo.name} className="h-full w-full object-cover" />
+          ) : (
+            <Icon className={`h-5 w-5 ${style.iconColor}`} />
+          )}
         </div>
       </div>
 

@@ -10,6 +10,8 @@ export interface NGO {
 
   // Detail page fields
   logoIcon?: string; // category key for icon rendering
+  logoUrl?: string;
+  coverUrl?: string;
   established?: string;
   registrationNo?: string;
   address?: string;
@@ -22,6 +24,11 @@ export interface NGO {
     linkedin?: string;
     instagram?: string;
   };
+  facebook?: string;
+  instagram?: string;
+  linkedin?: string;
+  twitter?: string;
+  youtube?: string;
 
   // About section
   vision?: string;

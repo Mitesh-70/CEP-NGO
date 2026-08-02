@@ -1,18 +1,20 @@
-FROM node:24-alpine AS build
+FROM node:22-slim AS build
 WORKDIR /app
-RUN corepack enable
+RUN apt-get update -y && apt-get install -y openssl
+RUN npm i -g pnpm@9
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN pnpm config set ignore-scripts false && pnpm install --frozen-lockfile
 COPY . .
 RUN npx prisma generate && pnpm build
 
-FROM node:24-alpine
+FROM node:22-slim
 WORKDIR /app
-RUN corepack enable
+RUN apt-get update -y && apt-get install -y openssl
+RUN npm i -g pnpm@9
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/prisma.config.ts ./
 COPY package.json ./
 EXPOSE 4000
-CMD ["node", "dist/main"]
+CMD ["node", "dist/src/main"]

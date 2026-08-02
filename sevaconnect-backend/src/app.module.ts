@@ -9,10 +9,13 @@ import { ProblemStatementModule } from './problem-statement/problem-statement.mo
 import { ApplicationModule } from './application/application.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat.module';
-import { ChatGateway } from './chat/chat.gateway';
 import { NotificationModule } from './notification/notification.module';
 import { AuditLogModule } from './audit-log/audit-log.module';
 import { PublicModule } from './public/public.module';
+import { AdminModule } from './admin/admin.module';
+import { EmailModule } from './email/email.module';
+import { DocumentModule } from './document/document.module';
+import { MonitoringModule } from './monitoring/monitoring.module';
 
 @Module({
   imports: [
@@ -29,8 +32,12 @@ import { PublicModule } from './public/public.module';
     NotificationModule,
     AuditLogModule,
     PublicModule,
+    AdminModule,
+    EmailModule,
+    DocumentModule,
+    MonitoringModule,
   ],
   controllers: [AppController],
-  providers: [AppService, ChatGateway],
+  providers: [AppService],
 })
 export class AppModule {}

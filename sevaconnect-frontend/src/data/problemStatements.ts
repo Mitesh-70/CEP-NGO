@@ -1,5 +1,6 @@
 export interface ProblemStatement {
   id: string;
+  displayId?: string;
   title: string;
   category: string;
   ngo: string;
@@ -18,10 +19,12 @@ export interface ProblemStatement {
   expectedStartDate: string;
   budget: string;
   projectReach: string;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  pendingUpdate?: any;
 
   // Bottom info card fields
   facultyRequired: string;
-  skillsRequired: string;
+  skillsRequired: string | string[];
   locationAndMode: string;
   registered: string;
 
