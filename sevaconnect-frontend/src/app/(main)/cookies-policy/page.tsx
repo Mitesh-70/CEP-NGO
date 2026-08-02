@@ -2,7 +2,6 @@ import React from "react";
 import LegalPageTemplate, { LegalSection } from "@/components/legal/LegalPageTemplate";
 import { Settings, ShieldCheck, Activity, Settings2, Cookie, CheckCircle2 } from "lucide-react";
 import { Metadata } from "next";
-import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Cookie Policy | SevaSaarthi",
