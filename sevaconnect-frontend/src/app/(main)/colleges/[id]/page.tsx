@@ -394,6 +394,34 @@ export default function CollegeDetailPage() {
                   </div>
                 </div>
 
+                {/* Detailed Specifications / Registration Data Section - inside About tab */}
+                <div className="col-span-full border-t border-slate-100 pt-6 mt-2">
+                  <h3 className="text-sm font-extrabold text-slate-900 mb-5">Institution &amp; Registration Information</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-5 gap-x-8">
+                    <DetailRow label="Name of College / Institute" value={college.name} />
+                    <DetailRow label="Type of Institution" value={college.collegeType || ""} />
+                    <DetailRow label="Affiliated University" value={college.affiliatedUniversity} />
+                    <DetailRow label="Year of Establishment" value={college.estYear || ""} />
+                    {college.naacGrade && <DetailRow label="NAAC Accreditation Grade" value={college.naacGrade} />}
+                    {college.nirfRanking && <DetailRow label="NIRF Ranking" value={String(college.nirfRanking)} />}
+                    {college.website && <DetailRow label="Official Website" value={college.website} />}
+                    {college.registrationNumber && <DetailRow label="Registration Number" value={college.registrationNumber} />}
+                    {college.repName && <DetailRow label="Representative Name" value={`${college.repName}${college.designation ? ` (${college.designation})` : ''}`} />}
+                    {college.mobileNumber && <DetailRow label="Representative Contact" value={college.mobileNumber} />}
+                    {college.repEmail && <DetailRow label="Representative Email" value={college.repEmail} />}
+                    {(college.officeAddress || college.city || college.state) && (
+                      <DetailRow label="Office Address" value={[college.officeAddress, college.city, college.state, college.pinCode].filter(Boolean).join(", ")} />
+                    )}
+                    {college.pan && <DetailRow label="PAN" value={college.pan} />}
+                    {college.reg12A && <DetailRow label="12A Registration" value={college.reg12A} />}
+                    {college.reg80G && <DetailRow label="80G Registration" value={college.reg80G} />}
+                    {college.fcra && <DetailRow label="FCRA" value={college.fcra} />}
+                    {college.focusAreas && college.focusAreas.length > 0 && <DetailRow label="Focus / Research Areas" value={college.focusAreas} />}
+                    {college.beneficiaries && <DetailRow label="Beneficiaries" value={college.beneficiaries} />}
+                    {college.simultaneousCollab && <DetailRow label="Simultaneous Collaborations" value={college.simultaneousCollab} />}
+                    {college.interdisciplinaryCollab && <DetailRow label="Interdisciplinary Projects" value={college.interdisciplinaryCollab} />}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -419,38 +447,6 @@ export default function CollegeDetailPage() {
               </div>
             )}
           </div>
-
-          {/* Detailed Specifications / Registration Data Section */}
-          <div className="px-6 sm:px-8 pb-8">
-            <div className="border-t border-slate-100 pt-6">
-              <h3 className="text-sm font-extrabold text-slate-900 mb-5">Institution &amp; Registration Information</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-5 gap-x-8">
-                <DetailRow label="Name of College / Institute" value={college.name} />
-                <DetailRow label="Type of Institution" value={college.collegeType || ""} />
-                <DetailRow label="Affiliated University" value={college.affiliatedUniversity} />
-                <DetailRow label="Year of Establishment" value={college.estYear || ""} />
-                {college.naacGrade && <DetailRow label="NAAC Accreditation Grade" value={college.naacGrade} />}
-                {college.nirfRanking && <DetailRow label="NIRF Ranking" value={String(college.nirfRanking)} />}
-                {college.website && <DetailRow label="Official Website" value={college.website} />}
-                {college.registrationNumber && <DetailRow label="Registration Number" value={college.registrationNumber} />}
-                {college.repName && <DetailRow label="Representative Name" value={`${college.repName}${college.designation ? ` (${college.designation})` : ''}`} />}
-                {college.mobileNumber && <DetailRow label="Representative Contact" value={college.mobileNumber} />}
-                {college.repEmail && <DetailRow label="Representative Email" value={college.repEmail} />}
-                {(college.officeAddress || college.city || college.state) && (
-                  <DetailRow label="Office Address" value={[college.officeAddress, college.city, college.state, college.pinCode].filter(Boolean).join(", ")} />
-                )}
-                {college.pan && <DetailRow label="PAN" value={college.pan} />}
-                {college.reg12A && <DetailRow label="12A Registration" value={college.reg12A} />}
-                {college.reg80G && <DetailRow label="80G Registration" value={college.reg80G} />}
-                {college.fcra && <DetailRow label="FCRA" value={college.fcra} />}
-                {college.focusAreas && college.focusAreas.length > 0 && <DetailRow label="Focus / Research Areas" value={college.focusAreas} />}
-                {college.beneficiaries && <DetailRow label="Beneficiaries" value={college.beneficiaries} />}
-                {college.simultaneousCollab && <DetailRow label="Simultaneous Collaborations" value={college.simultaneousCollab} />}
-                {college.interdisciplinaryCollab && <DetailRow label="Interdisciplinary Projects" value={college.interdisciplinaryCollab} />}
-              </div>
-            </div>
-          </div>
-
         </div>
       </div>
     </div>

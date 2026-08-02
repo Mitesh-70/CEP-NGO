@@ -21,7 +21,7 @@ function CollegeLogo({ logoUrl, name }: { logoUrl?: string; name: string }) {
     .toUpperCase() || name.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 font-bold text-sm border border-blue-100 overflow-hidden">
+    <div className="flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 font-extrabold text-lg border border-blue-100/80 shadow-2xs overflow-hidden">
       {logoUrl ? (
         <img src={logoUrl} alt={name} className="h-full w-full object-cover" />
       ) : (
@@ -88,36 +88,36 @@ export default function CollegesPage() {
     <>
       {/* Page header */}
       <section className="border-b border-gray-100 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-10 px-8 py-10">
+        <div className="w-full max-w-[1536px] mx-auto flex items-center justify-between gap-8 px-6 sm:px-10 lg:px-12 py-10">
           <div>
-            <h1 className="text-3xl font-extrabold text-gray-900">Colleges</h1>
-            <p className="mt-2 max-w-xl text-gray-500">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">Colleges</h1>
+            <p className="mt-2 max-w-xl text-sm sm:text-base text-slate-500 font-medium leading-relaxed">
               Explore and connect with verified colleges committed to social impact and community collaboration.
             </p>
           </div>
           <div className="relative hidden w-96 shrink-0 md:block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search colleges by name, department..."
-              className="w-full rounded-full border border-gray-200 py-2.5 pl-9 pr-4 text-sm text-gray-700 placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600"
+              className="w-full rounded-full border border-slate-200 py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 bg-slate-50/50 shadow-2xs"
             />
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-8 pb-14">
+      <div className="w-full max-w-[1536px] mx-auto px-6 sm:px-10 lg:px-12 py-8 pb-16">
         {/* College list */}
-        <div className="pt-8">
+        <div>
           {loading ? (
             <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400">
-              <div className="h-8 w-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+              <div className="h-8 w-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
               <span className="text-sm font-semibold">Loading colleges...</span>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400 rounded-xl border border-dashed border-gray-200">
+            <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-400 rounded-2xl border border-dashed border-gray-200 bg-white">
               <Building2 className="h-12 w-12 text-gray-200" />
               <p className="font-semibold">
                 {collegeList.length === 0
@@ -127,34 +127,34 @@ export default function CollegesPage() {
             </div>
           ) : (
             <>
-              <p className="text-sm text-gray-500 mb-6 font-medium">
+              <p className="text-xs sm:text-sm text-slate-500 mb-5 font-semibold uppercase tracking-wider">
                 Showing {filtered.length} of {collegeList.length} college{collegeList.length !== 1 ? "s" : ""}
               </p>
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-5">
                 {filtered.map((college) => (
                   <Link
                     key={college.id}
                     href={`/colleges/${college.id}`}
-                    className="w-full flex flex-col md:flex-row md:items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs hover:shadow-md hover:border-slate-300 transition-all duration-200 cursor-pointer gap-5"
+                    className="w-full flex flex-col md:flex-row md:items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-7 shadow-xs hover:shadow-md hover:border-slate-300 transition-all duration-200 cursor-pointer gap-6"
                   >
                     {/* Left Section: Logo + Name + Info */}
-                    <div className="flex items-start md:items-center gap-4 flex-1 min-w-0">
+                    <div className="flex items-start md:items-center gap-5 flex-1 min-w-0">
                       <CollegeLogo logoUrl={college.logoUrl} name={college.name} />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug truncate">{college.name}</h3>
+                        <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                          <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug tracking-tight">{college.name}</h3>
                           {(college.approvalStatus === "APPROVED" || college.verificationStatus === "ACTIVE") && (
-                            <span className="flex items-center gap-1 text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full shrink-0">
+                            <span className="flex items-center gap-1 text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100/80 px-2.5 py-0.5 rounded-full shrink-0">
                               <BadgeCheck className="h-3.5 w-3.5" /> Verified
                             </span>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs sm:text-sm text-slate-500 font-medium">
                           {college.affiliatedUniversity && (
                             <span className="flex items-center gap-1.5">
                               <GraduationCap className="h-4 w-4 shrink-0 text-slate-400" />
-                              <span className="truncate max-w-[260px]">{college.affiliatedUniversity}</span>
+                              <span className="truncate max-w-[320px]">{college.affiliatedUniversity}</span>
                             </span>
                           )}
                           {college.location && (
@@ -164,39 +164,20 @@ export default function CollegesPage() {
                             </span>
                           )}
                         </div>
-
-                        {/* Departments tags */}
-                        {(college.departments ?? []).length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mt-2.5">
-                            {(college.departments ?? []).slice(0, 4).map((dept) => (
-                              <span
-                                key={dept}
-                                className="rounded-md bg-blue-50/70 border border-blue-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700"
-                              >
-                                {dept}
-                              </span>
-                            ))}
-                            {(college.departments ?? []).length > 4 && (
-                              <span className="rounded-md bg-slate-50 border border-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                                +{(college.departments ?? []).length - 4} more
-                              </span>
-                            )}
-                          </div>
-                        )}
                       </div>
                     </div>
 
                     {/* Right Section: Social Icons + Status Badge + View Profile CTA */}
-                    <div className="flex items-center md:flex-col md:items-end justify-between gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
+                    <div className="flex items-center md:flex-col md:items-end justify-between gap-4 pt-4 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
                       {(college.facebook || college.instagram || college.linkedin || college.twitter || college.youtube) && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <SocialIconList socials={college} size="sm" />
                         </div>
                       )}
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3.5">
                         <span
-                          className={`shrink-0 rounded-md px-2.5 py-0.5 text-xs font-bold ${
+                          className={`shrink-0 rounded-lg px-3 py-1 text-xs font-extrabold ${
                             (college.approvalStatus === "APPROVED" || college.verificationStatus === "ACTIVE")
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-100/80"
                               : "bg-amber-50 text-amber-700 border border-amber-100/80"
@@ -205,7 +186,7 @@ export default function CollegesPage() {
                           {(college.approvalStatus === "APPROVED" || college.verificationStatus === "ACTIVE") ? "Active" : "Pending"}
                         </span>
 
-                        <span className="text-xs text-blue-600 font-bold flex items-center gap-1 hover:underline">
+                        <span className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-2xs transition-colors flex items-center gap-1.5">
                           View Profile &rarr;
                         </span>
                       </div>

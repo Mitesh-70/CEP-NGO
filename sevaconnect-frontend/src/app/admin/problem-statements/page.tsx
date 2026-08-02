@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { admin } from "@/lib/api";
-import { CheckCircle2 as CheckCircle, XCircle, FileText, Search, Filter, Eye, Download } from "lucide-react";
+import { CheckCircle2 as CheckCircle, XCircle, FileText, Search, Filter, Download } from "lucide-react";
 import CustomDropdown from "@/components/CustomDropdown";
 
 export default function AdminProblemStatementsPage() {
@@ -10,6 +10,12 @@ export default function AdminProblemStatementsPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
+
+  // Modal states for approve and reject
+  const [approveModalItem, setApproveModalItem] = useState<any | null>(null);
+  const [rejectModalItem, setRejectModalItem] = useState<any | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
 
   const fetchProblemStatements = () => {
     setLoading(true);
@@ -23,26 +29,34 @@ export default function AdminProblemStatementsPage() {
     fetchProblemStatements();
   }, [statusFilter]);
 
-  const handleApprove = async (id: string) => {
-    if (!confirm('Approve this Problem Statement?')) return;
+  const confirmApprove = async () => {
+    if (!approveModalItem) return;
+    setActionLoading(true);
     try {
-      await admin.approveProblemStatement(id);
+      await admin.approveProblemStatement(approveModalItem.id);
+      setApproveModalItem(null);
       fetchProblemStatements();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Failed to approve');
+      alert(err.message || 'Failed to approve problem statement');
+    } finally {
+      setActionLoading(false);
     }
   };
 
-  const handleReject = async (id: string) => {
-    const reason = prompt('Reason for rejection:');
-    if (!reason) return;
+  const confirmReject = async () => {
+    if (!rejectModalItem || !rejectionReason.trim()) return;
+    setActionLoading(true);
     try {
-      await admin.rejectProblemStatement(id, reason);
+      await admin.rejectProblemStatement(rejectModalItem.id, rejectionReason.trim());
+      setRejectModalItem(null);
+      setRejectionReason("");
       fetchProblemStatements();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Failed to reject');
+      alert(err.message || 'Failed to reject problem statement');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -85,8 +99,8 @@ export default function AdminProblemStatementsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-6">
+        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50 rounded-t-2xl relative z-20">
           <div className="relative w-full md:w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
@@ -113,7 +127,7 @@ export default function AdminProblemStatementsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-b-2xl">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/50">
@@ -150,10 +164,10 @@ export default function AdminProblemStatementsPage() {
                     <td className="px-6 py-4 text-right">
                       {ps.approvalStatus === 'PENDING' && (
                         <div className="flex justify-end gap-2">
-                          <button onClick={() => handleApprove(ps.id)} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition" title="Approve">
+                          <button onClick={() => setApproveModalItem(ps)} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition cursor-pointer" title="Approve">
                             <CheckCircle className="h-5 w-5" />
                           </button>
-                          <button onClick={() => handleReject(ps.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition" title="Reject">
+                          <button onClick={() => { setRejectModalItem(ps); setRejectionReason(""); }} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer" title="Reject">
                             <XCircle className="h-5 w-5" />
                           </button>
                         </div>
@@ -166,6 +180,91 @@ export default function AdminProblemStatementsPage() {
           </table>
         </div>
       </div>
+
+      {/* Approve Confirmation Modal */}
+      {approveModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-green-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-green-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Approve Problem Statement</h3>
+                <p className="text-xs text-slate-500 font-medium">Confirm publishing to colleges</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Are you sure you want to approve <strong className="text-slate-900 font-semibold">"{approveModalItem.title}"</strong>? Once approved, colleges will be able to view and submit proposals for it.
+            </p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={actionLoading}
+                onClick={() => setApproveModalItem(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={actionLoading}
+                onClick={confirmApprove}
+                className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {actionLoading ? "Approving..." : "Approve Problem Statement"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Confirmation & Reason Modal */}
+      {rejectModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-red-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                <XCircle className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Reject Problem Statement</h3>
+                <p className="text-xs text-slate-500 font-medium">Provide a reason for rejection</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Rejecting <strong className="text-slate-900 font-semibold">"{rejectModalItem.title}"</strong> will notify the NGO representative with your feedback.
+            </p>
+            <div className="mt-4">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Reason for rejection <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Enter a detailed reason for rejection..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/10 placeholder:text-slate-400"
+                autoFocus
+              />
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={actionLoading}
+                onClick={() => { setRejectModalItem(null); setRejectionReason(""); }}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={actionLoading || !rejectionReason.trim()}
+                onClick={confirmReject}
+                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {actionLoading ? "Rejecting..." : "Reject Problem Statement"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

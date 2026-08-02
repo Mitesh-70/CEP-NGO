@@ -108,8 +108,8 @@ export default function AdminPendingUpdatesPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-6">
+        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50 rounded-t-2xl relative z-20">
           <div className="flex items-center gap-3 w-full md:w-auto">
             <Filter className="h-4 w-4 text-slate-400" />
             <CustomDropdown

@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import type { ProblemStatement } from "../_shared/types";
 
+const CheckCircle = CheckCircle2;
+
 type ProblemStatementWithStatus = ProblemStatement & {
   approvalStatus?: string;
   pendingUpdate?: any;
@@ -201,23 +203,21 @@ export default function ProblemStatementPage() {
 
   const [ngoName, setNgoName] = useState("");
 
-  const handleApprove = async (appId: string) => {
-    if (!selectedProblem) return;
-    if (
-      !window.confirm(
-        "Are you sure you want to approve this application? The problem statement will be assigned to this college.",
-      )
-    )
-      return;
+  const [approveApplicationItem, setApproveApplicationItem] = useState<any | null>(null);
+  const [isApprovingApplication, setIsApprovingApplication] = useState(false);
 
-    setIsApproving(appId);
+  const confirmApproveApplication = async () => {
+    if (!selectedProblem || !approveApplicationItem) return;
+
+    setIsApprovingApplication(true);
+    setIsApproving(approveApplicationItem.id);
     try {
       const { problemStatements: psApi } = await import("@/lib/api");
-      await psApi.approveApplication(selectedProblem.id, appId);
+      await psApi.approveApplication(selectedProblem.id, approveApplicationItem.id);
 
       // Update local state
       setApplicants((prev) =>
-        prev.map((a) => (a.id === appId ? { ...a, status: "ASSIGNED" } : a)),
+        prev.map((a) => (a.id === approveApplicationItem.id ? { ...a, status: "ASSIGNED" } : a)),
       );
       setSelectedProblem((prev) =>
         prev ? { ...prev, status: "ASSIGNED" } : null,
@@ -228,14 +228,13 @@ export default function ProblemStatementPage() {
         ),
       );
 
-      alert(
-        "Application approved successfully! A message has been sent to the college.",
-      );
       setReviewMessage(null);
-    } catch (err) {
-      alert("Failed to approve application. Please try again.");
+      setApproveApplicationItem(null);
+    } catch (err: any) {
+      alert(err?.message || "Failed to approve application. Please try again.");
     } finally {
       setIsApproving(null);
+      setIsApprovingApplication(false);
     }
   };
 
@@ -289,17 +288,21 @@ export default function ProblemStatementPage() {
     }
   }, []);
 
-  const handleDeleteProblem = async (id: string) => {
-    if (
-      !window.confirm("Are you sure you want to delete this problem statement?")
-    )
-      return;
+  const [deleteModalItem, setDeleteModalItem] = useState<ProblemStatementWithStatus | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const confirmDeleteProblem = async () => {
+    if (!deleteModalItem) return;
+    setIsDeleting(true);
     try {
       const { problemStatements: psApi } = await import("@/lib/api");
-      await psApi.delete(id);
-      setProblems((prev) => prev.filter((p) => p.id !== id));
-    } catch (err) {
-      alert("Failed to delete problem statement.");
+      await psApi.delete(deleteModalItem.id);
+      setProblems((prev) => prev.filter((p) => p.id !== deleteModalItem.id));
+      setDeleteModalItem(null);
+    } catch (err: any) {
+      alert(err?.message || "Failed to delete problem statement.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -319,20 +322,27 @@ export default function ProblemStatementPage() {
     }
   };
 
-  const handleCompleteProblem = async (id: string) => {
-    if (!confirm("Are you sure you want to mark this problem statement as completed?")) return;
+  const [completeModalItem, setCompleteModalItem] = useState<ProblemStatementWithStatus | null>(null);
+  const [isCompleting, setIsCompleting] = useState(false);
+
+  const confirmCompleteProblem = async () => {
+    if (!completeModalItem) return;
+    setIsCompleting(true);
     try {
       const { problemStatements: psApi } = await import("@/lib/api");
-      const updated = await psApi.complete(id);
+      const updated = await psApi.complete(completeModalItem.id);
       setProblems((prev) =>
         prev.map((p) =>
-          p.id === id
+          p.id === completeModalItem.id
             ? { ...p, status: updated.status as ProblemStatement["status"] }
             : p,
         ),
       );
-    } catch (err) {
-      alert("Failed to mark problem statement as completed.");
+      setCompleteModalItem(null);
+    } catch (err: any) {
+      alert(err?.message || "Failed to mark problem statement as completed.");
+    } finally {
+      setIsCompleting(false);
     }
   };
 
@@ -609,7 +619,7 @@ export default function ProblemStatementPage() {
                             </span>
                             <div className="flex items-center gap-2">
                               {ps.status === "ASSIGNED" && (
-                                <button onClick={(e) => { e.stopPropagation(); handleCompleteProblem(ps.id); }} className="text-[10px] font-extrabold text-white bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded-md transition shadow-3xs cursor-pointer select-none mr-1" title="Mark Problem Statement as Completed">
+                                <button onClick={(e) => { e.stopPropagation(); setCompleteModalItem(ps); }} className="text-[10px] font-extrabold text-white bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded-md transition shadow-3xs cursor-pointer select-none mr-1" title="Mark Problem Statement as Completed">
                                   Mark Completed
                                 </button>
                               )}
@@ -618,7 +628,7 @@ export default function ProblemStatementPage() {
                                   Reopen
                                 </button>
                               )}
-                              <button onClick={(e) => { e.stopPropagation(); handleDeleteProblem(ps.id); }} className="text-slate-400 hover:text-red-500 p-1 rounded transition cursor-pointer" title="Delete Statement">
+                              <button onClick={(e) => { e.stopPropagation(); setDeleteModalItem(ps); }} className="text-slate-400 hover:text-red-500 p-1 rounded transition cursor-pointer" title="Delete Statement">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             </div>
@@ -951,7 +961,7 @@ export default function ProblemStatementPage() {
                                 </span>
                               ) : (
                                 <button
-                                  onClick={() => handleApprove(app.id)}
+                                  onClick={() => setApproveApplicationItem(app)}
                                   disabled={isApproving === app.id}
                                   className={`px-3 py-1.5 font-bold rounded-lg text-xs transition ${
                                     isApproving === app.id
@@ -1007,6 +1017,111 @@ export default function ProblemStatementPage() {
                 className="px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-sm cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Delete Confirmation Modal */}
+      {deleteModalItem && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-red-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                <Trash2 className="h-5 w-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Delete Problem Statement</h3>
+                <p className="text-xs text-slate-500 font-medium">This action cannot be undone</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Are you sure you want to delete <strong className="text-slate-900 font-semibold">"{deleteModalItem.title}"</strong>? This will permanently remove it from your problem statements.
+            </p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={isDeleting}
+                onClick={() => setDeleteModalItem(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={isDeleting}
+                onClick={confirmDeleteProblem}
+                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? "Deleting..." : "Delete Problem Statement"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Approve Application Confirmation Modal */}
+      {approveApplicationItem && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-green-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-green-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Approve Application</h3>
+                <p className="text-xs text-slate-500 font-medium">Assign problem statement to college</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Are you sure you want to approve the application from <strong className="text-slate-900 font-semibold">"{approveApplicationItem.college?.name || "this college"}"</strong>? The problem statement will be assigned to this institution.
+            </p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={isApprovingApplication}
+                onClick={() => setApproveApplicationItem(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={isApprovingApplication}
+                onClick={confirmApproveApplication}
+                className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isApprovingApplication ? "Approving..." : "Approve Application"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Mark Completed Confirmation Modal */}
+      {completeModalItem && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-blue-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Mark as Completed</h3>
+                <p className="text-xs text-slate-500 font-medium">Finalize problem statement</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Are you sure you want to mark <strong className="text-slate-900 font-semibold">"{completeModalItem.title}"</strong> as completed? It will be moved to your completed projects list.
+            </p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={isCompleting}
+                onClick={() => setCompleteModalItem(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={isCompleting}
+                onClick={confirmCompleteProblem}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isCompleting ? "Completing..." : "Mark Completed"}
               </button>
             </div>
           </div>

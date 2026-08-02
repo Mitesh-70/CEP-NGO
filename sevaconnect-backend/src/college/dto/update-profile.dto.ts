@@ -112,4 +112,49 @@ export class UpdateCollegeProfileDto {
 
   @IsOptional()
   nirfRanking?: any;
+
+  @IsOptional()
+  @IsString()
+  repName?: string;
+
+  @IsOptional()
+  @IsString()
+  designation?: string;
+
+  @IsOptional()
+  @IsString()
+  mobileNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  repEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  officeAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @IsOptional()
+  @IsString()
+  pinCode?: string;
+
+  @IsOptional()
+  @IsString()
+  simultaneousCollab?: string;
+
+  @IsOptional()
+  @IsString()
+  interdisciplinaryCollab?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  departments?: string[];
 }

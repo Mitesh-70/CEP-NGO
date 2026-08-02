@@ -45,6 +45,11 @@ export default function AdminCollegesPage() {
   const [search, setSearch] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Modal states for approve and reject
+  const [approveModalItem, setApproveModalItem] = useState<any | null>(null);
+  const [rejectModalItem, setRejectModalItem] = useState<any | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+
   // Fetch Pending Applications
   const fetchPending = () => {
     setPendingLoading(true);
@@ -71,14 +76,14 @@ export default function AdminCollegesPage() {
   }, [tab, statusFilter]);
 
   // Approve Pending Registration
-  const handleApprovePending = async (id: string) => {
-    if (!confirm("Approve this College registration? This will create their active account.")) return;
+  const confirmApprovePending = async () => {
+    if (!approveModalItem) return;
     setActionLoading(true);
     try {
-      await admin.approvePendingCollegeRegistration(id);
+      await admin.approvePendingCollegeRegistration(approveModalItem.id);
+      setApproveModalItem(null);
       setSelectedPending(null);
       fetchPending();
-      alert("College Registration Approved successfully!");
     } catch (err: any) {
       console.error(err);
       alert(err.message || "Failed to approve registration");
@@ -88,15 +93,15 @@ export default function AdminCollegesPage() {
   };
 
   // Reject Pending Registration
-  const handleRejectPending = async (id: string) => {
-    const reason = prompt("Enter reason for rejection:");
-    if (!reason) return;
+  const confirmRejectPending = async () => {
+    if (!rejectModalItem || !rejectionReason.trim()) return;
     setActionLoading(true);
     try {
-      await admin.rejectPendingCollegeRegistration(id, reason);
+      await admin.rejectPendingCollegeRegistration(rejectModalItem.id, rejectionReason.trim());
+      setRejectModalItem(null);
+      setRejectionReason("");
       setSelectedPending(null);
       fetchPending();
-      alert("Registration rejected.");
     } catch (err: any) {
       console.error(err);
       alert(err.message || "Failed to reject registration");
@@ -177,8 +182,8 @@ export default function AdminCollegesPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-6">
-        <div className="p-4 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm mb-6">
+        <div className="p-4 flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50/50 rounded-t-2xl relative z-20">
           <div className="relative w-full md:w-96">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
@@ -207,7 +212,7 @@ export default function AdminCollegesPage() {
 
         {/* PENDING APPLICATIONS TABLE */}
         {tab === "pending" && (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-b-2xl">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/50">
@@ -273,7 +278,7 @@ export default function AdminCollegesPage() {
                         <div className="flex justify-end gap-2">
                           <button
                             onClick={() => setSelectedPending(item)}
-                            className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition"
+                            className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                             title="View Full Details"
                           >
                             <Eye className="h-5 w-5" />
@@ -281,15 +286,15 @@ export default function AdminCollegesPage() {
                           {item.status === "PENDING" && (
                             <>
                               <button
-                                onClick={() => handleApprovePending(item.id)}
-                                className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition"
+                                onClick={() => setApproveModalItem(item)}
+                                className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition cursor-pointer"
                                 title="Approve Registration"
                               >
                                 <CheckCircle className="h-5 w-5" />
                               </button>
                               <button
-                                onClick={() => handleRejectPending(item.id)}
-                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"
+                                onClick={() => { setRejectModalItem(item); setRejectionReason(""); }}
+                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
                                 title="Reject Registration"
                               >
                                 <XCircle className="h-5 w-5" />
@@ -308,7 +313,7 @@ export default function AdminCollegesPage() {
 
         {/* LIVE REGISTERED COLLEGES TABLE */}
         {tab === "live" && (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-b-2xl">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/50">
@@ -572,14 +577,14 @@ export default function AdminCollegesPage() {
               {selectedPending.status === "PENDING" ? (
                 <>
                   <button
-                    onClick={() => handleRejectPending(selectedPending.id)}
+                    onClick={() => { setRejectModalItem(selectedPending); setRejectionReason(""); }}
                     disabled={actionLoading}
                     className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <XCircle className="h-4 w-4" /> Reject Application
                   </button>
                   <button
-                    onClick={() => handleApprovePending(selectedPending.id)}
+                    onClick={() => setApproveModalItem(selectedPending)}
                     disabled={actionLoading}
                     className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
@@ -593,6 +598,91 @@ export default function AdminCollegesPage() {
               )}
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Approve Confirmation Modal */}
+      {approveModalItem && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-green-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-green-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Approve Registration</h3>
+                <p className="text-xs text-slate-500 font-medium">Create active college account</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Are you sure you want to approve the registration for <strong className="text-slate-900 font-semibold">"{approveModalItem.collegeName}"</strong>? This will create their active account and send confirmation details.
+            </p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={actionLoading}
+                onClick={() => setApproveModalItem(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={actionLoading}
+                onClick={confirmApprovePending}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {actionLoading ? "Approving..." : "Approve College"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Confirmation & Reason Modal */}
+      {rejectModalItem && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-red-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                <XCircle className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Reject Application</h3>
+                <p className="text-xs text-slate-500 font-medium">Provide a reason for rejection</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Rejecting <strong className="text-slate-900 font-semibold">"{rejectModalItem.collegeName}"</strong> will notify the applicant with your feedback.
+            </p>
+            <div className="mt-4">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Reason for rejection <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Enter reason for rejection..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                className="w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/10 placeholder:text-slate-400"
+                autoFocus
+              />
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={actionLoading}
+                onClick={() => { setRejectModalItem(null); setRejectionReason(""); }}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={actionLoading || !rejectionReason.trim()}
+                onClick={confirmRejectPending}
+                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {actionLoading ? "Rejecting..." : "Reject Registration"}
+              </button>
+            </div>
           </div>
         </div>
       )}

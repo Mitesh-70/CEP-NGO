@@ -245,30 +245,43 @@ export class CollegeService {
     const existingExtra = (college.extraFields as Record<string, any>) || {};
     const updatedExtra = {
       ...existingExtra,
-      description: dto.description,
-      location: dto.location,
-      estYear: dto.estYear,
-      collegeType: dto.collegeType,
-      registrationNumber: dto.registrationNumber,
-      about1: dto.about1,
-      about2: dto.about2,
-      phone: dto.phone,
-      email: dto.email,
-      website: dto.website,
-      address: dto.address,
-      pan: dto.pan,
-      reg12A: dto.reg12A,
-      reg80G: dto.reg80G,
-      fcra: dto.fcra,
-      focusAreas: dto.focusAreas,
-      beneficiaries: dto.beneficiaries,
-      logoUrl: dto.logoUrl,
-      coverUrl: dto.coverUrl,
-      facebook: dto.facebook,
-      instagram: dto.instagram,
-      linkedin: dto.linkedin,
-      twitter: dto.twitter,
-      youtube: dto.youtube,
+      ...(dto.description !== undefined && { description: dto.description }),
+      ...(dto.location !== undefined && { location: dto.location }),
+      ...(dto.estYear !== undefined && { estYear: dto.estYear }),
+      ...(dto.collegeType !== undefined && { collegeType: dto.collegeType }),
+      ...(dto.registrationNumber !== undefined && { registrationNumber: dto.registrationNumber }),
+      ...(dto.about1 !== undefined && { about1: dto.about1 }),
+      ...(dto.about2 !== undefined && { about2: dto.about2 }),
+      ...(dto.phone !== undefined && { phone: dto.phone }),
+      ...(dto.email !== undefined && { email: dto.email }),
+      ...(dto.website !== undefined && { website: dto.website }),
+      ...(dto.address !== undefined && { address: dto.address }),
+      ...(dto.pan !== undefined && { pan: dto.pan }),
+      ...(dto.reg12A !== undefined && { reg12A: dto.reg12A }),
+      ...(dto.reg80G !== undefined && { reg80G: dto.reg80G }),
+      ...(dto.fcra !== undefined && { fcra: dto.fcra }),
+      ...(dto.focusAreas !== undefined && { focusAreas: dto.focusAreas }),
+      ...(dto.beneficiaries !== undefined && { beneficiaries: dto.beneficiaries }),
+      ...(dto.logoUrl !== undefined && { logoUrl: dto.logoUrl }),
+      ...(dto.coverUrl !== undefined && { coverUrl: dto.coverUrl }),
+      ...(dto.facebook !== undefined && { facebook: dto.facebook }),
+      ...(dto.instagram !== undefined && { instagram: dto.instagram }),
+      ...(dto.linkedin !== undefined && { linkedin: dto.linkedin }),
+      ...(dto.twitter !== undefined && { twitter: dto.twitter }),
+      ...(dto.youtube !== undefined && { youtube: dto.youtube }),
+      ...(dto.naacGrade !== undefined && { naacGrade: dto.naacGrade }),
+      ...(dto.nirfRanking !== undefined && { nirfRanking: dto.nirfRanking }),
+      ...(dto.repName !== undefined && { repName: dto.repName }),
+      ...(dto.designation !== undefined && { designation: dto.designation }),
+      ...(dto.mobileNumber !== undefined && { mobileNumber: dto.mobileNumber }),
+      ...(dto.repEmail !== undefined && { repEmail: dto.repEmail }),
+      ...(dto.officeAddress !== undefined && { officeAddress: dto.officeAddress }),
+      ...(dto.city !== undefined && { city: dto.city }),
+      ...(dto.state !== undefined && { state: dto.state }),
+      ...(dto.pinCode !== undefined && { pinCode: dto.pinCode }),
+      ...(dto.simultaneousCollab !== undefined && { simultaneousCollab: dto.simultaneousCollab }),
+      ...(dto.interdisciplinaryCollab !== undefined && { interdisciplinaryCollab: dto.interdisciplinaryCollab }),
+      ...(dto.departments !== undefined && { departments: dto.departments }),
     };
 
     const proposedData = {
@@ -284,6 +297,20 @@ export class CollegeService {
         where: { id: userId },
         data: { profileImage: dto.logoUrl },
       });
+    }
+
+    if (dto.departments && Array.isArray(dto.departments)) {
+      await this.prisma.department.deleteMany({
+        where: { collegeId: college.id },
+      });
+      if (dto.departments.length > 0) {
+        await this.prisma.department.createMany({
+          data: dto.departments.map((deptName: string) => ({
+            name: deptName,
+            collegeId: college.id,
+          })),
+        });
+      }
     }
 
     // Auto-approve profile updates: Update directly

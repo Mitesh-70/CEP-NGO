@@ -45,14 +45,23 @@ export async function apiFetch<T = unknown>(
     });
   };
 
-  let res = await doFetch();
+  let res: Response;
+  try {
+    res = await doFetch();
+  } catch (err) {
+    throw new Error('Failed to connect to backend server. Please ensure the backend is running.');
+  }
 
   // On 401, try refreshing the access token then retry — but skip for auth
   // endpoints themselves to avoid infinite loops.
   if (res.status === 401 && !path.startsWith('/api/auth/')) {
     const refreshed = await tryRefresh();
     if (refreshed) {
-      res = await doFetch();
+      try {
+        res = await doFetch();
+      } catch (err) {
+        throw new Error('Failed to connect to backend server. Please ensure the backend is running.');
+      }
     } else {
       // Refresh failed — session is gone, send user to login
       if (typeof window !== 'undefined') {

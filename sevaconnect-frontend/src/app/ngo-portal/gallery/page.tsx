@@ -178,19 +178,24 @@ export default function GalleryPage() {
     }
   };
 
-  const handleDeletePost = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this post?")) return;
-    
-    setDeletingPostId(id);
+  const [deleteModalPost, setDeleteModalPost] = useState<GalleryPost | null>(null);
+  const [isDeletingPost, setIsDeletingPost] = useState(false);
+
+  const confirmDeletePost = async () => {
+    if (!deleteModalPost) return;
+    setIsDeletingPost(true);
+    setDeletingPostId(deleteModalPost.id);
     setActivePostMenuId(null);
     try {
-      await ngo.deleteGalleryPost(id);
-      setGalleryPosts(prev => prev.filter(post => post.id !== id));
+      await ngo.deleteGalleryPost(deleteModalPost.id);
+      setGalleryPosts(prev => prev.filter(post => post.id !== deleteModalPost.id));
+      setDeleteModalPost(null);
     } catch (err) {
       console.error("Failed to delete post:", err);
       alert("Failed to delete post.");
     } finally {
       setDeletingPostId(null);
+      setIsDeletingPost(false);
     }
   };
 
@@ -365,7 +370,7 @@ export default function GalleryPage() {
                           <button onClick={() => handleEditPost(post)} className="px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-xs font-semibold text-gray-700 w-full text-left cursor-pointer">
                             <Pencil className="h-3.5 w-3.5" /> Edit Post
                           </button>
-                          <button onClick={() => handleDeletePost(post.id)} className="px-4 py-2 hover:bg-red-50 flex items-center gap-2 text-xs font-bold text-red-600 w-full text-left cursor-pointer">
+                          <button onClick={() => { setDeleteModalPost(post); setActivePostMenuId(null); }} className="px-4 py-2 hover:bg-red-50 flex items-center gap-2 text-xs font-bold text-red-600 w-full text-left cursor-pointer">
                             <Trash2 className="h-3.5 w-3.5" /> Delete Post
                           </button>
                         </div>
@@ -534,6 +539,47 @@ export default function GalleryPage() {
           </div>
         );
       })()}
+
+      {/* Delete Post Confirmation Modal */}
+      {deleteModalPost && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 text-red-600 mb-2">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                <Trash2 className="h-5 w-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Delete Gallery Post</h3>
+                <p className="text-xs text-slate-500 font-medium">This action cannot be undone</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mt-3 leading-relaxed">
+              Are you sure you want to delete this gallery post? It will be permanently removed from your profile.
+            </p>
+            {deleteModalPost.text && (
+              <p className="text-xs text-slate-500 italic mt-2 p-3 bg-slate-50 rounded-xl border border-slate-100 line-clamp-2">
+                "{deleteModalPost.text}"
+              </p>
+            )}
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                disabled={isDeletingPost}
+                onClick={() => setDeleteModalPost(null)}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={isDeletingPost}
+                onClick={confirmDeletePost}
+                className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingPost ? "Deleting..." : "Delete Post"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
