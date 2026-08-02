@@ -1,5 +1,6 @@
 FROM node:24-alpine AS build
 WORKDIR /app
+RUN apk add --no-cache python3 make g++
 RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm config set ignore-scripts false && pnpm install --frozen-lockfile
