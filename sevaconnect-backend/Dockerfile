@@ -1,13 +1,12 @@
-FROM node:24-alpine AS build
+FROM node:22-slim AS build
 WORKDIR /app
-RUN apk add --no-cache python3 make g++
 RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm config set ignore-scripts false && pnpm install --frozen-lockfile
 COPY . .
 RUN npx prisma generate && pnpm build
 
-FROM node:24-alpine
+FROM node:22-slim
 WORKDIR /app
 RUN corepack enable
 COPY --from=build /app/dist ./dist
