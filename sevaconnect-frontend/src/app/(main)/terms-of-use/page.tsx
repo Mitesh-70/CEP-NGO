@@ -2,7 +2,6 @@ import React from "react";
 import LegalPageTemplate, { LegalSection } from "@/components/legal/LegalPageTemplate";
 import { CheckCircle2, AlertTriangle, ShieldCheck, Scale, FileText } from "lucide-react";
 import { Metadata } from "next";
-import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms of Use | SevaSaarthi",

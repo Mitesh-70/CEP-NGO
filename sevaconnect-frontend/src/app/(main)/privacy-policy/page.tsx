@@ -2,7 +2,6 @@ import React from "react";
 import LegalPageTemplate, { LegalSection } from "@/components/legal/LegalPageTemplate";
 import { CheckCircle2, ShieldCheck, Eye, EyeOff, Server, Database } from "lucide-react";
 import { Metadata } from "next";
-import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | SevaSaarthi",
