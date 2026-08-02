@@ -221,10 +221,25 @@ export default function CollegeRegisterPage() {
     const errors: Record<string, string> = {};
 
     if (step === 1) {
-      if (!collegeName.trim()) errors.collegeName = "Name of the College / Institute is required.";
+      if (!collegeName.trim()) {
+        errors.collegeName = "Name of the College / Institute is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(collegeName.trim())) {
+        errors.collegeName = "College Name must contain only alphabets and spaces.";
+      }
+
       if (!instType) errors.instType = "Type of Institution is required.";
-      if (!affiliatedUniversity.trim()) errors.affiliatedUniversity = "Affiliated University is required.";
-      if (!estYear) errors.estYear = "Year of Establishment is required.";
+      
+      if (!affiliatedUniversity.trim()) {
+        errors.affiliatedUniversity = "Affiliated University is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(affiliatedUniversity.trim())) {
+        errors.affiliatedUniversity = "Affiliated University must contain only alphabets and spaces.";
+      }
+
+      if (!estYear) {
+        errors.estYear = "Year of Establishment is required.";
+      } else if (!/^(18|19|20)\d{2}$/.test(estYear)) {
+        errors.estYear = "Year must be a valid 4-digit number between 1800 and 2099.";
+      }
       if (departments.length === 0) errors.departments = "Select at least one Department.";
       if (departments.includes("Other") && !otherDepartmentText.trim()) {
         errors.otherDepartmentText = "Please specify the other department.";
@@ -255,8 +270,17 @@ export default function CollegeRegisterPage() {
     }
 
     if (step === 2) {
-      if (!repName.trim()) errors.repName = "Name of College Representative is required.";
-      if (!designation.trim()) errors.designation = "Designation is required.";
+      if (!repName.trim()) {
+        errors.repName = "Name of College Representative is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(repName.trim())) {
+        errors.repName = "Representative Name must contain only alphabets and spaces.";
+      }
+
+      if (!designation.trim()) {
+        errors.designation = "Designation is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(designation.trim())) {
+        errors.designation = "Designation must contain only alphabets and spaces.";
+      }
       
       // Email
       if (!repEmail.trim()) {
@@ -273,8 +297,18 @@ export default function CollegeRegisterPage() {
       }
 
       if (!officeAddress.trim()) errors.officeAddress = "Office Address is required.";
-      if (!city.trim()) errors.city = "City is required.";
-      if (!state.trim()) errors.state = "State is required.";
+      
+      if (!city.trim()) {
+        errors.city = "City is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(city.trim())) {
+        errors.city = "City must contain only alphabets and spaces.";
+      }
+
+      if (!state.trim()) {
+        errors.state = "State is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(state.trim())) {
+        errors.state = "State must contain only alphabets and spaces.";
+      }
 
       // PIN Code (6 digits)
       if (!pinCode.trim()) {
@@ -340,30 +374,31 @@ export default function CollegeRegisterPage() {
     }
 
     // Assemble completely flat payload matching RegisterDto
+    const collapseSpaces = (val: string) => val ? val.trim().replace(/\s+/g, ' ') : '';
     const payload = {
-      email: repEmail.trim(),
+      email: collapseSpaces(repEmail),
       password: generatedPassword,
       role: "COLLEGE_REP" as const,
-      collegeName: collegeName.trim(),
-      institutionType: instType,
-      affiliatedUniversity: affiliatedUniversity.trim(),
-      estYear,
+      collegeName: collapseSpaces(collegeName),
+      institutionType: collapseSpaces(instType),
+      affiliatedUniversity: collapseSpaces(affiliatedUniversity),
+      estYear: collapseSpaces(estYear),
       departments: departments.includes("Other")
-        ? [...departments.filter((d) => d !== "Other"), otherDepartmentText.trim()]
-        : departments,
-      otherDepartment: departments.includes("Other") ? otherDepartmentText.trim() : undefined,
-      naacGrade: naacGrade || undefined,
+        ? [...departments.filter((d) => d !== "Other"), collapseSpaces(otherDepartmentText)]
+        : departments.map(collapseSpaces),
+      otherDepartment: collapseSpaces(otherDepartmentText) || undefined,
+      naacGrade: collapseSpaces(naacGrade) || undefined,
       nirfRanking: nirfRanking.trim() ? parseInt(nirfRanking.trim(), 10) : undefined,
       website: finalWebsite || undefined,
       logoUrl: logoUrl || undefined,
-      repName: repName.trim(),
-      designation: designation.trim(),
-      repEmail: repEmail.trim(),
-      mobileNumber: mobileNumber.trim(),
-      officeAddress: officeAddress.trim(),
-      city: city.trim(),
-      state: state.trim(),
-      pinCode: pinCode.trim(),
+      repName: collapseSpaces(repName),
+      designation: collapseSpaces(designation),
+      repEmail: collapseSpaces(repEmail),
+      mobileNumber: collapseSpaces(mobileNumber),
+      officeAddress: collapseSpaces(officeAddress),
+      city: collapseSpaces(city),
+      state: collapseSpaces(state),
+      pinCode: collapseSpaces(pinCode),
       communicationPreferences: commModes,
       simultaneousCollab: multiNgoCollab,
       interdisciplinaryCollab: interdisciplinaryCollab,
@@ -529,9 +564,9 @@ export default function CollegeRegisterPage() {
                 <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Name of the College / Institute *</label>
                 <input
                   type="text"
-                  placeholder="Enter official college or institute name"
+                  placeholder="Enter full name of the institution"
                   value={collegeName}
-                  onChange={(e) => setCollegeName(e.target.value)}
+                  onChange={(e) => setCollegeName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                   className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                     validationErrors.collegeName ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                   } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400`}
@@ -566,9 +601,9 @@ export default function CollegeRegisterPage() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Affiliated University *</label>
                   <input
                     type="text"
-                    placeholder="e.g. Savitribai Phule Pune University"
+                    placeholder="e.g. Mumbai University, Delhi University"
                     value={affiliatedUniversity}
-                    onChange={(e) => setAffiliatedUniversity(e.target.value)}
+                    onChange={(e) => setAffiliatedUniversity(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.affiliatedUniversity ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400`}
@@ -588,7 +623,7 @@ export default function CollegeRegisterPage() {
                       value={yearSearch}
                       onFocus={() => setShowYearDropdown(true)}
                       onChange={(e) => {
-                        setYearSearch(e.target.value);
+                        setYearSearch(e.target.value.replace(/\D/g, '').slice(0, 4));
                         setShowYearDropdown(true);
                       }}
                       className={`w-full text-sm py-3.5 pl-4 pr-10 rounded-xl border ${
@@ -657,7 +692,7 @@ export default function CollegeRegisterPage() {
                     step="1"
                     placeholder="e.g. 45"
                     value={nirfRanking}
-                    onChange={(e) => setNirfRanking(e.target.value)}
+                    onChange={(e) => setNirfRanking(e.target.value.replace(/\D/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.nirfRanking ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400`}
@@ -675,7 +710,7 @@ export default function CollegeRegisterPage() {
                       type="text"
                       placeholder="e.g. www.college.edu.in"
                       value={website}
-                      onChange={(e) => setWebsite(e.target.value)}
+                      onChange={(e) => setWebsite(e.target.value.replace(/\s/g, ''))}
                       className={`w-full text-sm py-3.5 pl-11 pr-4 rounded-xl border ${
                         validationErrors.website ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                       } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400`}
@@ -780,7 +815,7 @@ export default function CollegeRegisterPage() {
                       type="text"
                       placeholder="e.g. Design, Humanities, Environmental Science"
                       value={otherDepartmentText}
-                      onChange={(e) => setOtherDepartmentText(e.target.value)}
+                      onChange={(e) => setOtherDepartmentText(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                       className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                         validationErrors.otherDepartmentText ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                       } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400`}
@@ -808,9 +843,9 @@ export default function CollegeRegisterPage() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Name of College Representative *</label>
                   <input
                     type="text"
-                    placeholder="Enter representative full name"
+                    placeholder="Full Name"
                     value={repName}
-                    onChange={(e) => setRepName(e.target.value)}
+                    onChange={(e) => setRepName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.repName ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -822,9 +857,9 @@ export default function CollegeRegisterPage() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Designation *</label>
                   <input
                     type="text"
-                    placeholder="e.g. Community Engagement Coordinator"
+                    placeholder="e.g., Dean, Placement Officer"
                     value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
+                    onChange={(e) => setDesignation(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.designation ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -901,7 +936,7 @@ export default function CollegeRegisterPage() {
                     type="text"
                     placeholder="City"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => setCity(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.city ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -915,7 +950,7 @@ export default function CollegeRegisterPage() {
                     type="text"
                     placeholder="State"
                     value={state}
-                    onChange={(e) => setState(e.target.value)}
+                    onChange={(e) => setState(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.state ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -955,7 +990,7 @@ export default function CollegeRegisterPage() {
               <div className="space-y-4">
                 <label className="text-sm font-bold text-gray-800">Preferred Mode of Communication *</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {["Email", "Phone Call", "WhatsApp", "Portal Messaging (when available)"].map((mode) => {
+                  {["Email", "Phone Call", "WhatsApp", "Portal Messaging"].map((mode) => {
                     const isChecked = commModes.includes(mode);
                     return (
                       <label

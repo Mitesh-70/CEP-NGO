@@ -207,8 +207,19 @@ export default function NgoRegisterPage() {
 
     if (step === 1) {
       if (!ngoName.trim()) errors.ngoName = "NGO Name is required.";
-      if (!registrationNumber.trim()) errors.registrationNumber = "Registration Number is required.";
-      if (!estYear) errors.estYear = "Year of Establishment is required.";
+      
+      if (!registrationNumber.trim()) {
+        errors.registrationNumber = "Registration Number is required.";
+      } else if (!/^[A-Za-z0-9]+$/.test(registrationNumber.trim())) {
+        errors.registrationNumber = "Registration number must contain only alphabets and numbers.";
+      }
+
+      if (!estYear) {
+        errors.estYear = "Year of Establishment is required.";
+      } else if (!/^(18|19|20)\d{2}$/.test(estYear)) {
+        errors.estYear = "Year must be a valid 4-digit number between 1800 and 2099.";
+      }
+
       if (!orgType) errors.orgType = "Type of Organization is required.";
       if (areas.length === 0) errors.areas = "Select at least one Area of Work.";
       if (areas.includes("Others") && !otherAreaText.trim()) {
@@ -224,7 +235,7 @@ export default function NgoRegisterPage() {
 
       // Optional PAN check (Format: AAAAA9999A)
       if (panNumber.trim() && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(panNumber.trim().toUpperCase())) {
-        errors.panNumber = "Invalid PAN format. Must be AAAAA9999A.";
+        errors.panNumber = "Invalid PAN format. Must be exactly AAAAA9999A.";
       }
 
       // Optional website validation (and prepend https://)
@@ -247,8 +258,17 @@ export default function NgoRegisterPage() {
     }
 
     if (step === 2) {
-      if (!repName.trim()) errors.repName = "Representative Name is required.";
-      if (!designation.trim()) errors.designation = "Designation is required.";
+      if (!repName.trim()) {
+        errors.repName = "Representative Name is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(repName.trim())) {
+        errors.repName = "Representative Name must contain only alphabets and spaces.";
+      }
+
+      if (!designation.trim()) {
+        errors.designation = "Designation is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(designation.trim())) {
+        errors.designation = "Designation must contain only alphabets and spaces.";
+      }
       
       // Representative email
       if (!repEmail.trim()) {
@@ -265,8 +285,18 @@ export default function NgoRegisterPage() {
       }
 
       if (!officeAddress.trim()) errors.officeAddress = "Office Address is required.";
-      if (!city.trim()) errors.city = "City is required.";
-      if (!state.trim()) errors.state = "State is required.";
+      
+      if (!city.trim()) {
+        errors.city = "City is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(city.trim())) {
+        errors.city = "City must contain only alphabets and spaces.";
+      }
+
+      if (!state.trim()) {
+        errors.state = "State is required.";
+      } else if (!/^[A-Za-z\s]+$/.test(state.trim())) {
+        errors.state = "State must contain only alphabets and spaces.";
+      }
 
       // Pin code validation (6 digits)
       if (!pinCode.trim()) {
@@ -336,32 +366,33 @@ export default function NgoRegisterPage() {
     }
 
     // 4. Assemble completely flat payload matching RegisterDto
+    const collapseSpaces = (val: string) => val ? val.trim().replace(/\s+/g, ' ') : '';
     const payload = {
-      email: orgEmail.trim(),
+      email: collapseSpaces(orgEmail),
       password: generatedPassword,
       role: "NGO_REP" as const,
-      ngoName: ngoName.trim(),
-      registrationNumber: registrationNumber.trim(),
+      ngoName: collapseSpaces(ngoName),
+      registrationNumber: collapseSpaces(registrationNumber),
       domainCategory: backendDomain,
-      estYear,
-      orgType,
+      estYear: collapseSpaces(estYear),
+      orgType: collapseSpaces(orgType),
       areasOfWork: areas.includes("Others")
-        ? [...areas.filter((a) => a !== "Others"), otherAreaText.trim()]
+        ? [...areas.filter((a) => a !== "Others"), collapseSpaces(otherAreaText)]
         : areas,
-      otherAreaOfWork: areas.includes("Others") ? otherAreaText.trim() : undefined,
-      officialEmail: orgEmail.trim(),
-      panNumber: panNumber.trim().toUpperCase() || undefined,
+      otherAreaOfWork: collapseSpaces(otherAreaText) || undefined,
+      officialEmail: collapseSpaces(orgEmail),
+      panNumber: collapseSpaces(panNumber).toUpperCase() || undefined,
       website: finalWebsite || undefined,
-      socialLinks: socialLinks.trim() || undefined,
+      socialLinks: collapseSpaces(socialLinks) || undefined,
       logoUrl: logoUrl || undefined,
-      repName: repName.trim(),
-      designation: designation.trim(),
-      repEmail: repEmail.trim(),
-      mobileNumber: mobileNumber.trim(),
-      officeAddress: officeAddress.trim(),
-      city: city.trim(),
-      state: state.trim(),
-      pinCode: pinCode.trim(),
+      repName: collapseSpaces(repName),
+      designation: collapseSpaces(designation),
+      repEmail: collapseSpaces(repEmail),
+      mobileNumber: collapseSpaces(mobileNumber),
+      officeAddress: collapseSpaces(officeAddress),
+      city: collapseSpaces(city),
+      state: collapseSpaces(state),
+      pinCode: collapseSpaces(pinCode),
       communicationPreferences: commModes,
       simultaneousCollab: multiCollab,
       consentTruth,
@@ -542,9 +573,9 @@ export default function NgoRegisterPage() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">NGO Registration Number *</label>
                   <input
                     type="text"
-                    placeholder="Enter registration number"
+                    placeholder="Enter Registration No."
                     value={registrationNumber}
-                    onChange={(e) => setRegistrationNumber(e.target.value)}
+                    onChange={(e) => setRegistrationNumber(e.target.value.replace(/[^A-Za-z0-9]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.registrationNumber ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400`}
@@ -561,7 +592,7 @@ export default function NgoRegisterPage() {
                       value={yearSearch}
                       onFocus={() => setShowYearDropdown(true)}
                       onChange={(e) => {
-                        setYearSearch(e.target.value);
+                        setYearSearch(e.target.value.replace(/\D/g, '').slice(0, 4));
                         setShowYearDropdown(true);
                       }}
                       className={`w-full text-sm py-3.5 pl-4 pr-10 rounded-xl border ${
@@ -666,9 +697,9 @@ export default function NgoRegisterPage() {
                   <input
                     type="text"
                     maxLength={10}
-                    placeholder="e.g. ABCDE1234F"
+                    placeholder="Enter PAN Number"
                     value={panNumber}
-                    onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                    onChange={(e) => setPanNumber(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.panNumber ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white placeholder-slate-400 uppercase`}
@@ -815,9 +846,9 @@ export default function NgoRegisterPage() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Name of Authorized Representative *</label>
                   <input
                     type="text"
-                    placeholder="Enter full name"
+                    placeholder="Full Name"
                     value={repName}
-                    onChange={(e) => setRepName(e.target.value)}
+                    onChange={(e) => setRepName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.repName ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -829,9 +860,9 @@ export default function NgoRegisterPage() {
                   <label className="text-xs font-bold text-gray-700 uppercase tracking-wide">Designation *</label>
                   <input
                     type="text"
-                    placeholder="e.g. Director, President"
+                    placeholder="e.g., Director"
                     value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
+                    onChange={(e) => setDesignation(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.designation ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -905,7 +936,7 @@ export default function NgoRegisterPage() {
                     type="text"
                     placeholder="City"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => setCity(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.city ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -919,7 +950,7 @@ export default function NgoRegisterPage() {
                     type="text"
                     placeholder="State"
                     value={state}
-                    onChange={(e) => setState(e.target.value)}
+                    onChange={(e) => setState(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                     className={`w-full text-sm py-3.5 px-4 rounded-xl border ${
                       validationErrors.state ? "border-red-400 focus:ring-red-100" : "border-gray-200 focus:border-[#15803D] focus:ring-green-100"
                     } focus:outline-none focus:ring-4 transition-all text-slate-800 bg-white`}
@@ -959,7 +990,7 @@ export default function NgoRegisterPage() {
               <div className="space-y-4">
                 <label className="text-sm font-bold text-gray-800">Preferred Mode of Communication *</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {["Email", "Phone Call", "WhatsApp", "Portal Messaging (when available)"].map((mode) => {
+                  {["Email", "Phone Call", "WhatsApp", "Portal Messaging"].map((mode) => {
                     const isChecked = commModes.includes(mode);
                     return (
                       <label

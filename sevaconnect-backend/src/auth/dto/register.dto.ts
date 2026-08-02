@@ -7,8 +7,18 @@ import {
   IsString,
   MinLength,
   IsArray,
+  Matches,
   Min,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+const SanitizeString = () =>
+  Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim().replace(/\s+/g, ' ');
+    }
+    return value;
+  });
 
 export class RegisterDto {
   @IsEmail()
@@ -30,6 +40,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z0-9]+$/, { message: 'Registration number must contain only alphabets and numbers.' })
   registrationNumber?: string;
 
   @IsOptional()
@@ -38,6 +50,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^(18|19|20)\d{2}$/, { message: 'Year must be a valid 4-digit number between 1800 and 2099.' })
   estYear?: string;
 
   @IsOptional()
@@ -59,6 +73,9 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
+  @Matches(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, { message: 'Invalid PAN format.' })
   panNumber?: string;
 
   @IsOptional()
@@ -76,10 +93,14 @@ export class RegisterDto {
   // ── NGO/College Step 2 — Representative Information ────────────────────
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z\s]+$/, { message: 'Representative Name must contain only alphabets and spaces.' })
   repName?: string;
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z\s]+$/, { message: 'Designation must contain only alphabets and spaces.' })
   designation?: string;
 
   @IsOptional()
@@ -96,10 +117,14 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z\s]+$/, { message: 'City must contain only alphabets and spaces.' })
   city?: string;
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z\s]+$/, { message: 'State must contain only alphabets and spaces.' })
   state?: string;
 
   @IsOptional()
@@ -136,6 +161,8 @@ export class RegisterDto {
   // ── College Step 1 — Institution Information ───────────────────────────
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z\s]+$/, { message: 'College name must contain only alphabets and spaces.' })
   collegeName?: string;
 
   @IsOptional()
@@ -144,6 +171,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @SanitizeString()
+  @Matches(/^[A-Za-z\s]+$/, { message: 'Affiliated University must contain only alphabets and spaces.' })
   affiliatedUniversity?: string;
 
   @IsOptional()

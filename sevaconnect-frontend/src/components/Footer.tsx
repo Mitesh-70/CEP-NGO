@@ -176,11 +176,11 @@ export default function Footer() {
         <div className="border-t border-slate-200/80 mt-10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 relative z-10 text-xs font-semibold text-slate-500">
           <p>© 2026 <span className="text-green-700 font-bold">SevaSaarthi</span>. All rights reserved.</p>
           <div className="flex items-center gap-4 select-none">
-            <span className="text-slate-400 cursor-not-allowed">Privacy Policy</span>
+            <Link href="/privacy-policy" className="text-slate-500 hover:text-green-700 transition">Privacy Policy</Link>
             <span className="text-slate-300">|</span>
-            <span className="text-slate-400 cursor-not-allowed">Terms of Use</span>
+            <Link href="/terms-of-use" className="text-slate-500 hover:text-green-700 transition">Terms of Use</Link>
             <span className="text-slate-300">|</span>
-            <span className="text-slate-400 cursor-not-allowed">Cookies Policy</span>
+            <Link href="/cookies-policy" className="text-slate-500 hover:text-green-700 transition">Cookies Policy</Link>
           </div>
         </div>
 
