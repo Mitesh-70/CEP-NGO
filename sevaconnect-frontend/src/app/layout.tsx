@@ -10,6 +10,11 @@ const interSans = Inter({
 export const metadata: Metadata = {
   title: "SevaSaarthi",
   description: "Collaborate. Contribute. Create Impact.",
+  icons: {
+    icon: "/images-website/vercel.svg",
+    shortcut: "/images-website/vercel.svg",
+    apple: "/images-website/vercel.svg",
+  },
 };
 
 export default function RootLayout({

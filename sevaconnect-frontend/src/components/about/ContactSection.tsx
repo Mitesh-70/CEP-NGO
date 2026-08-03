@@ -47,7 +47,7 @@ export default function ContactSection() {
 
         {/* Outer Card Wrapper */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 bg-white rounded-3xl border border-slate-100 shadow-xl shadow-slate-100/80 overflow-hidden">
-          
+
           {/* Column 1: Contact Info (4/12 width) */}
           <div className="lg:col-span-4 p-8 md:p-12 bg-slate-50/50 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-100">
             <div className="space-y-8">
@@ -56,7 +56,7 @@ export default function ContactSection() {
                   Get in Touch
                 </span>
                 <p className="text-xs text-slate-400 mt-3 font-medium">
-                  We usually respond within a few hours.
+                  We will respond to your query as soon as possible.
                 </p>
               </div>
 

@@ -310,7 +310,11 @@ Phone: ${phone}`;
         .some(r => ps.studentsRequiredCount >= r.min && ps.studentsRequiredCount <= r.max);
       return matchesSearch && matchesCategory && matchesLocation && matchesDuration && matchesStudents;
     })
-    .sort((a, b) => sortBy === "Newest First" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title));
+    .sort((a, b) => {
+      const dateA = new Date(a.datePosted || a.postedOn || 0).getTime();
+      const dateB = new Date(b.datePosted || b.postedOn || 0).getTime();
+      return sortBy === "Newest First" ? dateB - dateA : dateA - dateB;
+    });
 
   const availablePageSize = 12;
   const totalAvailablePages = Math.ceil(availableProblems.length / availablePageSize);

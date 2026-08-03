@@ -462,39 +462,6 @@ export default function NGOsPage() {
                   ))}
                 </div>
               </div>
-
-              {/* Location Filter */}
-              {allLocations.length > 0 && (
-                <div className="mt-8 border-t border-gray-100 pt-6">
-                  <button
-                    onClick={() => setLocationOpen((o) => !o)}
-                    className="flex w-full items-center justify-between cursor-pointer"
-                  >
-                    <p className="text-lg font-medium text-gray-800">Location</p>
-                    <ChevronDown
-                      className={`h-5 w-5 text-gray-400 transition-transform ${locationOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-                  {locationOpen && (
-                    <div className="mt-4 space-y-4">
-                      {allLocations.map((loc) => (
-                        <label
-                          key={loc}
-                          className="flex items-center gap-3 text-[15px] text-gray-700 cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedLocations.includes(loc)}
-                            onChange={() => toggleLocation(loc)}
-                            className="h-5 w-5 rounded border-gray-300 accent-green-700 cursor-pointer"
-                          />
-                          {loc}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </aside>
 
             {/* NGO list */}

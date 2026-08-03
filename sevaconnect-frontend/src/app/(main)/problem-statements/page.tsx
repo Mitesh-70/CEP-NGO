@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { ProblemStatement } from "@/data/problemStatements";
 import ProblemStatementDetailView from "@/components/ProblemStatementDetailView";
+import CustomDropdown from "@/components/CustomDropdown";
 
 function CardImage({
   src,
@@ -236,10 +237,12 @@ export default function ProblemStatementsPage() {
       return matchesCategory && matchesLocation && matchesDuration && matchesStudents;
     })
     .sort((a, b) => {
+      const dateA = new Date(a.postedOn || 0).getTime();
+      const dateB = new Date(b.postedOn || 0).getTime();
       if (sortBy === "Newest First") {
-        return a.title.localeCompare(b.title);
+        return dateB - dateA;
       } else {
-        return b.title.localeCompare(a.title);
+        return dateA - dateB;
       }
     });
 
@@ -421,16 +424,17 @@ export default function ProblemStatementsPage() {
         {/* Cards */}
         <div className="flex-1">
           <div className="mb-4 flex justify-end">
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              Sort by:
-              <select
+            <div className="flex items-center gap-2 text-sm text-gray-500 z-30">
+              <span className="font-semibold text-slate-600">Sort by:</span>
+              <CustomDropdown
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="rounded-lg border border-gray-200 px-3 py-1.5 text-gray-700 focus:outline-none"
-              >
-                <option>Newest First</option>
-                <option>Oldest First</option>
-              </select>
+                onChange={(val) => setSortBy(val)}
+                options={[
+                  { label: "Newest First", value: "Newest First" },
+                  { label: "Oldest First", value: "Oldest First" },
+                ]}
+                className="w-44"
+              />
             </div>
           </div>
 
