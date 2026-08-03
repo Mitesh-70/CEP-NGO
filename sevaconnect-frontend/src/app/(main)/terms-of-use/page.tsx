@@ -131,7 +131,7 @@ export default function TermsOfUsePage() {
       title: "Intellectual Property",
       content: (
         <>
-          <p>Users retain ownership of the content they upload.</p>
+          <p>User retains ownership of the content they upload.</p>
           <p>By publishing content on SevaSaarthi, you grant the platform permission to display that content for collaboration purposes.</p>
         </>
       ),
