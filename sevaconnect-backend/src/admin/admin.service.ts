@@ -5,7 +5,7 @@ import { ApprovalStatus } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { EncryptionService } from '../auth/encryption.service';
 import { StorageService } from '../storage/storage.service';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { MonitoringService } from '../monitoring/monitoring.service';
 
 @Injectable()
@@ -677,8 +677,7 @@ export class AdminService {
       include: { ngo: true, college: true }
     });
 
-    // @ts-ignore: archiver is callable in JS but types are missing it
-    const archive = archiver('zip', {
+    const archive = new ZipArchive({
       zlib: { level: 9 } // Sets the compression level.
     });
 
