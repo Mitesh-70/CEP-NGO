@@ -5,7 +5,7 @@ import { ApprovalStatus } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { EncryptionService } from '../auth/encryption.service';
 import { StorageService } from '../storage/storage.service';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { MonitoringService } from '../monitoring/monitoring.service';
 
 @Injectable()
@@ -677,8 +677,7 @@ export class AdminService {
       include: { ngo: true, college: true }
     });
 
-    // @ts-ignore: archiver is callable in JS but types are missing it
-    const archive = archiver('zip', {
+    const archive = new ZipArchive({
       zlib: { level: 9 } // Sets the compression level.
     });
 
@@ -699,7 +698,7 @@ export class AdminService {
           }
           const safeFileName = doc.name.replace(/[^a-zA-Z0-9.\-]/g, '_');
           
-          archive.append(stream, { name: `${prefix}/${orgName}/${doc.id}_${safeFileName}` });
+          archive.append(stream as any, { name: `${prefix}/${orgName}/${doc.id}_${safeFileName}` });
         } catch (err: any) {
           if (err.Code === 'NoSuchKey' || err.name === 'NoSuchKey') {
             this.logger.warn(`Document ${doc.id} (${doc.name}) is missing from storage. Skipping.`);

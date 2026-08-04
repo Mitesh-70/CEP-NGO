@@ -46,15 +46,22 @@ export class MonitoringService {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const quota = await this.prisma.emailQuota.findFirst({
-        where: { provider, date: { gte: today } }
+      const quota = await this.prisma.emailQuota.findUnique({
+        where: { provider }
       });
 
       if (quota) {
-        await this.prisma.emailQuota.update({
-          where: { id: quota.id },
-          data: { count: { increment: 1 } }
-        });
+        if (quota.date >= today) {
+          await this.prisma.emailQuota.update({
+            where: { provider },
+            data: { count: { increment: 1 } }
+          });
+        } else {
+          await this.prisma.emailQuota.update({
+            where: { provider },
+            data: { count: 1, date: today }
+          });
+        }
       } else {
         await this.prisma.emailQuota.create({
           data: {

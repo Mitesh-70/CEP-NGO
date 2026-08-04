@@ -54,14 +54,14 @@ export class AuthController {
 
     res.cookie('access_token', accessToken, {
       httpOnly: true,
-      sameSite: isProd ? 'strict' : 'lax',
+      sameSite: isProd ? 'none' : 'lax',
       secure: isProd,
       maxAge: accessMaxAge,
     });
 
     res.cookie('refresh_token', refreshToken, {
       httpOnly: true,
-      sameSite: isProd ? 'strict' : 'lax',
+      sameSite: isProd ? 'none' : 'lax',
       secure: isProd,
       maxAge: refreshMaxAge,
       path: '/auth/refresh',
@@ -103,7 +103,7 @@ export class AuthController {
     const isProd = process.env.NODE_ENV === 'production';
     res.cookie('access_token', accessToken, {
       httpOnly: true,
-      sameSite: isProd ? 'strict' : 'lax',
+      sameSite: isProd ? 'none' : 'lax',
       secure: isProd,
       maxAge: accessMaxAge,
     });
