@@ -109,11 +109,15 @@ export class StorageService {
     return key;
   }
 
-  async getSignedDocumentUrl(key: string, expiresInSeconds = 300, download = false) {
+  async getSignedDocumentUrl(key: string, expiresInSeconds = 300, download = false, originalName?: string) {
+    let disposition = download ? 'attachment' : 'inline';
+    if (download && originalName) {
+      disposition = `attachment; filename="${encodeURIComponent(originalName)}"`;
+    }
     const command = new GetObjectCommand({ 
       Bucket: process.env.STORAGE_BUCKET || process.env.R2_BUCKET, 
       Key: key,
-      ResponseContentDisposition: download ? 'attachment' : 'inline',
+      ResponseContentDisposition: disposition,
     });
     return getSignedUrl(this.s3, command, { expiresIn: expiresInSeconds });
   }

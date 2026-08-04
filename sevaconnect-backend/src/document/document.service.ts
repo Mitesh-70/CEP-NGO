@@ -93,7 +93,7 @@ export class DocumentService {
       if (user.role === 'COLLEGE_REP' && document.collegeId !== dbUser?.college?.id) throw new BadRequestException('Unauthorized');
     }
 
-    const url = await this.storage.getSignedDocumentUrl(document.fileUrl, 300, download);
+    const url = await this.storage.getSignedDocumentUrl(document.fileUrl, 300, download, document.name);
     return { url };
   }
 }
