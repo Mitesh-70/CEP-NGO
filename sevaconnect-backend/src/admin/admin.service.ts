@@ -698,7 +698,7 @@ export class AdminService {
           }
           const safeFileName = doc.name.replace(/[^a-zA-Z0-9.\-]/g, '_');
           
-          archive.append(stream, { name: `${prefix}/${orgName}/${doc.id}_${safeFileName}` });
+          archive.append(stream as any, { name: `${prefix}/${orgName}/${doc.id}_${safeFileName}` });
         } catch (err: any) {
           if (err.Code === 'NoSuchKey' || err.name === 'NoSuchKey') {
             this.logger.warn(`Document ${doc.id} (${doc.name}) is missing from storage. Skipping.`);
