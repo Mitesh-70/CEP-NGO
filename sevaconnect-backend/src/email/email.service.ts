@@ -204,7 +204,7 @@ export class EmailService {
             },
             body: JSON.stringify({
               sender: { 
-                name: "SevaConnect Platform", 
+                name: "SevaSaarthi Platform", 
                 email: this.senderEmail
               },
               to: [
@@ -233,7 +233,7 @@ export class EmailService {
 
       if (this.resendClient) {
         const { data, error } = await this.resendClient.emails.send({
-          from: `SevaConnect <${this.senderEmail || 'onboarding@resend.dev'}>`,
+          from: `SevaSaarthi <${this.senderEmail || 'onboarding@resend.dev'}>`,
           to: params.to,
           subject,
           html,
@@ -300,7 +300,7 @@ export class EmailService {
             },
             body: JSON.stringify({
               sender: { 
-                name: "SevaConnect Platform", 
+                name: "SevaSaarthi Platform", 
                 email: this.senderEmail
               },
               to: [
@@ -329,7 +329,7 @@ export class EmailService {
 
       if (this.resendClient) {
         const { data, error } = await this.resendClient.emails.send({
-          from: `SevaConnect <${this.senderEmail || 'onboarding@resend.dev'}>`,
+          from: `SevaSaarthi <${this.senderEmail || 'onboarding@resend.dev'}>`,
           to: params.to,
           subject,
           html,
