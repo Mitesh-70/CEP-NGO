@@ -102,7 +102,7 @@ export default function DocumentsPage() {
                       onClick={async () => {
                         try {
                           const res = await documentApi.getDocumentViewUrl(doc.id, true);
-                          window.open(res.url, '_blank');
+                          window.location.assign(res.url);
                         } catch (err) {
                           console.error(err);
                           alert('Failed to download document');
